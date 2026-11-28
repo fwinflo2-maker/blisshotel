@@ -10,6 +10,16 @@ function amountInCents(value: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
+export function receptionistBonusForRate(rate: string | number) {
+  const amount = amountInCents(String(rate));
+  if (amount <= 2_000_000) return 0;
+  if (amount <= 2_500_000) return 1_000;
+  if (amount <= 3_000_000) return 1_500;
+  if (amount <= 3_500_000) return 2_000;
+  if (amount <= 4_000_000) return 3_000;
+  return 0;
+}
+
 export function isRateOutsideRange(rate: string, minimum: string, maximum: string) {
   const amount = amountInCents(rate);
   return !Number.isFinite(amount) || amount < amountInCents(minimum) || amount > amountInCents(maximum);

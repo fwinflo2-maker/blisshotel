@@ -7,6 +7,8 @@ import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { getReceptionistPerformance } from '@/server/reception-performance';
 import { isPerformanceGranularity } from '@/features/reception-performance/domain';
+import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
+import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
 
 export const instant = false;
 
@@ -131,6 +133,10 @@ export async function GET(request: Request) {
       if (order.paidAt) row.collected = row.collected.add(order.totalAmount);
       salesByServer.set(order.createdByName, row);
     }
+    const bonusSummary = await receptionistBonusSummary(from, until);
+    const bonusBalances = await receptionistBonusSummary();
+    const commissionRecipients = await receptionCommissionRecipients(from, until);
+    const receptionExpenses = await db.receptionShiftExpense.aggregate({ where: { report: { is: { shiftDate: { gte: fromDate, lt: endDate } } } }, _count: { id: true }, _sum: { amount: true } });
     return NextResponse.json({
       period: { from: fromText, to: toText },
       timezone: configuration.timezone,
@@ -139,6 +145,9 @@ export async function GET(request: Request) {
       rooms,
       operations: { arrivals, departures, activeStays, pendingReservations, confirmedReservations, openCashSessions, openHousekeepingTasks: openTasks, receptionShiftReports: shiftReports },
       commissions: { total: commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0)).toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionByReceptionist].map(([name, amount]) => ({ name, amount: amount.toFixed(2) })) },
+      bonuses: bonusSummary,
+      bonusBalances: bonusBalances.byReceptionist,
+      commissionRecipients,
       frontDeskActivity: stayEvents.map((event) => ({ action: event.action, at: event.createdAt.toISOString(), receptionist: receptionNames.get(event.actorId ?? '') ?? 'Inconnu', reservationId: event.targetId })),
       restaurant: {
         ...restaurant,
@@ -158,6 +167,8 @@ export async function GET(request: Request) {
         outstandingBalance: openBalance.toFixed(2),
         cashVariance: cashVariance.toFixed(2),
         closedCashSessions: closedCashSessions.length,
+        expensesCount: receptionExpenses._count.id + commissionPayments.length + bonusSummary.paidCount,
+        expensesAmount: (receptionExpenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0))).add(bonusSummary.paid).toFixed(2),
       },
       alerts: [
         ...(rooms.outOfService ? [`${rooms.outOfService} chambre(s) hors service`] : []),

@@ -15,6 +15,9 @@ type Overview = {
   period: { from: string; to: string; previousFrom: string; previousTo: string };
   finance: { invoiced: string; invoiceCount: number; collected: string; paymentCount: number; outstanding: string; debtors: number; expenses: string; expenseCount: number; previousInvoiced: string; previousCollected: string; estimatedOperatingResult: string | null };
   commissions: { total: string; count: number; byReceptionist: { name: string; amount: string }[] };
+  commissionRecipients: { id: string; receptionist: string; beneficiaryName: string; phone: string | null; reservation: string; amount: string; createdAt: string }[];
+  bonuses: { total: string; paid: string; balance: string; count: number; byReceptionist: { id: string; name: string; earned: string; paid: string; balance: string; count: number }[] };
+  bonusBalances: { id: string; name: string; earned: string; paid: string; balance: string; count: number }[];
   rooms: { total: number; occupied: number; available: number; reserved: number; dirty: number; outOfService: number; maintenance: number; occupancyRate: number };
   operations: { arrivals: number; departures: number; pendingReservations: number; confirmedReservations: number; cancelledReservations: number; activeStays: number };
   restaurant: { orderAmount: string; paidAmount: string; breakfastAssociations: { count: number; amount: string }; lodged: { orders: number; amount: string; paidAmount: string }; nonLodged: { orders: number; amount: string; paidAmount: string }; salesByServer: { name: string; orders: number; served: number; sales: string; collected: string }[]; pending: number; confirmed: number; preparing: number; ready: number; served: number; rejected: number; orders: number; note: string; recentOrders: { id: string; number: string; status: string; totalAmount: string; createdAt: string; guestName: string; createdByName: string; paidAt: string | null; paidByName: string | null; paymentMethod: { name: string } | null; room: { number: string } | null }[] };
@@ -31,6 +34,23 @@ type Overview = {
   shiftReports: ShiftReport[];
 };
 
+type PlatformOverview = {
+  counts: {
+    users: number;
+    activeUsers: number;
+    suspendedUsers: number;
+    owners: number;
+    hotelAdmins: number;
+    managers: number;
+    receptionists: number;
+    otherStaff: number;
+    newUsersThisWeek: number;
+    activeSessions: number;
+  };
+  security: { failedLogins24h: number; lockedAccounts: number };
+  services: { database: string };
+};
+
 const todayKey = (timezone: string) => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   return `${parts.find((item) => item.type === 'year')?.value}-${parts.find((item) => item.type === 'month')?.value}-${parts.find((item) => item.type === 'day')?.value}`;
@@ -42,7 +62,7 @@ const money = (amount: string | number, _currency: string) => {
 };
 const dateTime = (value: string, timezone: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(value));
 
-export default function OwnerOverview({ name, theme }: { name: string; theme: 'light' | 'dark' }) {
+export default function OwnerOverview({ name, theme, mode = 'owner', platformOverview }: { name: string; theme: 'light' | 'dark'; mode?: 'owner' | 'platform'; platformOverview?: PlatformOverview | null }) {
   const [data, setData] = useState<Overview | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -101,23 +121,51 @@ export default function OwnerOverview({ name, theme }: { name: string; theme: 'l
   };
 
   return <div className={styles.shell} data-theme={theme}>
-    <header className={styles.hero}><div><p>BLISS HOTEL · ESPACE PROPRIÉTAIRE</p><h2>Bonjour {name}</h2><span>Une vision fiable de l’activité de votre établissement.</span></div><span className={styles.live}><i />Données réelles</span></header>
+    {mode === 'owner' && <header className={styles.hero}><div><p>BLISS HOTEL · ESPACE PROPRIÉTAIRE</p><h2>Bonjour {name}</h2><span>Une vision fiable de l’activité de votre établissement.</span></div><span className={styles.live}><i />Données réelles</span></header>}
     <section className={styles.toolbar}><div className={styles.presets}>{[['today', "Aujourd’hui"], ['yesterday', 'Hier'], ['week', '7 jours'], ['month', 'Ce mois'], ['quarter', 'Ce trimestre'], ['year', 'Cette année']].map(([key, label]) => <button key={key} className={preset === key ? styles.selected : ''} onClick={() => selectPreset(key)}>{label}</button>)}</div><label>Du<input type="date" min={historyMin} max={historyMax} value={from} onChange={(event) => { setFrom(event.target.value); setPreset('custom'); }} /></label><label>Au<input type="date" min={historyMin} max={historyMax} value={to} onChange={(event) => { setTo(event.target.value); setPreset('custom'); }} /></label><button className={styles.refresh} disabled={busy} onClick={() => void load()} aria-label="Actualiser"><RefreshCw size={16} /></button></section>
     <button className={styles.historyButton} onClick={() => selectPreset('99-years')}>Afficher les 99 dernières années</button>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {busy && !data && <p className={styles.loading}>Chargement des données propriétaires…</p>}
     {data && <>
-      <BusinessActivityExplorer currency={data.hotel.currency} timezone={data.hotel.timezone} />
+      {mode === 'platform' && platformOverview && <>
+        <div className={styles.sectionHeading}><p>VUE CONSOLIDÉE · PLATEFORME & HÔTEL</p><h2>Indicateurs plateforme</h2></div>
+        <section className={styles.platformSummary}>
+          <article className={styles.panel}>
+            <div className={styles.panelHead}><div><p>ACCÈS & PERSONNEL</p><h3>Comptes par rôle</h3></div><Activity size={18} /></div>
+            <div className={styles.platformRoles}>
+              <span>Propriétaires <b>{platformOverview.counts.owners}</b></span>
+              <span>Administration hôtel <b>{platformOverview.counts.hotelAdmins}</b></span>
+              <span>Direction <b>{platformOverview.counts.managers}</b></span>
+              <span>Réception <b>{platformOverview.counts.receptionists}</b></span>
+              <span>Autres rôles <b>{platformOverview.counts.otherStaff}</b></span>
+            </div>
+            <p className={styles.note}>{platformOverview.counts.users} comptes · {platformOverview.counts.activeUsers} actifs · {platformOverview.counts.suspendedUsers} suspendus · {platformOverview.counts.newUsersThisWeek} nouveau(x) cette semaine</p>
+          </article>
+          <article className={styles.panel}>
+            <div className={styles.panelHead}><div><p>SANTÉ DE LA PLATEFORME</p><h3>État des services</h3></div><Activity size={18} /></div>
+            <div className={styles.platformRoles}>
+              <span>Base de données <b>{platformOverview.services.database === 'available' ? 'Connectée' : 'Indisponible'}</b></span>
+              <span>Sessions actives <b>{platformOverview.counts.activeSessions}</b></span>
+              <span>Échecs de connexion · 24 h <b>{platformOverview.security.failedLogins24h}</b></span>
+              <span>Comptes verrouillés <b>{platformOverview.security.lockedAccounts}</b></span>
+            </div>
+          </article>
+        </section>
+      </>}
+      {mode === 'platform'
+        ? <details className={styles.activitySearch}><summary>Recherche détaillée · commandes, ventes et clients</summary><BusinessActivityExplorer currency={data.hotel.currency} timezone={data.hotel.timezone} className={styles.unifiedCard} /></details>
+        : <BusinessActivityExplorer currency={data.hotel.currency} timezone={data.hotel.timezone} className={styles.unifiedCard} />}
+      <div className={styles.sectionHeading}><p>HÔTEL · PÉRIODE SÉLECTIONNÉE</p><h2>Indicateurs financiers</h2></div>
       <section className={styles.kpis} aria-label="Indicateurs financiers">
         <article className={styles.kpi}><span><CircleDollarSign size={16} />Chiffre d’affaires facturé</span><strong>{fmt(data.finance.invoiced)}</strong><small>{data.finance.invoiceCount} facture(s) · {change(data.finance.invoiced, data.finance.previousInvoiced)}</small></article>
         <article className={styles.kpi}><span><Wallet size={16} />Réellement encaissé</span><strong>{fmt(data.finance.collected)}</strong><small>{data.finance.paymentCount} paiement(s) · {change(data.finance.collected, data.finance.previousCollected)}</small></article>
         <article className={styles.kpi}><span><Activity size={16} />Dépenses enregistrées</span><strong>{fmt(data.finance.expenses)}</strong><small>{data.finance.expenseCount} dépense(s) · rapports de clôture uniquement</small></article>
-        <article className={styles.kpi}><span><Wallet size={16} />Commissions déduites de caisse</span><strong>{fmt(data.commissions.total)}</strong><small>{data.commissions.count} commission(s) enregistrée(s)</small></article>
-        <article className={styles.kpi}><span><AlertTriangle size={16} />Créances ouvertes</span><strong>{fmt(data.finance.outstanding)}</strong><small>{data.finance.debtors} folio(s) avec solde à payer</small></article>
       </section>
       <section className={styles.panel + ' ' + styles.trendPanel}><div className={styles.panelHead}><div><p>TENDANCES · {trendMode === 'day' ? 'PAR JOUR' : trendMode === 'week' ? 'PAR SEMAINE' : trendMode === 'month' ? 'PAR MOIS' : 'PAR ANNÉE'}</p><h3>Hébergement, facturation et bar-restaurant</h3></div><Activity size={18} /></div><RevenueTrendChart data={trendPoints} currency={data.hotel.currency} />{trendPoints.length === 0 && <p className={styles.note}>Aucun mouvement enregistré sur cette période. Le graphique reste prêt à afficher les prochaines opérations.</p>}</section>
       <section className={styles.panel + ' ' + styles.trendPanel}><div className={styles.panelHead}><div><p>BAR · INVENTAIRE</p><h3>Niveaux de stock et seuils d’alerte</h3></div><Utensils size={18} /></div>{data.restaurantStock.length ? <div className={styles.tableWrap}><table><thead><tr><th>Produit</th><th>Stock</th><th>Seuil</th><th>Dernier comptage</th></tr></thead><tbody>{data.restaurantStock.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.quantity === null ? 'Non compté' : `${item.quantity} ${item.unit ?? ''}`}</td><td>{item.alertAt === null ? '—' : `${item.alertAt} ${item.unit ?? ''}`}</td><td>{item.lastCount ? `${item.lastCount.by} · ${dateTime(item.lastCount.at, data.hotel.timezone)}` : '—'}</td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucun produit de bar inventorié.</p>}</section>
-      <section className={styles.panel}><div className={styles.panelHead}><div><p>COMMISSIONS DE RÉCEPTION</p><h3>{fmt(data.commissions.total)} · {data.commissions.count} commission(s)</h3></div><Wallet size={18} /></div>{data.commissions.byReceptionist.length ? <div className={styles.tableWrap}><table><thead><tr><th>Réceptionniste</th><th>Total déduit de caisse</th></tr></thead><tbody>{data.commissions.byReceptionist.map((entry) => <tr key={entry.name}><td>{entry.name}</td><td><strong>{fmt(entry.amount)}</strong></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucune commission enregistrée sur cette période.</p>}<p className={styles.note}>Ces montants diminuent la caisse et ne sont pas ajoutés aux factures des clients.</p></section>
+      <section className={styles.panel}><div className={styles.panelHead}><div><p>COMMISSIONS D&apos;APPORT</p><h3>{fmt(data.commissions.total)} · {data.commissions.count} commission(s)</h3></div><Wallet size={18} /></div>{data.commissions.byReceptionist.length ? <div className={styles.tableWrap}><table><thead><tr><th>Réceptionniste</th><th>Total déduit de caisse</th></tr></thead><tbody>{data.commissions.byReceptionist.map((entry) => <tr key={entry.name}><td>{entry.name}</td><td><strong>{fmt(entry.amount)}</strong></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucune commission enregistrée sur cette période.</p>}<p className={styles.note}>Ces montants diminuent la caisse et ne sont pas ajoutés aux factures des clients.</p></section>
+      <section className={styles.panel}><div className={styles.panelHead}><div><p>D&Eacute;TAIL DES COMMISSIONS · B&Eacute;N&Eacute;FICIAIRES</p><h3>{data.commissionRecipients.length} versement(s)</h3></div><Wallet size={18} /></div>{data.commissionRecipients.length ? <div className={styles.tableWrap}><table><thead><tr><th>Date</th><th>R&eacute;ceptionniste</th><th>B&eacute;n&eacute;ficiaire</th><th>T&eacute;l&eacute;phone</th><th>R&eacute;servation</th><th>Montant</th></tr></thead><tbody>{data.commissionRecipients.map((entry) => <tr key={entry.id}><td>{dateTime(entry.createdAt, data.hotel.timezone)}</td><td>{entry.receptionist}</td><td>{entry.beneficiaryName}</td><td>{entry.phone ?? null}</td><td>{entry.reservation}</td><td><strong>{fmt(entry.amount)}</strong></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucun b&eacute;n&eacute;ficiaire renseign&eacute; pour cette p&eacute;riode.</p>}</section>
+      <section className={styles.panel}><div className={styles.panelHead}><div><p>BONUS LOGEMENT DE RÉCEPTION · SOLDES ACTUELS</p><h3>{fmt(data.bonusBalances.reduce((sum, entry) => sum + Number(entry.balance), 0).toFixed(2))} en commissions logement acquises</h3></div><Wallet size={18} /></div>{data.bonusBalances.length ? <div className={styles.tableWrap}><table><thead><tr><th>Réceptionniste</th><th>Séjours</th><th>Bonus logement gagnée</th><th>Versé</th><th>Solde</th></tr></thead><tbody>{data.bonusBalances.map((entry) => <tr key={entry.id}><td>{entry.name}</td><td>{entry.count}</td><td>{fmt(entry.earned)}</td><td>{fmt(entry.paid)}</td><td><strong>{fmt(entry.balance)}</strong></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucune commission logement enregistrée.</p>}<p className={styles.note}>Le commission logement dépend du tarif de nuitée final enregistré pour chaque réservation.</p></section>
       <section className={styles.grid}>
         <article className={styles.panel}><div className={styles.panelHead}><div><p>EXPLOITATION</p><h3>État de l’hôtel</h3></div><BedDouble size={18} /></div><div className={styles.roomStats}><div><b>{data.rooms.occupancyRate}%</b><span>Taux d’occupation</span></div><div><b>{data.rooms.occupied} / {data.rooms.total}</b><span>Chambres occupées</span></div><div><b>{data.rooms.available}</b><span>Disponibles</span></div><div><b>{data.rooms.reserved}</b><span>Réservées</span></div><div><b>{data.rooms.dirty}</b><span>À nettoyer / inspecter</span></div><div><b>{data.rooms.outOfService}</b><span>Hors service</span></div><div><b>{data.rooms.maintenance}</b><span>Maintenance technique</span></div></div><div className={styles.operations}><span><CalendarDays size={15} />{data.operations.arrivals} arrivées</span><span>{data.operations.departures} départs</span><span>{data.operations.activeStays} séjours actifs</span><span>{data.operations.pendingReservations} réservations en attente</span></div></article>
         <article className={styles.panel}><div className={styles.panelHead}><div><p>ANALYSE FINANCIÈRE</p><h3>Résultat opérationnel estimé</h3></div><CircleDollarSign size={18} /></div><strong className={styles.result}>{data.finance.estimatedOperatingResult === null ? 'Données non disponibles' : fmt(data.finance.estimatedOperatingResult)}</strong><p className={styles.note}>Calcul indicatif : factures émises − dépenses de clôture enregistrées. Ce n’est pas un bénéfice net certifié : les charges générales et les écritures comptables ne sont pas configurées.</p><div className={styles.compare}><span>Facturé période précédente <b>{fmt(data.finance.previousInvoiced)}</b></span><span>Encaissé période précédente <b>{fmt(data.finance.previousCollected)}</b></span><span>Période comparée <b>{data.period.previousFrom} – {data.period.previousTo}</b></span></div></article>
@@ -127,7 +175,7 @@ export default function OwnerOverview({ name, theme }: { name: string; theme: 'l
         <article className={styles.panel}><div className={styles.panelHead}><div><p>CAISSE</p><h3>Rapprochements de la période</h3></div><Wallet size={18} /></div><div className={styles.roomStats}><div><b>{data.cash.closedSessions}</b><span>Clôtures</span></div><div><b>{fmt(data.cash.variance)}</b><span>Écart cumulé signé</span></div></div>{data.cash.discrepancies.length > 0 ? <ul className={styles.list}>{data.cash.discrepancies.slice(0, 4).map((entry) => <li key={entry.id}><b>{fmt(entry.amount)}</b><span>{entry.operator} · {entry.closedAt ? dateTime(entry.closedAt, data.hotel.timezone) : '—'}</span></li>)}</ul> : <p className={styles.note}>Aucun écart de clôture sur cette période.</p>}</article>
       </section>
       <section className={styles.panel}><div className={styles.panelHead}><div><p>RÉCEPTION & BAR-RESTAURANT · {data.shiftReports.length} rapport(s) sur la période</p><h3>Rapports de fin de service</h3></div><FileText size={18} /></div>{data.shiftReports.length ? <div className={styles.tableWrap}><table><thead><tr><th>Service / date</th><th>Responsable</th><th>Clients réservés</th><th>Factures soldées</th><th>Paiements</th><th>Document</th></tr></thead><tbody>{data.shiftReports.map((report) => { const rooms = [...new Set(report.summary.reservations?.clients.flatMap((client) => client.rooms ?? []) ?? [])]; return <tr key={report.id}><td>{report.summary.department === 'BAR_RESTAURANT' ? 'Bar & restaurant · 08 h à 08 h le lendemain' : `Réception · ${report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}`}<small>Heures réelles : {dateTime(report.startedAt, data.hotel.timezone)} – {dateTime(report.endedAt, data.hotel.timezone)}</small></td><td>{report.user.name}</td><td>{report.summary.reservations?.clientsCount ?? '—'}{report.summary.reservations && <small>{report.summary.reservations.paidClients} payés · {report.summary.reservations.unpaidClients} non payés</small>}{rooms.length > 0 && <small>Chambres : {rooms.join(', ')}</small>}</td><td>{report.summary.invoicesSettled?.count ?? '—'}</td><td>{report.summary.payments.count}</td><td><button className={styles.refresh} type="button" onClick={() => setSelectedShiftReport(report)}>Voir / PDF</button></td></tr>; })}</tbody></table></div> : <p className={styles.note}>Aucun rapport de service sur cette période.</p>}</section>
-      <ReceptionistPerformance data={data.receptionistPerformance} currency={data.hotel.currency} timezone={data.hotel.timezone} theme={theme} granularity={granularity} onGranularityChange={setGranularity} />
+      <ReceptionistPerformance data={data.receptionistPerformance} currency={data.hotel.currency} timezone={data.hotel.timezone} theme={theme} granularity={granularity} onGranularityChange={setGranularity} className={styles.unifiedCard} />
       <section className={styles.grid}>
         <article className={styles.panel}><div className={styles.panelHead}><div><p>CRÉANCES</p><h3>Soldes à suivre</h3></div><AlertTriangle size={18} /></div>{data.debts.length ? <div className={styles.tableWrap}><table><thead><tr><th>Client / séjour</th><th>Chambre</th><th>Facturé</th><th>Payé</th><th>Solde</th></tr></thead><tbody>{data.debts.map((debt) => <tr key={debt.reference}><td>{debt.client}<small>{debt.reference}</small></td><td>{debt.room ?? '—'}</td><td>{fmt(debt.billed)}</td><td>{fmt(debt.paid)}</td><td><b>{fmt(debt.balance)}</b></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucune créance ouverte à signaler.</p>}</article>
         <article className={styles.panel}><div className={styles.panelHead}><div><p>ALERTES</p><h3>Points de vigilance</h3></div><AlertTriangle size={18} /></div>{data.alerts.length ? <ul className={styles.alerts}>{data.alerts.map((item) => <li key={item.type}>{item.label}</li>)}</ul> : <p className={styles.note}>Aucune alerte issue des données disponibles.</p>}<p className={styles.note}>Les réservations annulées de la période : {data.operations.cancelledReservations}.</p></article>

@@ -71,7 +71,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
   const { theme, toggleTheme } = useDashboardTheme();
   const router = useRouter();
   const manager = role === 'manager';
-  const roleName = manager ? 'Responsable Restaurant & Bar' : 'Serveuse du bar';
+  const roleName = manager ? 'Responsable Restaurant & Bar' : 'Serveur(e) Bar-Restaurant';
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
@@ -255,7 +255,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
     try {
       await api('/api/restaurant/servers', { method: 'POST', body: JSON.stringify(serverForm) });
       setServerForm({ name: '', email: '', password: '' });
-      setNotice('Compte serveuse créé. Communiquez ses identifiants de manière sécurisée.');
+      setNotice('Compte serveur/serveuse Bar-Restaurant créé. Communiquez ses identifiants de manière sécurisée.');
       await loadData();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Création du compte impossible.'); }
     finally { setBusy(false); }
@@ -271,7 +271,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
 
   async function createOrder(event?: FormEvent<HTMLFormElement>, settleNow = false) {
     event?.preventDefault();
-    if (manager) { setError('La saisie des commandes est réservée aux serveuses.'); return; }
+    if (manager) { setError('La saisie des commandes est réservée au personnel Bar-Restaurant.'); return; }
     const selectedStay = activeStays.find((stay) => stay.room.id === orderRoomId);
     const invalidLine = orderLines.some((line) => !menuItems.some((item) => item.id === line.menuItemId && item.active) || !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1 || Number(line.quantity) > 99);
     if (!walkIn && !orderRoomId) {
@@ -395,7 +395,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
       <div className={styles.content}>
         <section className={styles.hero}>
           <div className={styles.heroGlow} />
-          <div className={styles.heroContent}><p className={styles.eyebrow}>{manager ? 'PILOTAGE DU POINT DE VENTE' : 'ESPACE PERSONNEL DE SERVICE'}</p><h1>{manager ? 'Bar & Restaurant' : `Bonjour ${name.split(' ')[0]}`}</h1><p>{manager ? 'Supervisez les serveuses, suivez le service et gérez la carte et les stocks.' : 'Votre espace de travail pour le service du bar.'}</p>
+          <div className={styles.heroContent}><p className={styles.eyebrow}>{manager ? 'PILOTAGE DU POINT DE VENTE' : 'ESPACE PERSONNEL DE SERVICE'}</p><h1>{manager ? 'Bar & Restaurant' : `Bonjour ${name.split(' ')[0]}`}</h1><p>{manager ? 'Supervisez le personnel, suivez le service et gérez la carte et les stocks.' : 'Votre espace de travail pour le service du Bar-Restaurant.'}</p>
             <div className={styles.heroMeta}><span><i />BLISS HOTEL · Établissement unique</span><span><Clock3 size={14} />{new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' }).format(new Date())}</span></div>
           </div>
           <div className={styles.heroIcon}><Wine size={31} strokeWidth={1.35} /></div>
@@ -466,8 +466,8 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
 
         {panel === 'dashboard' && manager && <>
           <section className={`${styles.card} ${styles.managerTeamCard}`}>
-            <div className={styles.cardHeading}><div><p>GESTION DE L’ÉQUIPE · AUJOURD’HUI</p><h3>Suivi des serveuses</h3></div><Users size={18} /></div>
-            {serverToday.length ? <div className={styles.orderList}>{serverToday.map(([server, totals]) => <article className={styles.orderCard} key={`team-${server}`}><header><div><strong>{server}</strong><small>{totals.count} commande(s) · {totals.served} servie(s)</small></div><b>{money(totals.sales)}</b></header><small>Encaissements directs : {money(totals.collected)}</small></article>)}</div> : <EmptyState title="Aucune activité aujourd’hui" detail="L’activité enregistrée par les serveuses apparaîtra ici." />}
+            <div className={styles.cardHeading}><div><p>GESTION DE L’ÉQUIPE · AUJOURD’HUI</p><h3>Suivi du personnel</h3></div><Users size={18} /></div>
+            {serverToday.length ? <div className={styles.orderList}>{serverToday.map(([server, totals]) => <article className={styles.orderCard} key={`team-${server}`}><header><div><strong>{server}</strong><small>{totals.count} commande(s) · {totals.served} servie(s)</small></div><b>{money(totals.sales)}</b></header><small>Encaissements directs : {money(totals.collected)}</small></article>)}</div> : <EmptyState title="Aucune activité aujourd’hui" detail="L’activité enregistrée par le personnel Bar-Restaurant apparaîtra ici." />}
           </section>
           <section className={`${styles.card} ${styles.managerTeamCard}`}>
             <div className={styles.cardHeading}><div><p>TRANSMIS PAR LA RÉCEPTION</p><h3>Petits-déjeuners associés</h3></div><BedDouble size={18} /></div>
@@ -508,7 +508,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
 
 
         {panel === 'orders' && <div className={`${styles.ordersLayout} ${manager ? styles.managerOrdersLayout : ''}`}>
-          {manager && <div className={styles.notice}><ShieldCheck size={17} /><div><strong>Vue de supervision</strong><p>Les serveuses saisissent et traitent les commandes. Cette vue vous permet d’en suivre l’avancement.</p></div></div>}
+          {manager && <div className={styles.notice}><ShieldCheck size={17} /><div><strong>Vue de supervision</strong><p>Le personnel Bar-Restaurant saisit et traite les commandes. Cette vue vous permet d’en suivre l’avancement.</p></div></div>}
           {!manager && <section className={styles.card}>
             <div className={styles.cardHeading}><div><p>{walkIn ? 'CONSOMMATION RÉGLÉE SUR PLACE' : 'CONSOMMATION À IMPUTER AU SÉJOUR'}</p><h3>{role === 'server' ? 'Consommation au bar-restaurant' : 'Consommation client'}</h3></div><Plus size={18} /></div>
             <form className={styles.orderForm} onSubmit={createOrder}>
@@ -625,20 +625,20 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
           </div>
         </section>}
         {panel === 'team' && manager && <section className={styles.card}>
-          <div className={styles.cardHeading}><div><p>ACCÈS DU SERVICE</p><h3>Comptes des serveuses</h3></div><Users size={18} /></div>
-          <p>Créez un compte individuel pour chaque serveuse. Chaque compte reçoit uniquement les accès de service du bar-restaurant.</p>
+          <div className={styles.cardHeading}><div><p>ACCÈS DU SERVICE</p><h3>Comptes du personnel Bar-Restaurant</h3></div><Users size={18} /></div>
+          <p>Créez un compte individuel pour chaque serveur ou serveuse. Chaque compte reçoit uniquement les accès de service du Bar-Restaurant.</p>
           <form className={styles.menuForm + ' ' + styles.teamForm} onSubmit={createServerAccount}>
             <label><span>Nom complet</span><input autoComplete="name" required minLength={2} maxLength={160} value={serverForm.name} onChange={(event) => setServerForm((current) => ({ ...current, name: event.target.value }))} /></label>
             <label><span>Adresse e-mail</span><input type="email" autoComplete="email" required maxLength={191} value={serverForm.email} onChange={(event) => setServerForm((current) => ({ ...current, email: event.target.value }))} /></label>
             <label><span>Mot de passe initial · 12 caractères minimum</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={serverForm.password} onChange={(event) => setServerForm((current) => ({ ...current, password: event.target.value }))} /></label>
-            <button type="submit" disabled={busy}><UserPlus size={15} />Créer le compte serveuse</button>
+            <button type="submit" disabled={busy}><UserPlus size={15} />Créer le compte du personnel</button>
           </form>
-          <div className={styles.orderList}>{serverAccounts.length ? serverAccounts.map((account) => <article className={styles.orderCard} key={account.id}><header><div><strong>{account.name}</strong><small>{account.email}</small></div><span className={styles.orderStatus}>{account.active ? 'Compte actif' : 'Compte suspendu'}</span></header></article>) : <EmptyState title="Aucun compte serveuse" detail="Les comptes créés apparaîtront ici." />}</div>
+          <div className={styles.orderList}>{serverAccounts.length ? serverAccounts.map((account) => <article className={styles.orderCard} key={account.id}><header><div><strong>{account.name}</strong><small>{account.email}</small></div><span className={styles.orderStatus}>{account.active ? 'Compte actif' : 'Compte suspendu'}</span></header></article>) : <EmptyState title="Aucun compte de personnel" detail="Les comptes créés apparaîtront ici." />}</div>
         </section>}
 
         {panel === 'accounting' && manager && <><section className={styles.metricGrid}>{[{ title: 'Ventes servies', value: money(servedTotal), hint: `${servedToday.length} commande(s) réglée(s) / servie(s)`, icon: ReceiptText }, { title: 'En attente de confirmation', value: String(waitingReception.length), hint: 'Consommations en attente de validation', icon: ClipboardList }, { title: 'Commandes en préparation', value: String(orders.filter((order) => ['CONFIRMED', 'PREPARING', 'READY'].includes(order.status)).length), hint: 'Commandes actives du point de vente', icon: ChefHat }].map(({ title, value, hint, icon: Icon }) => <article className={styles.metric} key={title}><span className={styles.metricIcon}><Icon size={17} /></span><div><p>{title}</p><strong>{value}</strong><small>{hint}</small></div></article>)}</section><section className={styles.card}><div className={styles.cardHeading}><div><p>ACTIVITÉ DE L’ÉQUIPE</p><h3>Commandes et serveuses</h3></div><ReceiptText size={18} /></div>{orders.length ? <div className={styles.orderList}>{orders.map((order) => <article className={styles.orderCard} key={order.id}><header><div><strong>{order.number} · {order.guestName}</strong><small>{order.createdByName} · {order.room ? `Chambre ${order.room.number}` : 'Client non logé'} · {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.createdAt))}</small></div><b>{money(order.totalAmount)}</b></header><span className={`${styles.orderStatus} ${styles[`status_${order.status}`]}`}>{orderStatusLabels[order.status]}</span><ul>{order.lines.map((line) => <li key={line.id}>{line.name} × {line.quantity}<strong>{money(line.lineTotal)}</strong></li>)}</ul></article>)}</div> : <EmptyState title="Aucune activité" detail="Les commandes du service apparaîtront ici." />}</section></>}
 
-        <footer className={styles.footer}><span>BLISS HOTEL · Bar & Restaurant</span><span>{manager ? 'Supervision et gestion de l’équipe' : 'Vue personnelle · Serveuse du bar'}</span></footer>
+        <footer className={styles.footer}><span>BLISS HOTEL · Bar & Restaurant</span><span>{manager ? 'Supervision et gestion de l’équipe' : 'Vue personnelle · Serveur(e) Bar-Restaurant'}</span></footer>
         {selectedServerReport && <ShiftReportPrintDialog report={selectedServerReport} hotel={reportHotel} close={() => setSelectedServerReport(null)} />}
       </div>
     </main>

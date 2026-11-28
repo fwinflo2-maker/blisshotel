@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime, parsePeriod, periodRange } from '@/server/reception';
 import { convertFromXaf } from '@/server/currency';
+import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 
 export const instant = false;
 
@@ -20,9 +21,12 @@ export async function GET(request: Request) {
     const now = new Date();
     const todayKey = hotelDateKey(now, configuration.timezone);
     const today = parseDateOnly(todayKey);
+    const yesterday = new Date(today);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const yesterdayKey = yesterday.toISOString().slice(0, 10);
+    const yesterdayStart = parseHotelDateTime(`${yesterdayKey}T00:00`, configuration.timezone);
     const tomorrow = new Date(today);
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const dayStart = parseHotelDateTime(`${todayKey}T00:00`, configuration.timezone);
     const dayEnd = parseHotelDateTime(`${tomorrow.toISOString().slice(0, 10)}T00:00`, configuration.timezone);
     const statsRange = periodRange(period, now, configuration.timezone);
     const actions = [
@@ -38,6 +42,7 @@ export async function GET(request: Request) {
       confirmedReservations,
       cancelledReservations,
       todayArrivals,
+      recentStayEvents,
       activeStays,
       roomGroups,
       housekeepingGroups,
@@ -72,6 +77,37 @@ export async function GET(request: Request) {
           client: { select: { name: true } },
           room: { select: { number: true } },
           plannedCheckInAt: true,
+        },
+      }),
+      db.stay.findMany({
+        where: {
+          OR: [
+            { checkedInAt: { gte: yesterdayStart, lt: dayEnd } },
+            { checkedOutAt: { gte: yesterdayStart, lt: dayEnd } },
+          ],
+        },
+        orderBy: { checkedInAt: 'desc' },
+        select: {
+          id: true,
+          checkedInAt: true,
+          checkedOutAt: true,
+          reservation: { select: { reference: true, client: { select: { name: true } } } },
+          room: {
+            select: {
+              number: true,
+              housekeepingStatus: true,
+              housekeepingTasks: {
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+                select: {
+                  status: true,
+                  assignee: { select: { name: true } },
+                  assignments: { select: { agent: { select: { name: true } } } },
+                  inspector: { select: { name: true } },
+                },
+              },
+            },
+          },
         },
       }),
       db.reservation.findMany({
@@ -169,9 +205,6 @@ export async function GET(request: Request) {
       if (group.housekeepingStatus === 'TO_INSPECT') housekeeping.toInspect = group._count._all;
       if (group.housekeepingStatus === 'OUT_OF_SERVICE') housekeeping.maintenance = group._count._all;
     }
-    // Keep dayStart/dayEnd referenced for the fixed-day queue counters above.
-    void dayStart; void dayEnd;
-
     const unsettledFolios = allFolios.map((folio) => ({ folio, ...folioTotals(folio) })).filter(({ balance }) => balance.gt(0));
     const pendingAmount = unsettledFolios.reduce((sum, { balance }) => sum.add(balance), new Prisma.Decimal(0));
     const unpaidFolios = unsettledFolios.filter(({ folio }) => folio.lines.some((line) => line.restaurantOrderId)).slice(0, 8).map(({ folio, balance }) => ({
@@ -190,6 +223,31 @@ export async function GET(request: Request) {
         : reservation.checkOutDate.toISOString().slice(0, 10);
       return departureDate === todayKey;
     });
+    const recentStayEvent = (stay: typeof recentStayEvents[number], at: Date) => ({
+      id: stay.id,
+      reference: stay.reservation.reference,
+      client: stay.reservation.client.name,
+      room: stay.room.number,
+      at: at.toISOString(),
+      day: hotelDateKey(at, configuration.timezone) === todayKey ? 'today' as const : 'yesterday' as const,
+      housekeepingStatus: stay.room.housekeepingStatus,
+      housekeepingTask: stay.room.housekeepingTasks[0] ? {
+        status: stay.room.housekeepingTasks[0].status,
+        assignees: [...new Set([
+          ...(stay.room.housekeepingTasks[0].assignee ? [stay.room.housekeepingTasks[0].assignee.name] : []),
+          ...stay.room.housekeepingTasks[0].assignments.map(({ agent }) => agent.name),
+        ])],
+        inspector: stay.room.housekeepingTasks[0].inspector?.name ?? null,
+      } : null,
+    });
+    const recentCheckIns = recentStayEvents
+      .filter((stay) => stay.checkedInAt >= yesterdayStart && stay.checkedInAt < dayEnd)
+      .map((stay) => recentStayEvent(stay, stay.checkedInAt))
+      .sort((a, b) => b.at.localeCompare(a.at));
+    const recentCheckOuts = recentStayEvents
+      .filter((stay) => stay.checkedOutAt && stay.checkedOutAt >= yesterdayStart && stay.checkedOutAt < dayEnd)
+      .map((stay) => recentStayEvent(stay, stay.checkedOutAt!))
+      .sort((a, b) => b.at.localeCompare(a.at));
     const todayDepartures = departuresToday.slice(0, 8).map((reservation) => ({
       id: reservation.id,
       reference: reservation.reference,
@@ -204,8 +262,11 @@ export async function GET(request: Request) {
       const room = roomId ? roomById.get(roomId) : undefined;
       if (!room) return [];
       const departureToday = departuresToday.some((departure) => departure.id === reservation.id);
+      const departureDate = reservation.stay?.expectedCheckOutAt
+        ? hotelDateKey(reservation.stay.expectedCheckOutAt, configuration.timezone)
+        : reservation.checkOutDate.toISOString().slice(0, 10);
       return [convertFromXaf(reservation.nightlyRate, configuration.currency).then((price) => ({
-        id: room.id, number: room.number, floor: room.floor, occupant: reservation.client.name, departureToday, price: price.toFixed(2),
+        id: room.id, number: room.number, floor: room.floor, occupant: reservation.client.name, departureToday, departureDate, price: price.toFixed(2),
       }))];
     }))).sort((a, b) => a.number.localeCompare(b.number, 'fr', { numeric: true }));
     const occupiedRoomIdsForBoard = new Set(occupiedRooms.map((room) => room.id));
@@ -245,7 +306,16 @@ export async function GET(request: Request) {
       ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
       : [];
     const actorNames = new Map(actors.map((actor) => [actor.id, actor.name]));
+    const [periodBonuses, lifetimeBonuses, personalExpenses] = await Promise.all([
+      receptionistBonusSummary(statsRange.start, statsRange.end),
+      receptionistBonusSummary(),
+      db.receptionShiftExpense.aggregate({ where: { report: { is: { userId: scope.userId, shiftDate: { gte: parseDateOnly(hotelDateKey(statsRange.start, configuration.timezone)), lte: parseDateOnly(hotelDateKey(statsRange.end, configuration.timezone)) } } } }, _count: { id: true }, _sum: { amount: true } }),
+    ]);
+    const myPeriodBonus = periodBonuses.byReceptionist.find((item) => item.id === scope.userId);
+    const myLifetimeBonus = lifetimeBonuses.byReceptionist.find((item) => item.id === scope.userId);
+    const myCommissionPayout = await db.payment.aggregate({ where: { receivedBy: scope.userId, createdAt: { gte: statsRange.start, lte: statsRange.end }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, _count: { id: true }, _sum: { amount: true } });
 
+    const myLifetimeCommission = await db.payment.aggregate({ where: { receivedBy: scope.userId, description: { startsWith: 'Commission' }, amount: { lt: 0 } }, _count: { id: true }, _sum: { amount: true } });
     return NextResponse.json({
       today: todayKey,
       period,
@@ -260,6 +330,8 @@ export async function GET(request: Request) {
         vacant: vacantRooms,
         occupied: occupiedRooms,
         departures: occupiedRooms.filter((room) => room.departureToday),
+        recentCheckIns,
+        recentCheckOuts,
       },
       inHouse: activeStays.length,
       rooms: { ...rooms, ...housekeeping, reserved: reservedRoomRows.length },
@@ -277,6 +349,19 @@ export async function GET(request: Request) {
         checkOuts: personalActionCount('RECEPTION_STAY_CHECK_OUT'),
         payments: personalPayments._count.id,
         amountCollected: personalPayments._sum.amount?.toFixed(2) ?? '0.00',
+      },
+      personalFinance: {
+        bonusEarned: myPeriodBonus?.earned ?? '0.00',
+        bonusPaid: myPeriodBonus?.paid ?? '0.00',
+        bonusBalance: myLifetimeBonus?.balance ?? '0.00',
+        bonusTotalEarned: myLifetimeBonus?.earned ?? '0.00',
+        bonusTotalPaid: myLifetimeBonus?.paid ?? '0.00',
+        commissionsPaid: myCommissionPayout._sum.amount?.abs().toFixed(2) ?? '0.00',
+        commissionCount: myCommissionPayout._count.id,
+        commissionsTotal: myLifetimeCommission._sum.amount?.abs().toFixed(2) ?? '0.00',
+        commissionTotalCount: myLifetimeCommission._count.id,
+        expensesAmount: (personalExpenses._sum.amount ?? new Prisma.Decimal(0)).add(myCommissionPayout._sum.amount?.abs() ?? 0).add(myPeriodBonus?.paid ?? 0).toFixed(2),
+        expensesCount: personalExpenses._count.id + myCommissionPayout._count.id + (myPeriodBonus?.paidCount ?? 0),
       },
       teamActivity: teamEvents.map((event) => ({
         id: event.id,

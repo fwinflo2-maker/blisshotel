@@ -204,6 +204,26 @@ export default function HousekeepingWorkspace({ name, role }: { name: string; ro
     }
   }
 
+  async function markRoomReady(roomId: string) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await api(`/api/housekeeping/rooms/${roomId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'MARK_READY' }),
+      });
+      setNotice('La chambre est déclarée prête par la Gouvernante.');
+      await load();
+      const data = await api<{ room: RoomDetail }>(`/api/housekeeping/rooms/${roomId}`);
+      setSelectedRoom(data.room);
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Impossible de déclarer la chambre prête.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function reportIncident(roomId: string, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -379,6 +399,16 @@ export default function HousekeepingWorkspace({ name, role }: { name: string; ro
               <div><small>Technique</small><strong>{technicalLabels[selectedRoom.technicalStatus] ?? selectedRoom.technicalStatus}</strong></div>
               <div><small>Occupation</small><strong>{selectedRoom.status}</strong></div>
             </div>
+            {selectedRoom.housekeepingStatus !== 'CLEAN'
+              && selectedRoom.active
+              && selectedRoom.status !== 'OCCUPIED'
+              && selectedRoom.status !== 'OUT_OF_SERVICE'
+              && selectedRoom.housekeepingStatus !== 'OUT_OF_SERVICE'
+              && selectedRoom.technicalStatus === 'OPERATIONAL' && (
+                <button type="button" className="housekeeping-primary" onClick={() => void markRoomReady(selectedRoom.id)} disabled={saving}>
+                  <Check size={15} /> {saving ? 'Enregistrement…' : 'Marquer la chambre prête'}
+                </button>
+              )}
             {selectedRoom.description && <p className="housekeeping-room-copy">{selectedRoom.description}</p>}
             <div className="housekeeping-room-columns">
               <div>

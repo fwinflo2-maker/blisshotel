@@ -23,7 +23,7 @@ function formatDate(value: string, timezone: string) {
 }
 
 function shiftLabel(report: ShiftReport) {
-  if (report.summary.department === 'BAR_RESTAURANT') return 'Service serveuse · 08 h à 08 h le lendemain';
+  if (report.summary.department === 'BAR_RESTAURANT') return 'Service Bar-Restaurant · 08 h à 08 h le lendemain';
   return report.shiftType === 'DAY' ? 'Service de jour' : 'Service de nuit';
 }
 
@@ -84,7 +84,7 @@ export default function ShiftReportPrintDialog({
         </section>
 
         <section className={styles.metadata}>
-          <div><span>{summary.department === 'BAR_RESTAURANT' ? 'Serveuse' : 'Réceptionniste'}</span><strong>{report.user.name}</strong></div>
+          <div><span>{summary.department === 'BAR_RESTAURANT' ? 'Serveur(e) Bar-Restaurant' : 'Réceptionniste'}</span><strong>{report.user.name}</strong></div>
           <div><span>Début du service</span><strong>{formatDateTime(report.startedAt, hotel.timezone)}</strong></div>
           <div><span>Fin du service</span><strong>{formatDateTime(report.endedAt, hotel.timezone)}</strong></div>
         </section>
@@ -112,11 +112,19 @@ export default function ShiftReportPrintDialog({
           <div className={styles.sectionHeading}><span>COM</span><h2>Commissions déduites de la caisse</h2></div>
           <div className={styles.metrics}><div><span>Total des commissions</span><strong>{formatMoney(summary.commissions.total, hotel.currency)}</strong></div><div><span>Nombre</span><strong>{summary.commissions.count}</strong></div><div><span>Enregistrées par</span><strong>{summary.commissions.registeredBy}</strong></div></div>
           {summary.commissions.entries?.length ? <table className={styles.table}>
-            <thead><tr><th>Réservation</th><th>Date et heure du retrait</th><th>Montant retiré</th></tr></thead>
-            <tbody>{summary.commissions.entries.map((entry, index) => <tr key={`${entry.reservationReference}-${entry.createdAt}-${index}`}><td>{entry.reservationReference}</td><td>{formatDateTime(entry.createdAt, hotel.timezone)}</td><td><strong>{formatMoney(entry.amount, hotel.currency)}</strong></td></tr>)}</tbody>
+            <thead><tr><th>R&eacute;servation</th><th>B&eacute;n&eacute;ficiaire &middot; t&eacute;l&eacute;phone</th><th>Date et heure du retrait</th><th>Montant retiré</th></tr></thead>
+            <tbody>{summary.commissions.entries.map((entry, index) => <tr key={`${entry.reservationReference}-${entry.createdAt}-${index}`}><td>{entry.reservationReference}</td><td>{entry.personName ?? "Non renseign&eacute;"}<small>{entry.phone ?? "T&eacute;l&eacute;phone non renseign&eacute;"}</small></td><td>{formatDateTime(entry.createdAt, hotel.timezone)}</td><td><strong>{formatMoney(entry.amount, hotel.currency)}</strong></td></tr>)}</tbody>
           </table> : <p className={styles.empty}>Aucun retrait de commission pendant ce service.</p>}
         </section>}
 
+        {summary.bonuses && <section className={styles.section}>
+          <div className={styles.sectionHeading}><span>BON</span><h2>Bonus r&eacute;ceptionniste d&eacute;duits de la caisse</h2></div>
+          <div className={styles.metrics}><div><span>Total des bonus vers&eacute;s</span><strong>{formatMoney(summary.bonuses.total, hotel.currency)}</strong></div><div><span>Nombre</span><strong>{summary.bonuses.count}</strong></div><div><span>R&eacute;ceptionniste ayant cl&ocirc;tur&eacute; la caisse</span><strong>{summary.bonuses.registeredBy}</strong></div></div>
+          {summary.bonuses.entries?.length ? <table className={styles.table}>
+            <thead><tr><th>R&eacute;servation</th><th>Bonus vers&eacute; &agrave; la r&eacute;ceptionniste</th><th>Date et heure du retrait</th><th>Montant retir&eacute;</th></tr></thead>
+            <tbody>{summary.bonuses.entries.map((entry, index) => <tr key={`${entry.reservationReference}-${entry.createdAt}-${index}`}><td>{entry.reservationReference}</td><td>{entry.recipient}</td><td>{formatDateTime(entry.createdAt, hotel.timezone)}</td><td><strong>{formatMoney(entry.amount, hotel.currency)}</strong></td></tr>)}</tbody>
+          </table> : <p className={styles.empty}>Aucun bonus vers&eacute; pendant ce service.</p>}
+        </section>}
         <section className={styles.section}>
           <div className={styles.sectionHeading}><span>02</span><h2>Clients réservés et factures réglées</h2></div>
           <div className={styles.metrics}>
@@ -188,7 +196,7 @@ export default function ShiftReportPrintDialog({
           <span>Document généré depuis le système de gestion BLISS HÔTEL.</span>
           <span>Rapport enregistré le {generatedAt}</span>
         </footer>
-        <div className={styles.signatures}><div><span>{summary.department === 'BAR_RESTAURANT' ? 'Serveuse sortante' : 'Réceptionniste sortant'}</span><strong>{report.user.name}</strong></div><div><span>{summary.department === 'BAR_RESTAURANT' ? 'Relève / visa' : 'Réceptionniste entrant / visa'}</span><strong /></div></div>
+        <div className={styles.signatures}><div><span>{summary.department === 'BAR_RESTAURANT' ? 'Personnel sortant' : 'Réceptionniste sortant'}</span><strong>{report.user.name}</strong></div><div><span>{summary.department === 'BAR_RESTAURANT' ? 'Relève / visa' : 'Réceptionniste entrant / visa'}</span><strong /></div></div>
       </article>
     </section>
   </div>;

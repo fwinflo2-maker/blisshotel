@@ -90,7 +90,7 @@ npm run dev
 
 Ouvrez [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
-> Pour les migrations, le bootstrap et les tests métier, consultez le [guide complet de l’application](web/README.md).
+> Pour les migrations, le bootstrap et les vérifications de livraison, consultez le [guide complet de l’application](web/README.md).
 
 ## Sécurité et données
 
@@ -112,11 +112,8 @@ Depuis `web/` :
 ```powershell
 npm run lint
 npm run typecheck
-npm run test
 npm run build
 ```
-
-Les scénarios end-to-end de réception nécessitent une base de test dédiée ; leur procédure est décrite dans [`web/README.md`](web/README.md#vérifications).
 
 ## Structure du dépôt
 

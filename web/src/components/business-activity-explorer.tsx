@@ -11,7 +11,7 @@ type Grouping = 'day' | 'week' | 'month' | 'year';
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const shiftYear = (date: Date, years: number) => { const next = new Date(date); next.setFullYear(next.getFullYear() + years); return next; };
 
-export default function BusinessActivityExplorer({ currency = 'XAF', timezone = 'Africa/Brazzaville' }: { currency?: string; timezone?: string }) {
+export default function BusinessActivityExplorer({ currency = 'XAF', timezone = 'Africa/Brazzaville', className }: { currency?: string; timezone?: string; className?: string }) {
   const today = dateKey(new Date());
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -75,7 +75,7 @@ export default function BusinessActivityExplorer({ currency = 'XAF', timezone = 
     return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: timezone }).format(date);
   }
 
-  return <section className={styles.explorer}>
+  return <section className={[styles.explorer, className].filter(Boolean).join(' ')}>
     <header className={styles.heading}><span><Activity size={18} /></span><div><p>RECHERCHE D’ACTIVITÉ</p><h2>Commandes, ventes et clients</h2><small>Retrouvez les opérations par référence, client ou période (jusqu’à 99 ans).</small></div></header>
     <div className={styles.controls}>
       <label>Du<input type="date" min={earliest} max={today} value={from} onChange={(event) => setFrom(event.target.value)} /></label>

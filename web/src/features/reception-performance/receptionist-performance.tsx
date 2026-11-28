@@ -2,7 +2,7 @@
 
 import { ClipboardCheck, Users, Wallet } from 'lucide-react';
 import styles from './receptionist-performance.module.css';
-import { isPerformanceGranularity, type PerformanceGranularity, type ReceptionistPerformance as ReceptionistPerformanceData } from './domain';
+import { formatPerformancePeriodLabel, isPerformanceGranularity, type PerformanceGranularity, type ReceptionistPerformance as ReceptionistPerformanceData } from './domain';
 
 const granularityLabels: Record<PerformanceGranularity, string> = {
   day: 'Jour',
@@ -11,16 +11,6 @@ const granularityLabels: Record<PerformanceGranularity, string> = {
   year: 'Année',
 };
 
-function periodLabel(key: string, granularity: PerformanceGranularity) {
-  if (granularity === 'year') return key;
-  const dateKey = granularity === 'month' ? `${key}-01` : key;
-  const date = new Date(`${dateKey}T12:00:00Z`);
-  const label = new Intl.DateTimeFormat('fr-FR', granularity === 'month'
-    ? { month: 'long', year: 'numeric', timeZone: 'UTC' }
-    : { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
-  return granularity === 'week' ? `Semaine du ${label}` : label;
-}
-
 export default function ReceptionistPerformance({
   data,
   currency,
@@ -28,6 +18,7 @@ export default function ReceptionistPerformance({
   theme,
   granularity,
   onGranularityChange,
+  className,
 }: {
   data: ReceptionistPerformanceData;
   currency: string;
@@ -35,6 +26,7 @@ export default function ReceptionistPerformance({
   theme: 'light' | 'dark';
   granularity: PerformanceGranularity;
   onGranularityChange: (value: PerformanceGranularity) => void;
+  className?: string;
 }) {
   const formatMoney = (value: string) => new Intl.NumberFormat('fr-FR', {
     style: 'currency',
@@ -48,7 +40,7 @@ export default function ReceptionistPerformance({
   }).format(new Date(value));
 
   return (
-    <section className={styles.panel} data-theme={theme}>
+    <section className={[styles.panel, className].filter(Boolean).join(' ')} data-theme={theme}>
       <header className={styles.heading}>
         <div><p>PERFORMANCE DE LA RÉCEPTION</p><h3>Ventes et clients par réceptionniste</h3></div>
         <label className={styles.grouping}>Regrouper par
@@ -70,11 +62,11 @@ export default function ReceptionistPerformance({
           </article>)}
         </div>
         <div className={styles.tableSection}>
-          <h4>Synthèse par {granularityLabels[granularity].toLocaleLowerCase('fr-FR')}</h4>
+          <h4>Synthèse par {granularityLabels[data.granularity].toLocaleLowerCase('fr-FR')}</h4>
           <div className={styles.tableWrap}><table>
             <thead><tr><th>Période</th><th>Réceptionniste</th><th>Clients créés</th><th>Clôtures</th><th>Paiements</th><th>Ventes encaissées</th></tr></thead>
             <tbody>{data.staff.flatMap((person) => person.periods.map((period) => <tr key={`${person.id}-${period.key}`}>
-              <td>{periodLabel(period.key, granularity)}</td><td>{person.name}</td><td>{period.clientsCreated}</td><td>{period.closedSessions}</td><td>{period.paymentsCount}</td><td><strong>{formatMoney(period.sales)}</strong></td>
+              <td>{formatPerformancePeriodLabel(period.key, data.granularity)}</td><td>{person.name}</td><td>{period.clientsCreated}</td><td>{period.closedSessions}</td><td>{period.paymentsCount}</td><td><strong>{formatMoney(period.sales)}</strong></td>
             </tr>))}</tbody>
           </table></div>
         </div>

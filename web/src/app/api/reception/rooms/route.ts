@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       where: { active: true, ...roomAssignmentWhere(scope) },
       orderBy: [{ floor: 'asc' }, { number: 'asc' }],
       include: {
-        category: { select: { name: true, capacity: true, nightlyRate: true } },
+        category: { select: { name: true, capacity: true, nightlyRate: true, siestaRate: true } },
         housekeepingTasks: {
           where: { status: { not: 'COMPLETED' } },
           select: { id: true, title: true, notes: true, status: true },
@@ -98,11 +98,14 @@ export async function GET(request: Request) {
           breakfast?.active ? convertFromXaf(breakfast.price, configuration.currency) : Promise.resolve(null),
         ])
         : [null, null, null, null];
-      const ratePolicy = {
-        ...policyInXaf,
-        minimum: minimum?.toFixed(2) ?? policyInXaf.minimum,
-        maximum: maximum?.toFixed(2) ?? policyInXaf.maximum,
-      };
+      const siestaMinimum = room.siestaRateMin ?? room.category.siestaRate;
+      const siestaMaximum = room.siestaRateMax ?? siestaMinimum;
+      const [siestaMin, siestaMax] = canSeeRates && siestaMinimum
+        ? await Promise.all([
+          convertFromXaf(siestaMinimum, configuration.currency),
+          siestaMaximum ? convertFromXaf(siestaMaximum, configuration.currency) : convertFromXaf(siestaMinimum, configuration.currency),
+        ])
+        : [null, null];
       const reason = [
         ...(canSeeTasks && room.housekeepingTasks[0] ? [room.housekeepingTasks[0].title, room.housekeepingTasks[0].notes] : []),
         ...(canSeeMaintenance ? [room.statusHistory[0]?.reason, room.incidents[0]?.title] : []),
@@ -129,6 +132,8 @@ export async function GET(request: Request) {
           nightlyRateMin: minimum!.toFixed(2),
           nightlyRateMax: maximum!.toFixed(2),
           nightlyRate: categoryRate!.toFixed(2),
+          siestaRateMin: siestaMin?.toFixed(2) ?? null,
+          siestaRateMax: siestaMax?.toFixed(2) ?? null,
           breakfastPriceInput: breakfastPrice?.toFixed(2) ?? null,
         }),
         reservations: room.reservations.filter((reservation) => !isHotelAdmin

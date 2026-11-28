@@ -5,6 +5,7 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
+import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 
 export const instant = false;
 
@@ -70,14 +71,27 @@ export async function GET(request: Request) {
     ]);
     const commissionPayments = await db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, select: { amount: true, receivedBy: true } });
     const commissionUserIds = [...new Set(commissionPayments.map((payment) => payment.receivedBy))];
+    const commissionClients = await db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, description: { startsWith: 'Commission' }, amount: { lt: 0 } }, orderBy: { createdAt: 'desc' }, select: { id: true, receivedBy: true, amount: true, reference: true, description: true, createdAt: true, client: { select: { name: true, phone: true } } } });
     const commissionUsers = await db.user.findMany({ where: { id: { in: commissionUserIds } }, select: { id: true, name: true } });
     const commissionNames = new Map(commissionUsers.map((user) => [user.id, user.name]));
+    const commissionPeople = new Map<string, Map<string, { name: string; phone: string | null }>>();
+    for (const payment of commissionClients) {
+      const recipient = payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/);
+      const person = payment.client ?? (recipient ? { name: recipient[1], phone: recipient[2] } : null);
+      if (!person) continue;
+      const receptionist = commissionNames.get(payment.receivedBy) ?? 'Inconnu';
+      const people = commissionPeople.get(receptionist) ?? new Map<string, { name: string; phone: string | null }>();
+      people.set(`${person.name}:${person.phone ?? ''}`, person);
+      commissionPeople.set(receptionist, people);
+    }
     const commissionTotals = new Map<string, Prisma.Decimal>();
     for (const payment of commissionPayments) {
       const name = commissionNames.get(payment.receivedBy) ?? 'Inconnu';
       commissionTotals.set(name, (commissionTotals.get(name) ?? new Prisma.Decimal(0)).add(payment.amount.abs()));
     }
     const commissionTotal = commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));
+    const bonusSummary = await receptionistBonusSummary(from, until);
+    const bonusBalances = await receptionistBonusSummary();
     const frontDeskActivity = await db.auditLog.findMany({ where: { action: { in: ['RECEPTION_STAY_CHECK_IN', 'RECEPTION_STAY_CHECK_OUT'] }, result: 'SUCCESS', createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, take: 50, select: { action: true, actorId: true, targetId: true, createdAt: true } });
     const frontDeskUserIds = [...new Set(frontDeskActivity.flatMap((event) => event.actorId ? [event.actorId] : []))];
     const frontDeskUsers = await db.user.findMany({ where: { id: { in: frontDeskUserIds } }, select: { id: true, name: true } });
@@ -133,14 +147,17 @@ export async function GET(request: Request) {
         invoicedAmount: invoices._sum.totalAmount?.toFixed(2) ?? '0.00',
         paymentsCount: payments._count.id + paidRestaurantTotals._count.id,
         collectedAmount: (payments._sum.amount ?? new Prisma.Decimal(0)).add(directRestaurantCollected).toFixed(2),
-        expensesCount: expenseAggregate._count.id + commissionPayments.length,
-        expensesAmount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).toFixed(2),
+        expensesCount: expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount,
+        expensesAmount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).add(bonusSummary.paid).toFixed(2),
         openFoliosCount: openFolios.length,
         outstandingBalance: openBalances.toFixed(2),
         receivablesAging: receivablesAging.map((bucket) => ({ count: bucket.count, amount: bucket.amount.toFixed(2) })),
         closedCashSessions: cashSessions.length,
         cashVariance: cashSessions.reduce((total, session) => total.add(session.variance ?? 0), new Prisma.Decimal(0)).toFixed(2),
-        commissions: { total: commissionTotal.toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionTotals].map(([name, amount]) => ({ name, amount: amount.toFixed(2) })) },
+        commissions: { total: commissionTotal.toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionTotals].map(([name, amount]) => ({ name, amount: amount.toFixed(2), people: [...(commissionPeople.get(name)?.values() ?? [])] })) },
+        commissionEntries: commissionClients.map((payment) => { const recipient = payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/); return { id: payment.id, receptionist: commissionNames.get(payment.receivedBy) ?? 'Inconnu', clientName: payment.client?.name ?? recipient?.[1] ?? 'Bénéficiaire non renseigné', phone: payment.client?.phone ?? recipient?.[2] ?? null, reservation: payment.reference ?? '—', amount: payment.amount.abs().toFixed(2), createdAt: payment.createdAt.toISOString() }; }),
+        bonuses: bonusSummary,
+        bonusBalances: bonusBalances.byReceptionist,
       },
       frontDeskActivity: frontDeskActivity.map((event) => ({ action: event.action, at: event.createdAt.toISOString(), receptionist: frontDeskNames.get(event.actorId ?? '') ?? 'Inconnu', reservationId: event.targetId })),
       recentPayments: [...recentPayments.map((payment) => ({

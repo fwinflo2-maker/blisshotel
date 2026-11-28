@@ -60,6 +60,24 @@ export function isPerformanceGranularity(value: string | null): value is Perform
   return value === 'day' || value === 'week' || value === 'month' || value === 'year';
 }
 
+export function formatPerformancePeriodLabel(key: string, granularity: PerformanceGranularity) {
+  if (granularity === 'year') return key;
+  const isMonthKey = /^\d{4}-\d{2}$/.test(key);
+  const isDateKey = /^\d{4}-\d{2}-\d{2}$/.test(key);
+  if ((granularity === 'month' && !isMonthKey) || (granularity !== 'month' && !isDateKey)) return key;
+
+  const dateKey = granularity === 'month' ? `${key}-01` : key;
+  const date = new Date(`${dateKey}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return key;
+  const validKey = granularity === 'month' ? date.toISOString().slice(0, 7) === key : date.toISOString().slice(0, 10) === key;
+  if (!validKey) return key;
+
+  const label = new Intl.DateTimeFormat('fr-FR', granularity === 'month'
+    ? { month: 'long', year: 'numeric', timeZone: 'UTC' }
+    : { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+  return granularity === 'week' ? `Semaine du ${label}` : label;
+}
+
 function minorUnits(value: string) {
   return Math.round(Number(value) * 100);
 }

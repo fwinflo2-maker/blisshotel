@@ -28,7 +28,7 @@ function sessionSummary(session: {
     description: string | null;
     createdAt: Date;
     paymentMethod: { code: string; name: string };
-    client?: { name: string } | null;
+    client?: { name: string; phone?: string | null } | null;
     folio?: { reservation?: { reference: string; client?: { name: string } | null } | null } | null;
   }[];
 }) {
@@ -61,6 +61,9 @@ function sessionSummary(session: {
       createdAt: payment.createdAt,
       reservationReference: payment.folio?.reservation?.reference ?? null,
       clientName: payment.client?.name ?? payment.folio?.reservation?.client?.name ?? null,
+      clientPhone: payment.client?.phone ?? null,
+      commissionRecipientName: payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/)?.[1] ?? null,
+      commissionRecipientPhone: payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/)?.[2] ?? null,
     })),
     paymentsByMethod: [...methods].map(([code, value]) => ({ code, name: value.name, amount: value.amount.toFixed(2) })),
   };
@@ -71,7 +74,7 @@ const sessionInclude = {
     orderBy: { createdAt: 'desc' } as const,
     include: {
       paymentMethod: { select: { code: true, name: true } },
-      client: { select: { name: true } },
+      client: { select: { name: true, phone: true } },
       folio: { include: { reservation: { select: { reference: true, client: { select: { name: true } } } } } },
     },
   },
@@ -276,8 +279,18 @@ export async function PATCH(request: Request) {
       const totalPayments = clientPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
       const commissionPayments = current.payments.filter((payment) => payment.description?.startsWith('Commission réservation'));
       const commissionsTotal = commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));
+      const bonusPayments = current.payments.filter((payment) => payment.description?.startsWith('Bonus reception'));
+      const bonusesTotal = bonusPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));
       const commissionEntries = commissionPayments.map((payment) => ({
+        personName: payment.client?.name ?? payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/)?.[1] ?? 'Bénéficiaire non renseigné',
+        phone: payment.client?.phone ?? payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/)?.[2] ?? null,
         reservationReference: payment.reference ?? payment.description?.replace('Commission réservation ', '') ?? 'Réservation',
+        amount: payment.amount.abs().toFixed(2),
+        createdAt: payment.createdAt.toISOString(),
+      }));
+      const bonusEntries = bonusPayments.map((payment) => ({
+        reservationReference: payment.reference ?? 'Réservation',
+        recipient: payment.description?.split('Destinataire: ')[1] ?? scope.name,
         amount: payment.amount.abs().toFixed(2),
         createdAt: payment.createdAt.toISOString(),
       }));
@@ -290,7 +303,7 @@ export async function PATCH(request: Request) {
         method.amount = method.amount.add(payment.amount);
         paymentsByMethod.set(payment.paymentMethod.code, method);
       }
-      const totalExpenses = expenses.reduce((sum, expense) => sum.add(expense.amountDecimal), new Prisma.Decimal(0));
+      const totalExpenses = expenses.reduce((sum, expense) => sum.add(expense.amountDecimal), new Prisma.Decimal(0)).add(commissionsTotal).add(bonusesTotal);
       const restaurantOrders = await tx.restaurantOrder.findMany({
         where: { confirmedAt: { gte: current.openedAt, lte: closedAt }, status: { not: 'REJECTED' } },
         include: { lines: { select: { category: true, lineTotal: true } } },
@@ -426,6 +439,7 @@ export async function PATCH(request: Request) {
           registeredBy: scope.name,
           entries: commissionEntries,
         },
+        bonuses: { count: bonusPayments.length, total: bonusesTotal.toFixed(2), registeredBy: scope.name, entries: bonusEntries },
         cash: {
           openingAmount: current.openingAmount.toFixed(2),
           cashReceived: cashPayments.toFixed(2),

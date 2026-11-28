@@ -79,6 +79,6 @@ export const roleTemplates: { code: string; name: string; optional?: boolean; pe
   { code: 'GOUVERNANTE', name: 'Gouvernante', permissions: [...base, 'rooms.view', 'housekeeping.tasks.assign', 'housekeeping.rooms.inspect', 'housekeeping.agents.manage'] },
   { code: 'HOUSEKEEPER', name: "Agent d’entretien", permissions: [...base, 'housekeeping.tasks.execute'] },
   { code: 'RESTAURANT_MANAGER', name: 'Responsable Restaurant et Bar', permissions: [...base, ...groups.RESTAURANT] },
-  { code: 'BAR_SERVER', name: 'Servant(e) du bar', permissions: [...base, 'restaurant.orders.manage', 'restaurant.stock.view', 'restaurant.stock.count'] },
+  { code: 'BAR_SERVER', name: 'Serveur(e) Bar-Restaurant', permissions: [...base, 'restaurant.orders.manage', 'restaurant.stock.view', 'restaurant.stock.count'] },
   { code: 'MAINTENANCE_MANAGER', name: 'Responsable Maintenance', permissions: [...base, ...groups.MAINTENANCE] },
 ];

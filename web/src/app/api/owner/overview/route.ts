@@ -8,6 +8,8 @@ import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/
 import { getReceptionistPerformance } from '@/server/reception-performance';
 import { isPerformanceGranularity } from '@/features/reception-performance/domain';
 import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports';
+import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
+import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
 
 export const instant = false;
 
@@ -71,6 +73,9 @@ export async function GET(request: Request) {
     const commissionTotals = new Map<string, Prisma.Decimal>();
     for (const payment of commissionPayments) { const name = commissionNames.get(payment.receivedBy) ?? 'Inconnu'; commissionTotals.set(name, (commissionTotals.get(name) ?? new Prisma.Decimal(0)).add(payment.amount.abs())); }
     const commissionTotal = commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));
+    const bonusSummary = await receptionistBonusSummary(from, until);
+    const bonusBalances = await receptionistBonusSummary();
+    const commissionRecipients = await receptionCommissionRecipients(from, until);
     const [trendInvoices, trendReservations, lodgingLines, restaurantStock, trendRestaurant] = await Promise.all([
       db.invoice.findMany({ where: { issuedAt: { gte: from, lt: until } }, select: { issuedAt: true, totalAmount: true } }),
       db.reservation.findMany({ where: { createdAt: { gte: from, lt: until } }, select: { createdAt: true } }),
@@ -187,7 +192,7 @@ export async function GET(request: Request) {
         invoiced: invoices._sum.totalAmount?.toFixed(2) ?? '0.00', invoiceCount: invoices._count.id,
         collected: (payments._sum.amount ?? new Prisma.Decimal(0)).add(restaurantPaid).toFixed(2), paymentCount: payments._count.id + lodgedPaid._count.id + nonLodgedPaid._count.id,
         outstanding: outstanding.toFixed(2), debtors: balances.length,
-        expenses: (expenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).toFixed(2), expenseCount: expenses._count.id + commissionPayments.length,
+        expenses: (expenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).add(bonusSummary.paid).toFixed(2), expenseCount: expenses._count.id + commissionPayments.length + bonusSummary.paidCount,
         previousInvoiced: previousInvoices._sum.totalAmount?.toFixed(2) ?? '0.00',
         previousCollected: (previousPayments._sum.amount ?? new Prisma.Decimal(0)).add(previousRestaurantPayments._sum.totalAmount ?? 0).toFixed(2),
         estimatedOperatingResult: invoices._count.id > 0 || expenses._count.id > 0
@@ -195,6 +200,9 @@ export async function GET(request: Request) {
           : null,
       },
       commissions: { total: commissionTotal.toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionTotals].map(([name, amount]) => ({ name, amount: amount.toFixed(2) })) },
+      bonuses: bonusSummary,
+      bonusBalances: bonusBalances.byReceptionist,
+      commissionRecipients,
       trends,
       trendMode,
       restaurantStock: restaurantStock.map((item) => ({ id: item.id, name: item.name, category: item.category, active: item.active, quantity: item.stockQuantity?.toFixed(2) ?? null, unit: item.stockUnit, alertAt: item.stockAlertAt?.toFixed(2) ?? null, lastCount: item.stockCounts[0] ? { by: item.stockCounts[0].countedByName, at: item.stockCounts[0].createdAt } : null })),

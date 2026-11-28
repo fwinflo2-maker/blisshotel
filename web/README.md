@@ -83,11 +83,15 @@ La page `/proprietaire` affiche un cockpit calculé à partir des réservations,
 
 Le compte propriétaire peut gérer les données hôtelières prévues (utilisateurs hôteliers, rôles hôteliers, inventaire et configuration) via des routes protégées côté serveur. La liste de rôles visible au propriétaire exclut les rôles Propriétaire et Super Administrateur. Les outils de plateforme — diagnostics globaux, audit de plateforme, gestion des sessions et fonctionnalités globales — restent réservés au Super Administrateur.
 
+Les espaces Propriétaire et Super Administrateur incluent un historique de réception consultable par période et par réceptionniste : clients enregistrés, séjours, encaissements, caisses, rapports de service et opérations auditées. Les recettes réunissent les paiements positifs de réception et les encaissements directs du restaurant sans double comptage ; chaque registre est filtré selon sa date métier.
+
 ### Console Super Administrateur
 
 La console `/super-admin` est distincte de l’espace propriétaire. L’API `platformApi` exige un compte portant le statut `platformAdmin` ; un rôle hôtelier ne peut pas obtenir ces droits en envoyant une requête client. Les endpoints de gestion hôtelière partagés utilisent un contrôle séparé et ne donnent pas accès aux fonctions globales de plateforme.
 
 La console comprend les indicateurs globaux issus de MariaDB, les comptes et filtres par rôle/statut, les sessions actives (jusqu’à 500 affichées), les rôles/permissions, la configuration de BLISS HOTEL, l’inventaire, les fonctionnalités activables, le journal d’audit et les événements d’échec d’authentification. La révocation de sessions de comptes hôteliers est journalisée ; cette action refuse les comptes Super Administrateur. Le Super Administrateur conserve le contrôle technique de l'application sans gérer plusieurs hôtels.
+
+La section « Réservations historiques » permet de saisir un séjour terminé avec son client, sa chambre, ses dates/heures, ses occupants et son tarif, puis de l’attribuer au réceptionniste responsable. La réservation, le client nouvellement créé et le séjour reprennent cette attribution ; l’opération administrative reste inscrite séparément dans l’audit. Le montant est porté au folio, qui reste ouvert : aucun paiement historique n’est créé et aucune caisse ni occupation actuelle de chambre n’est modifiée.
 
 Les indicateurs de service sont limités aux données exposées par l’application. Les sauvegardes/restaurations, le MFA, le monitoring externe des erreurs, les métriques de stockage et les tâches planifiées ne sont pas configurés et ne sont pas présentés comme opérationnels. BLISS HOTEL fonctionne en mono-hôtel.
 
@@ -98,22 +102,7 @@ Les demandes de réinitialisation créent un lien à usage unique, valable 30 mi
 ```powershell
 npm run lint
 npm run typecheck
-npm run test
 npm run build
-```
-
-Les scénarios métier réels du poste réceptionniste (double compte, traçabilité des créateurs, conflits de chambre, idempotence des paiements, clôture de caisse, désactivation de compte) s'exécutent sur une base de test dédiée via `scripts/e2e-reception.ts` :
-
-```powershell
-# 1) Base de test
-mysql -u root -e "CREATE DATABASE bliss_hotel_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-$env:DATABASE_URL="mysql://bliss_app:...@127.0.0.1:3306/bliss_hotel_e2e"
-npm run prisma:migrate -- --deploy   # ou : npx prisma migrate deploy
-npm run prisma:seed
-# 2) Serveur de production sur la base de test
-npx next start -p 3100
-# 3) Scénarios (autre terminal, même DATABASE_URL)
-npm run test:e2e
 ```
 
 ## Architecture

@@ -52,6 +52,15 @@ export async function GET(request: Request) {
     const pendingOnly = search.get('pending') === 'true';
     const mineOnly = search.get('mine') === 'true';
     const roomOrdersOnly = search.get('roomOrders') === 'true';
+    if (search.get('unreadCount') === 'true') {
+      const unreadCount = await db.restaurantOrder.count({
+        where: {
+          receptionReadAt: null,
+          OR: [{ reservationId: { not: null } }, { roomId: { not: null } }],
+        },
+      });
+      return NextResponse.json({ unreadCount });
+    }
     const [orders, activeReservations, paymentMethods] = await Promise.all([
       db.restaurantOrder.findMany({
         where: {
@@ -99,7 +108,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const scope = await authorizedScope('restaurant.orders.manage');
-    if (scope.roleCode !== 'BAR_SERVER') throw new AppError(403, 'La saisie des commandes est réservée aux serveuses.');
+    if (scope.roleCode !== 'BAR_SERVER') throw new AppError(403, 'La saisie des commandes est réservée au personnel Bar-Restaurant.');
     const parsed = createOrderSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Vérifiez le séjour, les produits et les quantités.' }, { status: 400 });
     const { reservationId, roomId, source, notes, items, paymentMethodId, receivedAmount, settleImmediately } = parsed.data;

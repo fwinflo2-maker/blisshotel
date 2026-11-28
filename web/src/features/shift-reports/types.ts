@@ -42,7 +42,8 @@ export type ShiftReport = {
       total: string;
       byMethod: { code: string; name: string; amount: string }[];
     };
-    commissions?: { count: number; total: string; registeredBy: string; entries?: { reservationReference: string; amount: string; createdAt: string }[] };
+    commissions?: { count: number; total: string; registeredBy: string; entries?: { reservationReference: string; personName?: string; phone?: string | null; amount: string; createdAt: string }[] };
+    bonuses?: { count: number; total: string; registeredBy: string; entries?: { reservationReference: string; recipient: string; amount: string; createdAt: string }[] };
     cash: {
       openingAmount: string;
       cashReceived: string;

@@ -13,7 +13,7 @@ const statusSchema = z.object({ status: z.enum(['PREPARING', 'READY', 'SERVED'])
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scope = await authorizedScope('restaurant.orders.manage');
-    if (scope.roleCode !== 'BAR_SERVER') throw new AppError(403, 'Le traitement des commandes est réservé aux serveuses.');
+    if (scope.roleCode !== 'BAR_SERVER') throw new AppError(403, 'Le traitement des commandes est réservé au personnel Bar-Restaurant.');
     const parsed = statusSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'État de commande invalide.' }, { status: 400 });
     const { id } = await params;

@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { platformApi } from '@/server/platform-admin';
 import { db } from '@/server/db';
+import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
+import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
 
 export async function GET() {
   return platformApi(async (actor) => {
@@ -49,6 +51,14 @@ export async function GET() {
       count: commissionPayments.length,
       byReceptionist: [...commissionTotals].map(([receptionist, amount]) => ({ receptionist, amount: amount.toFixed(2) })),
     };
+    const bonuses = await receptionistBonusSummary();
+    const monthlyBonuses = await receptionistBonusSummary(monthAgo, now);
+    const commissionRecipients = await receptionCommissionRecipients(monthAgo, now);
+    const receptionExpenses = await db.receptionShiftExpense.aggregate({ where: { report: { is: { shiftDate: { gte: monthAgo } } } }, _count: { id: true }, _sum: { amount: true } });
+    const [recordedPayments, recordedRestaurantPayments] = await Promise.all([
+      db.payment.aggregate({ where: { createdAt: { gte: monthAgo }, restaurantOrderId: null, amount: { gt: 0 } }, _count: { id: true }, _sum: { amount: true } }),
+      db.restaurantOrder.aggregate({ where: { paidAt: { gte: monthAgo } }, _count: { id: true }, _sum: { totalAmount: true } }),
+    ]);
     return NextResponse.json({
       counts: {
         users: users.length, activeUsers, suspendedUsers: users.length - activeUsers,
@@ -67,6 +77,10 @@ export async function GET() {
         servedOrders24h: servedRestaurantOrders,
       },
       cashCommissions: commissions,
+      receptionistBonuses: bonuses,
+      receptionExpenses: { count: receptionExpenses._count.id + commissionPayments.length + monthlyBonuses.paidCount, amount: (receptionExpenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0))).add(monthlyBonuses.paid).toFixed(2) },
+      receptionFinance: { paymentCount: recordedPayments._count.id + recordedRestaurantPayments._count.id, recordedAmount: (recordedPayments._sum.amount ?? new Prisma.Decimal(0)).add(recordedRestaurantPayments._sum.totalAmount ?? new Prisma.Decimal(0)).toFixed(2) },
+      commissionRecipients,
       security: {
         failedLogins24h: failedLogins,
         lockedAccounts: lockedAccounts,

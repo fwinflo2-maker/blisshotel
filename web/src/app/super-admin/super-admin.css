@@ -334,6 +334,55 @@
   .sa-shell .dashboard-theme-toggle span { display: none; }
 }
 
+.sa-history-layout { display: grid; gap: 12px; }
+.sa-history-intro > p { margin: 0 0 13px; color: #62758a; font-size: 11px; line-height: 1.65; }
+.sa-history-warning { display: flex; align-items: flex-start; gap: 9px; padding: 10px 11px; border: 1px solid #dce8f2; border-radius: 8px; background: #f5f9fd; color: #5e7590; font-size: 10px; line-height: 1.6; }
+.sa-history-warning svg { flex: 0 0 auto; margin-top: 1px; color: #5896d0; }
+.sa-history-form { display: grid; gap: 20px; }
+.sa-history-form > section { padding-bottom: 18px; border-bottom: 1px solid #edf0f4; }
+.sa-history-section-title { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 14px; color: #5896d0; }
+.sa-history-section-title > svg { flex: 0 0 auto; margin-top: 1px; }
+.sa-history-section-title h3 { margin: 0; color: #253b52; font-size: 12px; }
+.sa-history-section-title p { margin: 4px 0 0; color: #8491a1; font-size: 9px; }
+.sa-history-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sa-history-fields > label { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: #68788c; font-size: 9px; font-weight: 750; }
+.sa-history-fields > label > input, .sa-history-fields > label > select { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #e1e7ed; border-radius: 7px; outline: 0; background: #fff; color: #253b52; font: inherit; font-size: 11px; }
+.sa-history-fields > label > input:focus, .sa-history-fields > label > select:focus { border-color: #78a9d2; box-shadow: 0 0 0 3px rgba(88,150,208,.1); }
+.sa-history-wide { grid-column: 1 / -1; }
+.sa-history-client-mode { min-width: 0; display: flex; align-items: center; gap: 16px; margin: 0; padding: 8px 10px; border: 1px solid #e1e7ed; border-radius: 7px; color: #53677f; font-size: 10px; }
+.sa-history-client-mode legend { padding: 0 4px; color: #68788c; font-size: 9px; font-weight: 750; }
+.sa-history-client-mode label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.sa-history-client-mode input, .sa-history-confirm input { accent-color: #5896d0; }
+.sa-history-summary { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; align-items: center; margin-top: 14px; padding: 12px 13px; border: 1px solid #dce8f2; border-radius: 8px; background: #f5f9fd; color: #68788c; font-size: 10px; }
+.sa-history-summary strong { color: #18324a; font-size: 15px; }
+.sa-history-summary small { grid-column: 1 / -1; color: #8491a1; font-size: 9px; }
+.sa-history-confirm { display: flex; align-items: flex-start; gap: 9px; color: #53677f; font-size: 10px; line-height: 1.6; cursor: pointer; }
+.sa-history-confirm input { flex: 0 0 auto; margin: 2px 0 0; }
+.sa-history-actions { display: flex; justify-content: flex-end; }
+.sa-history-actions .sa-button { min-height: 40px; }
+.sa-history-actions .sa-button:disabled { opacity: .6; cursor: not-allowed; }
+.sa-shell[data-theme="dark"] .sa-history-intro > p,
+.sa-shell[data-theme="dark"] .sa-history-section-title p,
+.sa-shell[data-theme="dark"] .sa-history-summary small { color: #aab8c7; }
+.sa-shell[data-theme="dark"] .sa-history-warning,
+.sa-shell[data-theme="dark"] .sa-history-summary { border-color: #344657; background: #202d39; color: #c5d2df; }
+.sa-shell[data-theme="dark"] .sa-history-section-title h3,
+.sa-shell[data-theme="dark"] .sa-history-summary strong { color: #e4edf5; }
+.sa-shell[data-theme="dark"] .sa-history-fields > label,
+.sa-shell[data-theme="dark"] .sa-history-client-mode legend { color: #bdcbd7; }
+.sa-shell[data-theme="dark"] .sa-history-fields > label > input,
+.sa-shell[data-theme="dark"] .sa-history-fields > label > select,
+.sa-shell[data-theme="dark"] .sa-history-client-mode { border-color: #344657; background: #111923; color: #e4edf5; }
+.sa-shell[data-theme="dark"] .sa-history-form > section { border-color: #344657; }
+.sa-shell[data-theme="dark"] .sa-history-confirm { color: #c5d2df; }
+
+@media (max-width: 600px) {
+  .sa-history-fields { grid-template-columns: 1fr; }
+  .sa-history-wide { grid-column: auto; }
+  .sa-history-client-mode { flex-wrap: wrap; }
+  .sa-history-actions .sa-button { width: 100%; white-space: normal; }
+}
+
 /* --- Compléments comptes & inventaire --- */
 .sa-section-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .sa-inventory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }

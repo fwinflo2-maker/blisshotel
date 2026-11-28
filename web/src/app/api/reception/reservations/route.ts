@@ -9,6 +9,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { countNights, folioTotals, hotelDateKey, lockAndCheckRoom, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { isRateOutsideRange, nightlyRatePolicy, siestaEndAt } from '@/features/reception/domain';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
+import { receptionistBonusForRate } from '@/server/receptionist-bonuses';
 
 export const instant = false;
 
@@ -139,6 +140,10 @@ const createSchema = z.object({
   rateReason: z.string().trim().max(500).optional(),
   includeBreakfast: z.boolean().default(false),
   includeCommission: z.boolean().default(false),
+  includeReceptionistBonus: z.boolean().default(false),
+  receptionistBonusReason: z.string().trim().max(500).optional(),
+  commissionRecipientName: z.union([z.literal(''), z.string().trim().min(2).max(70)]).optional(),
+  commissionRecipientPhone: z.union([z.literal(''), z.string().trim().min(6).max(25)]).optional(),
   breakfastName: z.string().trim().min(2).max(160).default('Petit-déjeuner'),
   adults: z.number().int().min(1).max(2147483647).default(1),
   children: z.number().int().min(0).max(2147483647).default(0),
@@ -162,6 +167,9 @@ const createSchema = z.object({
   if (value.includeCommission && (!value.roomId || value.stayType !== 'OVERNIGHT')) {
     context.addIssue({ code: 'custom', path: ['includeCommission'], message: 'La commission est disponible uniquement avec une chambre en nuitée.' });
   }
+  if (value.includeCommission && ((!value.commissionRecipientName || value.commissionRecipientName.length < 2) || (!value.commissionRecipientPhone || value.commissionRecipientPhone.length < 6))) {
+    context.addIssue({ code: 'custom', path: ['commissionRecipientName'], message: 'Indiquez le nom et le téléphone de la personne qui a apporté le client.' });
+  }
 });
 
 export async function POST(request: Request) {
@@ -179,6 +187,8 @@ export async function POST(request: Request) {
     agreedRate: string;
     inputCurrency: string;
     rateReason: string | null;
+    receptionistBonusEligible: boolean;
+    receptionistBonusReason: string | null;
   } | null = null;
   try {
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
@@ -195,6 +205,15 @@ export async function POST(request: Request) {
     const configuration = await hotelConfiguration();
     const inputRate = input.roomId ? input.agreedRate! : '0';
     const rate = await convertToXaf(inputRate, configuration.currency);
+    const calculatedBonus = input.roomId && input.stayType === 'OVERNIGHT'
+      ? receptionistBonusForRate(rate)
+      : new Prisma.Decimal(0);
+    if (calculatedBonus.gt(0) && !input.includeReceptionistBonus && !input.receptionistBonusReason?.trim()) {
+      throw new AppError(400, 'Indiquez le motif de la dérogation si le bonus réceptionniste n’est pas versé.');
+    }
+    if (input.includeReceptionistBonus && !calculatedBonus.gt(0)) {
+      throw new AppError(400, 'Aucun bonus réceptionniste n’est applicable à ce tarif.');
+    }
     const checkInDate = parseDateOnly(input.checkInDate);
     const today = hotelDateKey(new Date(), configuration.timezone);
     let checkOutDate: Date;
@@ -241,6 +260,8 @@ export async function POST(request: Request) {
       agreedRate: inputRate,
       inputCurrency: configuration.currency,
       rateReason: input.rateReason?.trim() || null,
+      receptionistBonusEligible: calculatedBonus.isZero() || input.includeReceptionistBonus,
+      receptionistBonusReason: calculatedBonus.gt(0) && !input.includeReceptionistBonus ? input.receptionistBonusReason!.trim() : null,
     };
 
     const result = await db.$transaction(async (tx) => {
@@ -260,7 +281,9 @@ export async function POST(request: Request) {
           && existing.children === input.children
           && (existing.inputNightlyRate ?? existing.nightlyRate).equals(inputRate)
           && (existing.inputCurrency ?? 'XAF') === configuration.currency
-          && existing.rateReason === (input.rateReason?.trim() || null);
+          && existing.rateReason === (input.rateReason?.trim() || null)
+          && existing.receptionistBonusEligible === retryContext?.receptionistBonusEligible
+          && existing.receptionistBonusReason === retryContext?.receptionistBonusReason;
         if (!sameRequest) throw new AppError(409, 'Cette clé de réservation a déjà été utilisée pour une autre demande.');
         return { reservation: existing, duplicate: true };
       }
@@ -284,6 +307,18 @@ export async function POST(request: Request) {
       }
 
       if (room && !rate.gt(0)) throw new AppError(400, 'Le tarif convenu doit être supérieur à zéro.');
+      if (room && input.stayType === 'SIESTA') {
+        const siestaMinimum = room.siestaRateMin ?? room.category.siestaRate;
+        const siestaMaximum = room.siestaRateMax ?? siestaMinimum;
+        if (!siestaMinimum) {
+          throw new AppError(409, 'Aucun tarif de sieste n’est configuré pour cette chambre.');
+        }
+        if (rate.lt(siestaMinimum) || (siestaMaximum && rate.gt(siestaMaximum))) {
+          throw new AppError(400, siestaMinimum.eq(siestaMaximum ?? siestaMinimum)
+            ? `Le tarif de sieste doit être exactement ${siestaMinimum.toFixed(2)} XAF.`
+            : `Le tarif de sieste doit être compris entre ${siestaMinimum.toFixed(2)} et ${siestaMaximum!.toFixed(2)} XAF.`);
+        }
+      }
       const ratePolicy = room
         ? nightlyRatePolicy(
           (room.nightlyRateMin ?? room.category.nightlyRate).toFixed(2),
@@ -300,8 +335,13 @@ export async function POST(request: Request) {
         ? new Prisma.Decimal(breakfastItem.price)
         : new Prisma.Decimal(0);
       const commissionAmount = input.includeCommission && room && input.stayType === 'OVERNIGHT'
-        ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lte(25000) ? 2500 : 5000)
+        ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lt(25000) ? 2500 : 5000)
         : new Prisma.Decimal(0);
+      const bonusEntitlement = room && input.stayType === 'OVERNIGHT' ? receptionistBonusForRate(rate) : new Prisma.Decimal(0);
+      const bonusAmount = input.includeReceptionistBonus ? bonusEntitlement : new Prisma.Decimal(0);
+      const bonusReason = bonusEntitlement.gt(0) && !input.includeReceptionistBonus
+        ? input.receptionistBonusReason!.trim()
+        : null;
       const outsideRange = Boolean(room && input.stayType === 'OVERNIGHT'
         && ratePolicy
         && isRateOutsideRange(input.agreedRate!, ratePolicy.minimum, ratePolicy.maximum));
@@ -315,12 +355,12 @@ export async function POST(request: Request) {
           ? rate
           : rate.mul(nights).toDecimalPlaces(2);
       const totalAmount = accommodationAmount.add(breakfastPrice).toDecimalPlaces(2);
-      if (commissionAmount.gt(0)) {
+      if (commissionAmount.gt(0) || bonusAmount.gt(0)) {
         const [cashMethod, cashSession] = await Promise.all([
           tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
           tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } }),
         ]);
-        if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour déduire la commission.');
+        if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour débiter la commission ou le bonus.');
       }
       if (totalAmount.gt('99999999.99')) {
         throw new AppError(400, 'Le total du séjour dépasse la limite comptable autorisée en XAF.');
@@ -343,6 +383,8 @@ export async function POST(request: Request) {
           inputNightlyRate: new Prisma.Decimal(inputRate),
           inputCurrency: configuration.currency,
           rateReason,
+          receptionistBonusEligible: bonusEntitlement.isZero() || input.includeReceptionistBonus,
+          receptionistBonusReason: bonusReason,
           totalAmount: accommodationAmount,
           createdBy: scope.userId,
           createdByName: scope.name,
@@ -378,7 +420,23 @@ export async function POST(request: Request) {
           receivedBy: scope.userId,
           idempotencyKey: `COMMISSION-${reservation.id}`,
           amount: commissionAmount.neg(),
-          description: `Commission réservation ${reservation.reference}`,
+          description: `Commission réservation ${reservation.reference} · Bénéficiaire: ${input.commissionRecipientName} · Tél: ${input.commissionRecipientPhone}`,
+          reference: reservation.reference,
+        } });
+      }
+      if (bonusAmount.gt(0)) {
+        const [cashMethod, cashSession] = await Promise.all([
+          tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
+          tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } }),
+        ]);
+        if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour verser le bonus.');
+        await tx.payment.create({ data: {
+          cashSessionId: cashSession.id,
+          paymentMethodId: cashMethod.id,
+          receivedBy: scope.userId,
+          idempotencyKey: `BONUS-${reservation.id}`,
+          amount: bonusAmount.neg(),
+          description: `Bonus reception ${reservation.reference} | Destinataire: ${scope.name}`,
           reference: reservation.reference,
         } });
       }
@@ -416,6 +474,9 @@ export async function POST(request: Request) {
             accommodationAmount: accommodationAmount.toFixed(2),
             breakfastAmount: breakfastPrice.toFixed(2),
             commissionDeductedFromCash: commissionAmount.toFixed(2),
+            receptionistBonusEntitlement: bonusEntitlement.toFixed(2),
+            receptionistBonusDeductedFromCash: bonusAmount.toFixed(2),
+            receptionistBonusReason: bonusReason,
             folioTotalAmount: totalAmount.toFixed(2),
           },
         },
@@ -447,7 +508,9 @@ export async function POST(request: Request) {
             && duplicate.children === retryContext.children
             && (duplicate.inputNightlyRate ?? duplicate.nightlyRate).equals(retryContext.agreedRate)
             && (duplicate.inputCurrency ?? 'XAF') === retryContext.inputCurrency
-            && duplicate.rateReason === retryContext.rateReason;
+            && duplicate.rateReason === retryContext.rateReason
+            && duplicate.receptionistBonusEligible === retryContext.receptionistBonusEligible
+            && duplicate.receptionistBonusReason === retryContext.receptionistBonusReason;
           if (sameRequest) {
             return NextResponse.json({
               reservation: presentReservation(duplicate, { canViewClientContact: false, canViewFinancial: false, canViewRates: false }),

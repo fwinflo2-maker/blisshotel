@@ -86,6 +86,7 @@
 .reception-room-board-grid section > strong.is-vacant { color: #34815a; }
 .reception-room-board-grid section > strong.is-occupied { color: #397db6; }
 .reception-room-board-grid section > strong.is-departure { color: #a56b24; }
+.reception-room-board-grid section > strong.is-turnover { color: #765ca8; }
 .reception-room-board-grid ul { max-height: 220px; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .reception-room-board-grid li { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 2px; border-top: 1px solid #edf0f4; color: #344a61; font-size: 10px; }
 .reception-room-board-grid li span b, .reception-room-board-grid li span small { display: block; }
@@ -246,6 +247,9 @@
 .reception-rate-reason-summary strong { color: #243b52; font-size: 14px; font-weight: 800; line-height: 1.45; }
 .reception-rate-reason-summary small { display: block; margin-top: 2px; color: #8492a2; font-size: 9px; font-weight: 600; }
 .reception-rate-reason-modal > .reception-rate-reason-copy { margin: -4px 0 0; color: #607286; font-size: 12px; line-height: 1.65; }
+.reception-rate-reason-modal .reception-checkbox { min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 11px 13px; border: 1px solid #dce6ee; border-radius: 10px; background: #f8fafc; color: #365a48; font-size: 11px; font-weight: 700; line-height: 1.5; cursor: pointer; }
+.reception-rate-reason-modal .reception-checkbox:has(input:checked) { border-color: #80b39b; background: #eef8f2; }
+.reception-rate-reason-modal .reception-checkbox input { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; accent-color: #31805a; }
 .reception-rate-reason-field { display: grid; gap: 8px; }
 .reception-rate-reason-field > span { color: #344b61; font-size: 11px; font-weight: 800; }
 .reception-rate-reason-field input { width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid #d5dee7; border-radius: 9px; outline: 0; background: #fff; color: #243b52; font: inherit; font-size: 12px; transition: border-color 150ms ease, box-shadow 150ms ease; }
@@ -411,6 +415,8 @@
 .reception-shell[data-theme="dark"] .reception-rate-reason-summary strong,
 .reception-shell[data-theme="dark"] .reception-rate-reason-field > span { color: #e4edf5; }
 .reception-shell[data-theme="dark"] .reception-rate-reason-summary small { color: #aab8c7; }
+.reception-shell[data-theme="dark"] .reception-rate-reason-modal .reception-checkbox { border-color: #344657; background: #17232d; color: #c2e0cd; }
+.reception-shell[data-theme="dark"] .reception-rate-reason-modal .reception-checkbox:has(input:checked) { border-color: #4d8b68; background: #1b3328; }
 .reception-shell[data-theme="dark"] .reception-rate-reason-field input { border-color: #405366; background: #111923; color: #e4edf5; }
 .reception-shell[data-theme="dark"] .reception-rate-reason-field input:focus { border-color: #c99a4e; }
 .reception-shell[data-theme="dark"] .reception-rate-reason-modal .reception-modal-actions { border-color: #344657; }
@@ -790,6 +796,7 @@
 .reception-shell[data-theme="dark"] .reception-room-board-grid li span small,
 .reception-shell[data-theme="dark"] .reception-room-board-grid li > small,
 .reception-shell[data-theme="dark"] .reception-room-board-grid section > p { color: #bdcbd7; }
+.reception-shell[data-theme="dark"] .reception-room-board-grid section > strong.is-turnover { color: #c5afe8; }
 @media (max-width: 760px) { .reception-room-board-grid { grid-template-columns: 1fr; } }
 .reception-activity-page { padding-bottom: 16px; border-color: #e1e8ef; box-shadow: 0 8px 28px rgba(32,57,79,.055); }
 .reception-activity-page > .reception-panel-heading { min-height: 58px; align-items: center; margin-bottom: 12px; }
@@ -821,3 +828,30 @@
 .reception-nav-item:focus-visible { outline: 3px solid rgba(88,150,208,.35); outline-offset: 2px; }
 .reception-shell[data-theme="dark"] .reception-nav-item.is-active::before { background: #9dc9f0; }
 .reception-metric:focus-visible,.reception-button:focus-visible,.reception-link-button:focus-visible { outline: 3px solid rgba(88,150,208,.35); outline-offset: 2px; }
+
+.reception-personal-panel { min-width: 0; }
+.reception-personal-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 5px 0 12px; }
+.reception-personal-metric { min-width: 0; min-height: 94px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 12px 14px; border: 1px solid #e6ebf0; border-radius: 11px; background: linear-gradient(145deg, #fff, #f8fafc); color: #637286; }
+.reception-personal-metric > span { font-size: 11px; line-height: 1.4; font-weight: 650; }
+.reception-personal-metric > strong { max-width: 100%; margin: 0; color: #17334d; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.reception-personal-metric > strong small { margin-left: 5px; color: #718096; font-size: 10px; font-weight: 650; }
+.reception-personal-metric > em { color: #66778b; font-size: 10px; line-height: 1.35; font-style: normal; font-variant-numeric: tabular-nums; }
+.reception-personal-metric.is-financial { border-color: #d6e5f3; background: linear-gradient(145deg, #f1f7fd, #fff); }
+.reception-personal-metric.is-bonus { border-color: #e6ddf5; background: linear-gradient(145deg, #faf7ff, #fff); }
+.reception-personal-metric.is-bonus > strong { color: #6847a0; }
+.reception-personal-metric.is-highlight { border-color: #d9c9f1; background: linear-gradient(145deg, #f4edff, #fff); }
+.reception-personal-metric.is-commission { border-color: #cfe7e0; background: linear-gradient(145deg, #effaf6, #fff); }
+.reception-personal-metric.is-commission > strong { color: #16765c; }
+.reception-personal-metric.is-expense { border-color: #f0ddd6; background: linear-gradient(145deg, #fff6f2, #fff); }
+.reception-personal-metric.is-expense > strong { color: #a45037; }
+.reception-shell[data-theme="dark"] .reception-personal-metric { border-color: #344454; background: linear-gradient(145deg, #243241, #1d2935); color: #c5d1dc; }
+.reception-shell[data-theme="dark"] .reception-personal-metric > strong { color: #f1f6fa; }
+.reception-shell[data-theme="dark"] .reception-personal-metric > em,.reception-shell[data-theme="dark"] .reception-personal-metric > strong small { color: #c0cedb; }
+.reception-shell[data-theme="dark"] .reception-personal-metric.is-bonus { border-color: #514268; background: linear-gradient(145deg, #342a47, #242c38); }
+.reception-shell[data-theme="dark"] .reception-personal-metric.is-bonus > strong { color: #d9c2ff; }
+.reception-shell[data-theme="dark"] .reception-personal-metric.is-commission { border-color: #315448; background: linear-gradient(145deg, #203d34, #202d36); }
+.reception-shell[data-theme="dark"] .reception-personal-metric.is-commission > strong { color: #96e2c4; }
+.reception-shell[data-theme="dark"] .reception-personal-metric.is-expense { border-color: #57433e; background: linear-gradient(145deg, #40312d, #292d37); }
+.reception-shell[data-theme="dark"] .reception-personal-metric.is-expense > strong { color: #ffb7a1; }
+@media (max-width: 1100px) { .reception-personal-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .reception-personal-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .reception-personal-metric { min-height: 86px; padding: 10px; } .reception-personal-metric > strong { font-size: clamp(15px, 4vw, 20px); } }

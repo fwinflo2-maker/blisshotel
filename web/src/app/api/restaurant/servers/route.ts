@@ -14,7 +14,7 @@ const createSchema = z.object({
 
 function assertRestaurantManager(roleCode: string | undefined) {
   if (roleCode !== 'RESTAURANT_MANAGER') {
-    throw new AppError(403, 'Seule la responsable Bar & Restaurant peut gérer les comptes des serveuses.');
+    throw new AppError(403, 'Seule la responsable Bar & Restaurant peut gérer les comptes du personnel.');
   }
 }
 
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Un compte utilise déjà cette adresse e-mail.' }, { status: 409 });
     }
     const role = await db.role.findFirst({ where: { code: 'BAR_SERVER' }, select: { id: true } });
-    if (!role) throw new AppError(503, 'Le rôle Serveuse du bar n’est pas configuré.');
+    if (!role) throw new AppError(503, 'Le rôle Serveur(e) Bar-Restaurant n’est pas configuré.');
 
     const bcrypt = await import('bcryptjs');
     const passwordHash = await bcrypt.hash(password, 12);

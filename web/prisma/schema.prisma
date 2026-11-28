@@ -379,6 +379,8 @@ model Room {
   technicalStatus    RoomTechnicalStatus @default(OPERATIONAL)
   nightlyRateMin     Decimal?           @db.Decimal(10, 2)
   nightlyRateMax     Decimal?           @db.Decimal(10, 2)
+  siestaRateMin      Decimal?           @db.Decimal(10, 2)
+  siestaRateMax      Decimal?           @db.Decimal(10, 2)
   status             RoomStatus         @default(AVAILABLE)
   housekeepingStatus HousekeepingStatus @default(CLEAN)
   category           RoomCategory       @relation(fields: [categoryId], references: [id])
@@ -443,6 +445,8 @@ model Reservation {
   inputNightlyRate  Decimal?           @db.Decimal(10, 2)
   inputCurrency     String?            @db.Char(3)
   rateReason        String?            @db.VarChar(500)
+  receptionistBonusEligible Boolean     @default(true)
+  receptionistBonusReason   String?     @db.VarChar(500)
   totalAmount       Decimal            @db.Decimal(10, 2)
   createdBy         String
   createdByName     String?            @db.VarChar(160)

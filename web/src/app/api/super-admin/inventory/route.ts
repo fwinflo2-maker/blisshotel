@@ -64,6 +64,12 @@ export async function GET() {
         nightlyRateMax: room.nightlyRateMax
           ? (await convertFromXaf(room.nightlyRateMax, configuration.currency)).toFixed(2)
           : null,
+        siestaRateMin: room.siestaRateMin
+          ? (await convertFromXaf(room.siestaRateMin, configuration.currency)).toFixed(2)
+          : null,
+        siestaRateMax: room.siestaRateMax
+          ? (await convertFromXaf(room.siestaRateMax, configuration.currency)).toFixed(2)
+          : null,
       }))),
     ]);
     return NextResponse.json({
@@ -202,6 +208,8 @@ const patchSchema = z.discriminatedUnion('entity', [
     photos: z.array(z.string().url()).nullable().optional(),
     nightlyRateMin: z.union([money, z.literal(''), z.null()]).optional(),
     nightlyRateMax: z.union([money, z.literal(''), z.null()]).optional(),
+    siestaRateMin: z.union([money, z.literal(''), z.null()]).optional(),
+    siestaRateMax: z.union([money, z.literal(''), z.null()]).optional(),
   }),
   z.object({
     entity: z.literal('method'),
@@ -228,6 +236,12 @@ export async function PATCH(request: Request) {
       : undefined;
     const roomNightlyRateMax = input.entity === 'room' && input.nightlyRateMax
       ? await convertToXaf(input.nightlyRateMax, configuration.currency)
+      : undefined;
+    const roomSiestaRateMin = input.entity === 'room' && input.siestaRateMin
+      ? await convertToXaf(input.siestaRateMin, configuration.currency)
+      : undefined;
+    const roomSiestaRateMax = input.entity === 'room' && input.siestaRateMax
+      ? await convertToXaf(input.siestaRateMax, configuration.currency)
       : undefined;
 
     const updated = await db.$transaction(async (tx) => {
@@ -259,6 +273,11 @@ export async function PATCH(request: Request) {
         if ((nextMin && nextMax && nextMin.gt(nextMax)) || Boolean(nextMin) !== Boolean(nextMax)) {
           throw new AppError(400, 'Configurez les deux bornes tarifaires et vérifiez que le minimum ne dépasse pas le maximum.');
         }
+        const nextSiestaMin = input.siestaRateMin === undefined ? before.siestaRateMin : input.siestaRateMin ? roomSiestaRateMin! : null;
+        const nextSiestaMax = input.siestaRateMax === undefined ? before.siestaRateMax : input.siestaRateMax ? roomSiestaRateMax! : null;
+        if ((nextSiestaMin && nextSiestaMax && nextSiestaMin.gt(nextSiestaMax)) || Boolean(nextSiestaMin) !== Boolean(nextSiestaMax)) {
+          throw new AppError(400, 'Configurez les deux bornes de sieste et vérifiez que le minimum ne dépasse pas le maximum.');
+        }
         if (input.status === 'OUT_OF_SERVICE' && before.reservations.length) {
           throw new AppError(409, 'Impossible de mettre hors service une chambre actuellement occupée. Effectuez d’abord le changement de chambre ou le check-out.');
         }
@@ -288,6 +307,8 @@ export async function PATCH(request: Request) {
             ...(input.photos !== undefined ? { photos: input.photos ?? Prisma.JsonNull } : {}),
             ...(input.nightlyRateMin !== undefined ? { nightlyRateMin: nextMin } : {}),
             ...(input.nightlyRateMax !== undefined ? { nightlyRateMax: nextMax } : {}),
+            ...(input.siestaRateMin !== undefined ? { siestaRateMin: nextSiestaMin } : {}),
+            ...(input.siestaRateMax !== undefined ? { siestaRateMax: nextSiestaMax } : {}),
           },
         });
         if (input.status === 'OUT_OF_SERVICE') await tx.room.update({ where: { id: room.id }, data: { housekeepingStatus: 'OUT_OF_SERVICE' } });

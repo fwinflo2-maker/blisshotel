@@ -10,8 +10,8 @@ const tick = (value: string) => value.length === 10 ? value.slice(5) : value;
 export function RevenueTrendChart({ data, currency = 'XAF', compact = false }: { data: TrendPoint[]; currency?: string; compact?: boolean }) {
   const hasValues = data.some((item) => item.lodging || item.invoiced || item.restaurant || item.reservations);
   const plotData = data.length ? data : [{ period: 'Période', lodging: 0, invoiced: 0, restaurant: 0, reservations: 0 }];
-  return <div style={{ width: '100%', height: compact ? 250 : 320, minWidth: 0, position: 'relative' }}>
-    <ResponsiveContainer width="100%" height="100%">
+  return <div style={{ width: '100%', maxWidth: '100%', height: compact ? 250 : 320, minWidth: 0, minHeight: compact ? 250 : 320, boxSizing: 'border-box', overflow: 'hidden', position: 'relative' }}>
+    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <AreaChart data={plotData} margin={{ top: 14, right: 14, left: 0, bottom: 4 }}>
         <defs><linearGradient id="lodgingFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#b8935f" stopOpacity={0.32} /><stop offset="95%" stopColor="#b8935f" stopOpacity={0.02} /></linearGradient></defs>
         <CartesianGrid stroke="#dfe5df" strokeDasharray="3 5" vertical={false} />
@@ -32,7 +32,7 @@ export function RevenueTrendChart({ data, currency = 'XAF', compact = false }: {
 
 export function RestaurantSalesChart({ data, currency = 'XAF' }: { data: { name: string; resident: number; visitor: number }[]; currency?: string }) {
   const chartData = data.length ? data : [{ name: 'Aucune vente', resident: 0, visitor: 0 }];
-  return <div style={{ width: '100%', height: 260, minWidth: 0 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 14, right: 10, left: 0, bottom: 5 }}>
+  return <div style={{ width: '100%', maxWidth: '100%', height: 260, minWidth: 0, minHeight: 260, boxSizing: 'border-box', overflow: 'hidden' }}><ResponsiveContainer width="100%" height="100%" minWidth={0}><BarChart data={chartData} margin={{ top: 14, right: 10, left: 0, bottom: 5 }}>
     <CartesianGrid stroke="#dfe5df" strokeDasharray="3 5" vertical={false} /><XAxis dataKey="name" tick={{ fill: '#7c887f', fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(value)} tick={{ fill: '#7c887f', fontSize: 10 }} axisLine={false} tickLine={false} width={48} />
     <Tooltip formatter={(value) => [money(Number(value), currency)]} contentStyle={{ borderRadius: 10, border: '1px solid #e3e8e1', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar dataKey="resident" name="Clients hébergés" stackId="sales" fill="#b8935f" radius={[4, 4, 0, 0]} isAnimationActive /><Bar dataKey="visitor" name="Non-résidents" stackId="sales" fill="#4f927c" radius={[4, 4, 0, 0]} isAnimationActive />
   </BarChart></ResponsiveContainer></div>;
