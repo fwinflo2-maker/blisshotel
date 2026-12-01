@@ -9,6 +9,7 @@ import { getReceptionistPerformance } from '@/server/reception-performance';
 import { isPerformanceGranularity } from '@/features/reception-performance/domain';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
+import { prefixEquals } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -90,7 +91,7 @@ export async function GET(request: Request) {
         FROM Payment
         WHERE createdAt >= ${from}
           AND createdAt < ${until}
-          AND LEFT(description, CHAR_LENGTH(${'Commission réservation'})) COLLATE utf8mb4_unicode_ci = ${'Commission réservation'} COLLATE utf8mb4_unicode_ci
+          AND ${prefixEquals('description', 'Commission réservation')}
           AND amount < 0
       `,
       db.auditLog.findMany({ where: { action: { in: ['RECEPTION_STAY_CHECK_IN', 'RECEPTION_STAY_CHECK_OUT'] }, result: 'SUCCESS', createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, take: 50, select: { action: true, actorId: true, createdAt: true, targetId: true } }),

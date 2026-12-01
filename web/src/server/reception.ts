@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { dateRangesOverlap, localDateTimeToUtc, nightsBetween, periodStartInTimeZone, timeRangesOverlap, type StatPeriod } from '@/features/reception/domain';
 import { AppError } from './policy';
 import { isRoomAssignableToGuest } from '@/features/housekeeping/domain';
+import { forUpdateClause } from '@/server/sql-compat';
 
 type Transaction = Prisma.TransactionClient;
 
@@ -66,7 +67,7 @@ export async function lockAndCheckRoom(
   } = {},
 ) {
   const locked = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT id FROM Room WHERE id = ${roomId} FOR UPDATE
+    SELECT id FROM Room WHERE id = ${roomId} ${forUpdateClause()}
   `;
   if (!locked.length) throw new AppError(404, 'Chambre introuvable.');
 

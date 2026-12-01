@@ -4,6 +4,7 @@ import { platformApi } from '@/server/platform-admin';
 import { db } from '@/server/db';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
+import { prefixEquals } from '@/server/sql-compat';
 
 export async function GET() {
   return platformApi(async (actor) => {
@@ -27,9 +28,9 @@ export async function GET() {
         FROM AuditLog
         WHERE createdAt >= ${dayAgo}
           AND (
-            LEFT(action, CHAR_LENGTH(${'PLATFORM_'})) COLLATE utf8mb4_unicode_ci = ${'PLATFORM_'} COLLATE utf8mb4_unicode_ci
-            OR LEFT(action, CHAR_LENGTH(${'HOTEL_ADMIN_PERMISSIONS'})) COLLATE utf8mb4_unicode_ci = ${'HOTEL_ADMIN_PERMISSIONS'} COLLATE utf8mb4_unicode_ci
-            OR LEFT(action, CHAR_LENGTH(${'ROOM_ADMIN_'})) COLLATE utf8mb4_unicode_ci = ${'ROOM_ADMIN_'} COLLATE utf8mb4_unicode_ci
+            ${prefixEquals('action', 'PLATFORM_')}
+            OR ${prefixEquals('action', 'HOTEL_ADMIN_PERMISSIONS')}
+            OR ${prefixEquals('action', 'ROOM_ADMIN_')}
           )
         ORDER BY createdAt DESC
         LIMIT 8
@@ -42,7 +43,7 @@ export async function GET() {
         SELECT amount, receivedBy
         FROM Payment
         WHERE createdAt >= ${monthAgo}
-          AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND ${prefixEquals('description', commissionPrefix)}
           AND amount < 0
       `,
     ]);

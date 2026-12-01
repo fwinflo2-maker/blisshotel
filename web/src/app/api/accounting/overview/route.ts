@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
+import { prefixEquals } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -81,7 +82,7 @@ export async function GET(request: Request) {
         FROM Payment
         WHERE createdAt >= ${from}
           AND createdAt < ${until}
-          AND LEFT(description, CHAR_LENGTH(${reservationCommissionPrefix})) COLLATE utf8mb4_unicode_ci = ${reservationCommissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND ${prefixEquals('description', reservationCommissionPrefix)}
           AND amount < 0
       `,
       db.$queryRaw<Array<{ id: string; receivedBy: string; amount: Prisma.Decimal; reference: string | null; description: string | null; createdAt: Date; clientName: string | null; clientPhone: string | null }>>`
@@ -90,7 +91,7 @@ export async function GET(request: Request) {
         LEFT JOIN Client c ON c.id = p.clientId
         WHERE p.createdAt >= ${from}
           AND p.createdAt < ${until}
-          AND LEFT(p.description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND ${prefixEquals('p.description', commissionPrefix)}
           AND p.amount < 0
         ORDER BY p.createdAt DESC
       `,

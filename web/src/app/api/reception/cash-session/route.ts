@@ -10,6 +10,7 @@ import { shiftReportInclude } from '@/server/shift-reports';
 import { calculateCashDrawer } from '@/features/shift-reports/domain';
 import { convertToXaf } from '@/server/currency';
 import { receptionAuditActions } from '@/server/reception-audit';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -183,7 +184,7 @@ export async function PATCH(request: Request) {
         SELECT id FROM CashSession
         WHERE id = ${parsed.data.sessionId}
           AND userId = ${scope.userId}
-        FOR UPDATE
+        ${forUpdateClause()}
       `;
       if (!locked.length) throw new AppError(404, 'Votre session de caisse est introuvable.');
       const current = await tx.cashSession.findFirst({

@@ -7,6 +7,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { nightlyRatePolicy } from '@/features/reception/domain';
 import { convertFromXaf } from '@/server/currency';
 import { z } from 'zod';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -178,7 +179,7 @@ export async function PATCH(request: Request) {
     await assertAssignedRoom(scope, roomId);
 
     const room = await db.$transaction(async (tx) => {
-      const lockedRoom = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Room WHERE id = ${roomId} FOR UPDATE`;
+      const lockedRoom = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Room WHERE id = ${roomId} ${forUpdateClause()}`;
       if (!lockedRoom.length) throw new AppError(404, 'Chambre introuvable.');
       const before = await tx.room.findUnique({
         where: { id: roomId },

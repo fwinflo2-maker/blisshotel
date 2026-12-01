@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { db } from '@/server/db';
+import { prefixEquals } from '@/server/sql-compat';
 
 export async function receptionCommissionRecipients(from: Date, until: Date) {
   const commissionPrefix = 'Commission';
@@ -8,7 +9,7 @@ export async function receptionCommissionRecipients(from: Date, until: Date) {
     FROM Payment
     WHERE createdAt >= ${from}
       AND createdAt < ${until}
-      AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+      AND ${prefixEquals('description', commissionPrefix)}
       AND amount < 0
     ORDER BY createdAt DESC
   `;

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { db } from '@/server/db';
 import { nightlyRatePolicy, receptionistBonusEntitlement as calculateEntitlement, receptionistBonusForRate as calculateReceptionistBonus } from '@/features/reception/domain';
+import { prefixEquals } from '@/server/sql-compat';
 
 export function receptionistBonusForRate(rate: Prisma.Decimal | number | string) {
   return new Prisma.Decimal(calculateReceptionistBonus(rate.toString()));
@@ -37,7 +38,7 @@ export async function receptionistBonusSummary(from?: Date, until?: Date) {
   const bonusPayments = await db.$queryRaw<Array<{ receivedBy: string; amount: Prisma.Decimal }>>`
     SELECT receivedBy, amount
     FROM Payment
-    WHERE LEFT(description, CHAR_LENGTH(${bonusPrefix})) COLLATE utf8mb4_unicode_ci = ${bonusPrefix} COLLATE utf8mb4_unicode_ci
+    WHERE ${prefixEquals('description', bonusPrefix)}
       AND amount < 0
       ${dateFilter}
   `;

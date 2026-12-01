@@ -6,6 +6,7 @@ import { authorizedScope, scopeFor } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { presentRestaurantOrder, restaurantOrderInclude } from '@/server/restaurant';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -120,7 +121,7 @@ export async function POST(request: Request) {
     const order = await db.$transaction(async (tx) => {
       let reservation = null;
       if (reservationId) {
-        await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Reservation WHERE id = ${reservationId} FOR UPDATE`;
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Reservation WHERE id = ${reservationId} ${forUpdateClause()}`;
         reservation = await tx.reservation.findUnique({
           where: { id: reservationId },
           include: { room: true, client: true, stay: true, folio: { include: { invoice: true, payments: { select: { amount: true } } } } },
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
         }
         if (roomId && reservation.room.id !== roomId) throw new AppError(409, 'La chambre selectionnee ne correspond pas au sejour choisi.');
         if (!reservation.folio || reservation.folio.status !== 'OPEN') throw new AppError(409, 'Le folio du sejour choisi est ferme.');
-        await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Folio WHERE id = ${reservation.folio.id} FOR UPDATE`;
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Folio WHERE id = ${reservation.folio.id} ${forUpdateClause()}`;
         const lockedFolio = await tx.folio.findUnique({ where: { id: reservation.folio.id }, include: { invoice: true, payments: { select: { amount: true } } } });
         if (!lockedFolio || lockedFolio.status !== 'OPEN') throw new AppError(409, 'Le folio du sejour choisi est ferme.');
         reservation.folio = lockedFolio;

@@ -16,10 +16,13 @@ async function main() {
       permissions: { create: role.permissions.map(permissionCode => ({ permissionCode })) },
     } });
     const templateRole = await db.role.findUniqueOrThrow({ where: { key: `template:${role.code}` }, select: { id: true } });
-    await db.rolePermission.createMany({
-      data: role.permissions.map(permissionCode => ({ roleId: templateRole.id, permissionCode })),
-      skipDuplicates: true,
-    });
+    for (const permissionCode of role.permissions) {
+      await db.rolePermission.upsert({
+        where: { roleId_permissionCode: { roleId: templateRole.id, permissionCode } },
+        update: {},
+        create: { roleId: templateRole.id, permissionCode },
+      });
+    }
   }
   await db.restaurantMenuItem.upsert({
     where: { code: 'BREAKFAST_ROOM_NIGHT' },

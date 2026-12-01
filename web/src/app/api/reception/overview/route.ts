@@ -8,6 +8,7 @@ import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime, parsePeri
 import { convertFromXaf } from '@/server/currency';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionAuditActions } from '@/server/reception-audit';
+import { prefixEquals } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -134,7 +135,7 @@ export async function GET(request: Request) {
           lines: { select: { amount: true, restaurantOrderId: true } },
           payments: { select: { amount: true } },
           invoice: { select: { number: true, totalAmount: true } },
-          reservation: { select: { reference: true, client: { select: { name: true } }, room: { select: { number: true } } } },
+          reservation: { select: { reference: true, status: true, client: { select: { name: true } }, room: { select: { number: true } } } },
         },
         orderBy: { createdAt: 'desc' },
         take: 500,
@@ -217,6 +218,17 @@ export async function GET(request: Request) {
       restaurantAmount: folio.lines.filter((line) => line.restaurantOrderId).reduce((sum, line) => sum.add(line.amount), new Prisma.Decimal(0)).toFixed(2),
       balance: balance.toFixed(2),
     }));
+    const unpaidStays = unsettledFolios
+      .filter(({ folio }) => folio.reservation?.status === 'CHECKED_IN')
+      .slice(0, 12)
+      .map(({ folio, balance }) => ({
+        id: folio.id,
+        reference: folio.reservation!.reference,
+        clientName: folio.reservation!.client.name,
+        roomNumber: folio.reservation!.room?.number ?? null,
+        invoiceNumber: folio.invoice?.number ?? null,
+        balance: balance.toFixed(2),
+      }));
     const departuresToday = activeStays.filter((reservation) => {
       const expected = reservation.stay?.expectedCheckOutAt;
       const departureDate = expected
@@ -323,14 +335,14 @@ export async function GET(request: Request) {
         WHERE receivedBy = ${scope.userId}
           AND createdAt >= ${statsRange.start}
           AND createdAt <= ${statsRange.end}
-          AND LEFT(description, CHAR_LENGTH(${reservationCommissionPrefix})) COLLATE utf8mb4_unicode_ci = ${reservationCommissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND ${prefixEquals('description', reservationCommissionPrefix)}
           AND amount < 0
       `,
       db.$queryRaw<Array<{ amount: Prisma.Decimal }>>`
         SELECT amount
         FROM Payment
         WHERE receivedBy = ${scope.userId}
-          AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND ${prefixEquals('description', commissionPrefix)}
           AND amount < 0
       `,
     ]);
@@ -397,6 +409,7 @@ export async function GET(request: Request) {
       pendingPayments: unsettledFolios.length,
       pendingAmount: pendingAmount.toFixed(2),
       unpaidFolios,
+      unpaidStays,
       cashSession: cashSession
         ? {
           id: cashSession.id,

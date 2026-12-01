@@ -5,6 +5,7 @@ import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { folioTotals, notifyReceptionStaff } from '@/server/reception';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -27,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const result = await db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM Folio WHERE id = ${id} FOR UPDATE
+        SELECT id FROM Folio WHERE id = ${id} ${forUpdateClause()}
       `;
       if (!locked.length) throw new AppError(404, 'Folio introuvable.');
       const folio = await tx.folio.findFirst({

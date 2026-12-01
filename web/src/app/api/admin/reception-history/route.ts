@@ -5,6 +5,7 @@ import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { hotelManagementApi } from '@/server/platform-admin';
 import { hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
+import { prefixEquals } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -112,8 +113,8 @@ export async function GET(request: Request) {
       AND createdAt >= ${from}
       AND createdAt < ${until}
       AND (
-        LEFT(action, CHAR_LENGTH(${receptionActionPrefixes[0]})) COLLATE utf8mb4_unicode_ci = ${receptionActionPrefixes[0]} COLLATE utf8mb4_unicode_ci
-        OR LEFT(action, CHAR_LENGTH(${receptionActionPrefixes[1]})) COLLATE utf8mb4_unicode_ci = ${receptionActionPrefixes[1]} COLLATE utf8mb4_unicode_ci
+        ${prefixEquals('action', receptionActionPrefixes[0])}
+        OR ${prefixEquals('action', receptionActionPrefixes[1])}
       )
     `;
 

@@ -5,6 +5,7 @@ import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { presentRestaurantOrder, restaurantOrderInclude } from '@/server/restaurant';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -18,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!parsed.success) return NextResponse.json({ error: 'État de commande invalide.' }, { status: 400 });
     const { id } = await params;
     const updated = await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantOrder WHERE id = ${id} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantOrder WHERE id = ${id} ${forUpdateClause()}`;
       const before = await tx.restaurantOrder.findUnique({ where: { id } });
       if (!before) throw new AppError(404, 'Commande restaurant introuvable.');
       const allowed = before.status === 'CONFIRMED' && parsed.data.status === 'PREPARING'
@@ -37,7 +38,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           consumption.set(line.menuItemId, (consumption.get(line.menuItemId) ?? new Prisma.Decimal(0)).add(line.quantity));
         }
         for (const [menuItemId, quantity] of [...consumption.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-          await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantMenuItem WHERE id = ${menuItemId} FOR UPDATE`;
+          await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantMenuItem WHERE id = ${menuItemId} ${forUpdateClause()}`;
           const item = await tx.restaurantMenuItem.findUnique({ where: { id: menuItemId } });
           if (!item || item.stockQuantity === null) continue;
           const nextQuantity = item.stockQuantity.sub(quantity);

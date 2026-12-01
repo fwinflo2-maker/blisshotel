@@ -6,6 +6,7 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
       throw new AppError(403, 'La Responsable est seule autorisée à modifier les unités et seuils de stock.');
     }
     const item = await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantMenuItem WHERE id = ${menuItemId} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantMenuItem WHERE id = ${menuItemId} ${forUpdateClause()}`;
       const current = await tx.restaurantMenuItem.findUnique({ where: { id: menuItemId } });
       if (!current || current.deletedAt) throw new AppError(404, 'Produit introuvable.');
       const defaultUnit = ['DRINK', 'SOFT_DRINK', 'JUICE', 'WATER', 'BEER', 'WINE', 'WHISKY', 'SPIRIT', 'COCKTAIL'].includes(current.category) ? 'bouteille(s)' : 'unité(s)';

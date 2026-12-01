@@ -8,6 +8,7 @@ import { countNights, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff, pars
 import { Prisma } from '@prisma/client';
 import { nightlyRatePolicy } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -54,7 +55,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       : null;
     const reservation = await db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM Reservation WHERE id = ${id} FOR UPDATE
+        SELECT id FROM Reservation WHERE id = ${id} ${forUpdateClause()}
       `;
       if (!locked.length) throw new AppError(404, 'Réservation introuvable.');
       const before = await tx.reservation.findFirst({
@@ -72,7 +73,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       let folio = before.folio;
       if (action !== 'occupants' && action !== 'move' && folio) {
         await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM Folio WHERE id = ${folio.id} FOR UPDATE
+          SELECT id FROM Folio WHERE id = ${folio.id} ${forUpdateClause()}
         `;
         folio = await tx.folio.findFirst({
           where: { id: folio.id },

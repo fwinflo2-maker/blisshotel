@@ -7,6 +7,7 @@ import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { hotelDateKey, parseDateOnly } from '@/server/reception';
 import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -91,7 +92,7 @@ export async function PATCH(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'Indiquez le type de service et le solde physique compté.' }, { status: 400 });
     const configuration = await hotelConfiguration();
     const result = await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM CashSession WHERE id = ${parsed.data.sessionId} AND userId = ${scope.userId} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM CashSession WHERE id = ${parsed.data.sessionId} AND userId = ${scope.userId} ${forUpdateClause()}`;
       const session = await tx.cashSession.findFirst({ where: { id: parsed.data.sessionId, userId: scope.userId, status: 'OPEN' }, include });
       if (!session) throw new AppError(404, 'Caisse ouverte introuvable.');
       const cashIn = session.payments.filter((payment) => payment.paymentMethod.code === 'CASH').reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));

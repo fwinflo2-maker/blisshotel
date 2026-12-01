@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { scopeFor } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'Vérifiez le produit, le mouvement et la quantité.' }, { status: 400 });
     const { menuItemId, type, quantity, note, reference } = parsed.data;
     const result = await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantMenuItem WHERE id = ${menuItemId} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantMenuItem WHERE id = ${menuItemId} ${forUpdateClause()}`;
       const item = await tx.restaurantMenuItem.findUnique({ where: { id: menuItemId } });
       if (!item || item.deletedAt) throw new AppError(404, 'Produit introuvable.');
       const amount = new Prisma.Decimal(quantity);

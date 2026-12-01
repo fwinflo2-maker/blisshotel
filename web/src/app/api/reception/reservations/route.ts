@@ -139,6 +139,7 @@ const createSchema = z.object({
   agreedRate: z.string().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/).optional(),
   rateReason: z.string().trim().max(500).optional(),
   includeBreakfast: z.boolean().default(false),
+  breakfastDays: z.number().int().min(1).max(365).optional(),
   includeCommission: z.boolean().default(false),
   includeReceptionistBonus: z.boolean().default(false),
   receptionistBonusReason: z.string().trim().max(500).optional(),
@@ -345,8 +346,14 @@ export async function POST(request: Request) {
       if (input.includeBreakfast && (!breakfastItem?.active || !room)) {
         throw new AppError(409, 'Le petit-déjeuner est actuellement indisponible. Contactez le restaurant.');
       }
-      const breakfastPrice = breakfastItem?.active && room && input.includeBreakfast && input.stayType === 'OVERNIGHT'
-        ? new Prisma.Decimal(breakfastItem.price)
+      const requestedBreakfastDays = input.includeBreakfast && input.stayType === 'OVERNIGHT'
+        ? input.breakfastDays ?? nights
+        : 0;
+      if (requestedBreakfastDays > nights) {
+        throw new AppError(400, 'Le nombre de jours de petit-déjeuner ne peut pas dépasser le nombre de nuits du séjour.');
+      }
+      const breakfastPrice = breakfastItem?.active && room && requestedBreakfastDays > 0
+        ? new Prisma.Decimal(breakfastItem.price).mul(requestedBreakfastDays)
         : new Prisma.Decimal(0);
       const commissionAmount = input.includeCommission && room && input.stayType === 'OVERNIGHT'
         ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lt(25000) ? 2500 : 5000)
@@ -466,7 +473,7 @@ export async function POST(request: Request) {
         const restaurantUsers = await tx.user.findMany({ where: { active: true, role: { code: { in: ['BAR_SERVER', 'RESTAURANT_MANAGER'] } } }, select: { id: true } });
         if (restaurantUsers.length) {
           await tx.notification.createMany({
-            data: restaurantUsers.map(({ id }) => ({ userId: id, message: `${input.breakfastName} associé à la chambre ${room.number} pour ${client.name} · ${breakfastPrice.toFixed(0)} FCFA.` })),
+            data: restaurantUsers.map(({ id }) => ({ userId: id, message: `${input.breakfastName} × ${requestedBreakfastDays} jour${requestedBreakfastDays > 1 ? 's' : ''} associé à la chambre ${room.number} pour ${client.name} · ${breakfastPrice.toFixed(0)} FCFA.` })),
           });
         }
       }

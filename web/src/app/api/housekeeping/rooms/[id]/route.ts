@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authorizedScope, requireSession, roomAssignmentWhere } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -135,7 +136,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     const result = await db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM Room WHERE id = ${id} FOR UPDATE
+        SELECT id FROM Room WHERE id = ${id} ${forUpdateClause()}
       `;
       if (!locked.length) throw new AppError(404, 'Chambre introuvable.');
       const room = await tx.room.findUnique({

@@ -7,6 +7,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff } from '@/server/reception';
 import { canCheckout } from '@/features/reception/domain';
 import { siestaEndAt } from '@/features/reception/domain';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -44,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const result = await db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM Reservation WHERE id = ${id} FOR UPDATE
+        SELECT id FROM Reservation WHERE id = ${id} ${forUpdateClause()}
       `;
       if (!locked.length) throw new AppError(404, 'Réservation introuvable.');
 
@@ -64,7 +65,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       let folio = reservation.folio;
       if ((action === 'cancel' || action === 'check-out') && folio) {
         await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM Folio WHERE id = ${folio.id} FOR UPDATE
+          SELECT id FROM Folio WHERE id = ${folio.id} ${forUpdateClause()}
         `;
         folio = await tx.folio.findFirst({
           where: { id: folio.id },
@@ -195,7 +196,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
       const now = new Date();
       await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM Room WHERE id = ${reservation.roomId} FOR UPDATE
+        SELECT id FROM Room WHERE id = ${reservation.roomId} ${forUpdateClause()}
       `;
       await tx.stay.update({
         where: { id: reservation.stay.id },

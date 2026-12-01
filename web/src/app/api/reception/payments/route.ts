@@ -8,6 +8,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, notifyReceptionStaff } from '@/server/reception';
 import { isSamePaymentRequest } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     const result = await db.$transaction(async (tx) => {
       if (input.folioId) {
         const locked = await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM Folio WHERE id = ${input.folioId} FOR UPDATE
+          SELECT id FROM Folio WHERE id = ${input.folioId} ${forUpdateClause()}
         `;
         if (!locked.length) throw new AppError(404, 'Folio introuvable.');
       }
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
         SELECT id, userId FROM CashSession
         WHERE userId = ${scope.userId}
           AND status = 'OPEN'
-        FOR UPDATE
+        ${forUpdateClause()}
       `;
       const session = openSessions.length
         ? await tx.cashSession.findFirst({

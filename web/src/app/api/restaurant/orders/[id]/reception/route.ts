@@ -5,6 +5,7 @@ import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { presentRestaurantOrder, restaurantOrderInclude } from '@/server/restaurant';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -32,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ ok: true });
     }
     const result = await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantOrder WHERE id = ${id} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM RestaurantOrder WHERE id = ${id} ${forUpdateClause()}`;
       const order = await tx.restaurantOrder.findUnique({ where: { id }, include: restaurantOrderInclude });
       if (!order) throw new AppError(404, 'Commande restaurant introuvable.');
       if (parsed.data.action === 'mark-read') {
@@ -74,7 +75,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         reservationId = activeStays[0].reservationId;
       }
       if (!reservationId) throw new AppError(409, 'Cette commande ne comporte pas de numero de chambre. Elle ne peut pas etre ajoutee a un folio.');
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Reservation WHERE id = ${reservationId} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Reservation WHERE id = ${reservationId} ${forUpdateClause()}`;
       const reservation = await tx.reservation.findUnique({
         where: { id: reservationId },
         include: { room: { select: { id: true, number: true } }, client: { select: { name: true } }, stay: true, folio: { include: { invoice: true } } },
@@ -86,7 +87,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!reservation.folio || reservation.folio.status !== 'OPEN') {
         throw new AppError(409, 'La facture du séjour est déjà émise ou le folio est clôturé.');
       }
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Folio WHERE id = ${reservation.folio.id} FOR UPDATE`;
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM Folio WHERE id = ${reservation.folio.id} ${forUpdateClause()}`;
       const currentFolio = await tx.folio.findUnique({ where: { id: reservation.folio.id }, include: { invoice: true, payments: { select: { amount: true } } } });
       if (!currentFolio || currentFolio.status !== 'OPEN') {
         throw new AppError(409, 'Le folio ne peut plus recevoir cette commande.');

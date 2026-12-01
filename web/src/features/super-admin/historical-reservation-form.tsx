@@ -35,6 +35,7 @@ type ReservationForm = {
   nightlyRate: string;
   rateReason: string;
   includeBreakfast: boolean;
+  breakfastDays: number;
   includeCommission: boolean;
   includeReceptionistBonus: boolean;
   receptionistBonusReason: string;
@@ -87,6 +88,7 @@ function newReservationForm(): ReservationForm {
     nightlyRate: '',
     rateReason: '',
     includeBreakfast: false,
+    breakfastDays: 1,
     includeCommission: false,
     includeReceptionistBonus: false,
     receptionistBonusReason: '',
@@ -155,6 +157,7 @@ export default function HistoricalReservationForm() {
     return Number.isFinite(checkIn) && Number.isFinite(checkOut) ? Math.round((checkOut - checkIn) / 86_400_000) : 0;
   }, [form.checkInDate, form.checkOutDate]);
   const breakfastPrice = selectedRoom?.breakfastPriceInput ? Number(selectedRoom.breakfastPriceInput) : 0;
+  const breakfastDays = form.includeBreakfast ? Math.min(Math.max(form.breakfastDays || 1, 1), Math.max(nights, 1)) : 0;
   const commission = form.includeCommission
     ? Number(form.nightlyRate) <= 20_000
       ? 0
@@ -163,7 +166,7 @@ export default function HistoricalReservationForm() {
         : 5_000
     : 0;
   const bonus = receptionistBonusEntitlement(form.nightlyRate, selectedRoom?.nightlyRateMax);
-  const total = Number(form.nightlyRate) * nights + (form.includeBreakfast ? breakfastPrice : 0);
+  const total = Number(form.nightlyRate) * nights + breakfastPrice * breakfastDays;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -181,6 +184,7 @@ export default function HistoricalReservationForm() {
     try {
       const payload = {
         ...form,
+        breakfastDays: form.includeBreakfast ? breakfastDays : undefined,
         commissionRecipientName: form.includeCommission ? form.commissionRecipientName : undefined,
         commissionRecipientPhone: form.includeCommission ? form.commissionRecipientPhone : undefined,
         adults: Number(form.adults),
@@ -265,8 +269,11 @@ export default function HistoricalReservationForm() {
         </div>
         {selectedRoom && <div>
           <p className="sa-help">{Number(selectedRoom.defaultNightlyRate) > 0 ? `Tarif de référence : ${formatCurrency(selectedRoom.defaultNightlyRate, options.currency)}` : 'Tarif de référence non configuré'}{selectedRoom.nightlyRateMin && selectedRoom.nightlyRateMax ? ` · Fourchette : ${selectedRoom.nightlyRateMin}–${selectedRoom.nightlyRateMax} ${options.currency}` : ''} · Capacité : {selectedRoom.capacity ?? 'illimitée'} personne(s) · État : {roomStatusLabel(selectedRoom)}</p>
-          {selectedRoom.breakfastPriceInput ? <label className="sa-history-confirm"><input type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked })} /><span>Associer le petit-déjeuner à la chambre (+{formatCurrency(selectedRoom.breakfastPriceInput, options.currency)})</span></label> : <p className="sa-help">Le petit-déjeuner doit être configuré dans la carte du restaurant.</p>}
-          {form.includeBreakfast && <label><span>Nom du petit-déjeuner *</span><input required minLength={2} maxLength={160} value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} /></label>}
+          {selectedRoom.breakfastPriceInput ? <label className="sa-history-confirm"><input type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nights, 1) : form.breakfastDays })} /><span>Associer le petit-déjeuner à la chambre (+{formatCurrency(selectedRoom.breakfastPriceInput, options.currency)}/jour)</span></label> : <p className="sa-help">Le petit-déjeuner doit être configuré dans la carte du restaurant.</p>}
+          {form.includeBreakfast && <div className="sa-history-fields">
+            <label><span>Nombre de jours de petit-déjeuner</span><select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(nights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatCurrency(String(breakfastPrice * day), options.currency)}</option>)}</select></label>
+            <label><span>Nom du petit-déjeuner *</span><input required minLength={2} maxLength={160} value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} /></label>
+          </div>}
           <label className="sa-history-confirm"><input type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>Verser la commission de cette réservation depuis la caisse ({formatCurrency(String(commission), options.currency)})</span></label>
           {form.includeCommission && <div className="sa-history-fields">
             <label><span>Nom du bénéficiaire *</span><input required minLength={2} maxLength={70} value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} /></label>

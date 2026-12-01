@@ -5,6 +5,7 @@ import { authorizedScope, requireSession } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { housekeepingTransition } from '@/features/housekeeping/domain';
+import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -132,7 +133,7 @@ export async function POST(request: Request) {
 
     const result = await db.$transaction(async (tx) => {
       const lockedRoom = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM Room WHERE id = ${roomId} FOR UPDATE
+        SELECT id FROM Room WHERE id = ${roomId} ${forUpdateClause()}
       `;
       if (!lockedRoom.length) throw new AppError(404, 'Chambre introuvable.');
       const [room, agents, activeTask] = await Promise.all([

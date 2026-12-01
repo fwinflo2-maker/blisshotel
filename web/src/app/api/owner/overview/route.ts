@@ -10,6 +10,7 @@ import { isPerformanceGranularity } from '@/features/reception-performance/domai
 import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
+import { prefixEquals } from '@/server/sql-compat';
 
 export const instant = false;
 
@@ -83,7 +84,7 @@ export async function GET(request: Request) {
       FROM Payment
       WHERE createdAt >= ${from}
         AND createdAt < ${until}
-        AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+        AND ${prefixEquals('description', commissionPrefix)}
         AND amount < 0
     `;
     const commissionUsers = await db.user.findMany({ where: { id: { in: [...new Set(commissionPayments.map((payment) => payment.receivedBy))] } }, select: { id: true, name: true } });
