@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Archive, BedDouble, CalendarDays, CheckCircle2, UserRound } from 'lucide-react';
-import { receptionistBonusForRate } from '@/features/reception/domain';
+import { receptionistBonusEntitlement } from '@/features/reception/domain';
 
 type Options = {
   currency: string;
@@ -162,7 +162,7 @@ export default function HistoricalReservationForm() {
         ? 2_500
         : 5_000
     : 0;
-  const bonus = receptionistBonusForRate(form.nightlyRate);
+  const bonus = receptionistBonusEntitlement(form.nightlyRate, selectedRoom?.nightlyRateMax);
   const total = Number(form.nightlyRate) * nights + (form.includeBreakfast ? breakfastPrice : 0);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -274,7 +274,7 @@ export default function HistoricalReservationForm() {
           </div>}
           {bonus > 0 && <label className="sa-history-confirm"><input type="checkbox" checked={form.includeReceptionistBonus} onChange={(event) => setForm({ ...form, includeReceptionistBonus: event.target.checked, receptionistBonusReason: event.target.checked ? '' : form.receptionistBonusReason })} /><span>Verser le bonus réceptionniste et le débiter de la caisse comme une dépense ({formatCurrency(String(bonus), options.currency)})</span></label>}
           {!form.includeReceptionistBonus && <label className="sa-history-wide"><span>Motif de la dérogation au bonus {bonus > 0 ? '*' : '(si applicable)'}</span><input required={bonus > 0} maxLength={500} value={form.receptionistBonusReason} onChange={(event) => setForm({ ...form, receptionistBonusReason: event.target.value })} placeholder="Ex. bonus non accordé pour ce séjour" /></label>}
-          <p className="sa-help">Commission apporteur : 0 FCFA jusqu’à 20 000, 2 500 FCFA au-dessus de 20 000 et sous 25 000, puis 5 000 FCFA dès 25 000. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 FCFA. Montant calculé : {formatCurrency(String(bonus), options.currency)}.</p>
+          <p className="sa-help">Commission apporteur : 0 FCFA jusqu’à 20 000, 2 500 FCFA au-dessus de 20 000 et sous 25 000, puis 5 000 FCFA dès 25 000. Bonus logement réceptionniste : uniquement lorsque le tarif saisi dépasse la fourchette autorisée de la chambre — 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 au-delà de 35 000 FCFA. Montant calculé : {formatCurrency(String(bonus), options.currency)}.</p>
         </div>}
         <div className="sa-history-summary">
           <span>{nights > 0 ? `${nights} nuit${nights > 1 ? 's' : ''}` : 'Vérifiez les dates'}</span>

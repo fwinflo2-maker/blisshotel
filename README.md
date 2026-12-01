@@ -6,7 +6,7 @@
 
 Une application web pour coordonner les réservations, les séjours, la réception, la caisse, les chambres et le suivi de l’établissement — avec des accès distincts selon les responsabilités.
 
-**Next.js · React · TypeScript · MariaDB · Prisma**
+**Next.js · React · TypeScript · MariaDB · Prisma · Tauri**
 
 [Présentation](#les-espaces) · [Démarrage](#démarrer-en-local) · [Sécurité](#sécurité-et-données) · [Documentation détaillée](web/README.md)
 

@@ -74,7 +74,14 @@ export async function GET(request: Request) {
       getReceptionistPerformance(from, until, performanceGranularity, configuration.timezone),
     ]);
     const [commissionPayments, stayEvents] = await Promise.all([
-      db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, select: { amount: true, receivedBy: true } }),
+      db.$queryRaw<Array<{ amount: Prisma.Decimal; receivedBy: string }>>`
+        SELECT amount, receivedBy
+        FROM Payment
+        WHERE createdAt >= ${from}
+          AND createdAt < ${until}
+          AND LEFT(description, CHAR_LENGTH(${'Commission réservation'})) COLLATE utf8mb4_unicode_ci = ${'Commission réservation'} COLLATE utf8mb4_unicode_ci
+          AND amount < 0
+      `,
       db.auditLog.findMany({ where: { action: { in: ['RECEPTION_STAY_CHECK_IN', 'RECEPTION_STAY_CHECK_OUT'] }, result: 'SUCCESS', createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, take: 50, select: { action: true, actorId: true, createdAt: true, targetId: true } }),
     ]);
     const receptionUserIds = [...new Set([...commissionPayments.map((payment) => payment.receivedBy), ...stayEvents.flatMap((event) => event.actorId ? [event.actorId] : [])])];

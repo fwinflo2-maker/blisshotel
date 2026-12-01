@@ -4,6 +4,7 @@ import { authorizedClientReadScope, authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { findPossibleClientDuplicates } from '@/server/client-matching';
+import { clientSchema } from './schema';
 
 export const instant = false;
 
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
     const query = url.searchParams.get('q')?.trim() ?? '';
     const scopeWhere = scope.roleCode === 'HOTEL_ADMIN'
       ? { reservations: { some: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } }
-      : scope.roleCode === 'RECEPTIONIST' ? { createdBy: scope.userId } : {};
+      : {};
     const clients = await db.client.findMany({
       where: { AND: [scopeWhere, ...(query ? [{
           OR: [
@@ -48,17 +49,6 @@ export async function GET(request: Request) {
     throw error;
   }
 }
-
-export const clientSchema = z.object({
-  name: z.string().trim().min(2).max(160),
-  phone: z.string().trim().max(40).optional(),
-  email: z.union([z.literal(''), z.string().trim().email().max(191)]).optional(),
-  nationality: z.string().trim().max(80).optional(),
-  address: z.string().trim().max(255).optional(),
-  idType: z.string().trim().max(40).optional(),
-  idNumber: z.string().trim().max(80).optional(),
-  notes: z.string().trim().max(500).optional(),
-});
 
 export async function POST(request: Request) {
   try {

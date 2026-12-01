@@ -153,6 +153,7 @@ export async function POST(request: Request) {
           include: {
             lines: { select: { amount: true } },
             payments: { select: { amount: true } },
+            invoice: { select: { number: true } },
             reservation: { select: { createdBy: true, reference: true, client: { select: { name: true } } } },
           },
         });
@@ -173,6 +174,10 @@ export async function POST(request: Request) {
             reference: input.reference || null,
           },
           include: { paymentMethod: { select: { name: true, code: true } } },
+        });
+        const afterTotals = folioTotals({
+          lines: folio.lines,
+          payments: [...folio.payments, { amount }],
         });
         await tx.auditLog.create({
           data: {
@@ -200,6 +205,12 @@ export async function POST(request: Request) {
           duplicate: false,
           clientName: folio.reservation?.client?.name ?? null,
           reservationReference: folio.reservation?.reference ?? null,
+          invoiceNumber: folio.invoice?.number ?? null,
+          folioTotals: {
+            billed: afterTotals.billed.toFixed(2),
+            paid: afterTotals.paid.toFixed(2),
+            balance: afterTotals.balance.toFixed(2),
+          },
         };
       }
 
@@ -266,6 +277,8 @@ export async function POST(request: Request) {
         clientName: result.clientName,
         reservationReference: result.reservationReference,
       },
+      invoiceNumber: 'invoiceNumber' in result ? result.invoiceNumber : null,
+      folioTotals: 'folioTotals' in result ? result.folioTotals : null,
       duplicate: result.duplicate,
     }, { status: result.duplicate ? 200 : 201 });
   } catch (error) {

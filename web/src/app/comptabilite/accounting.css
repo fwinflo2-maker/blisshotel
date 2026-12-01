@@ -210,3 +210,36 @@
   #accounting-restaurant .accounting-panel-title { align-items:flex-start; flex-wrap:wrap; }
   #accounting-restaurant .accounting-inventory-jump { margin-left:auto; }
 }
+
+/* Analyse financière : résultat opérationnel estimé */
+.accounting-finance-analysis { border-top:3px solid #b58a54; }
+.accounting-result-hero { display:flex; align-items:baseline; gap:8px 16px; flex-wrap:wrap; margin-bottom:14px; padding:14px 16px; border:1px solid #e7e2d7; border-radius:10px; background:linear-gradient(120deg,#fbf7ee,#f5efe2); }
+.accounting-result-hero strong { color:#23362b; font-size:clamp(24px,3vw,34px); letter-spacing:-.04em; }
+.accounting-result-hero strong.is-negative { color:#a45443; }
+.accounting-result-hero span { color:#788177; font-size:10px; }
+.accounting-result-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin-bottom:12px; }
+.accounting-result-grid>div { display:grid; gap:5px; padding:11px 13px; border:1px solid #eeece4; border-radius:9px; background:#fbfaf6; }
+.accounting-result-grid span { color:#78847a; font-size:9px; font-weight:700; }
+.accounting-result-grid strong { color:#263b30; font-size:15px; }
+.accounting-result-grid small { color:#8b978c; font-size:8px; }
+.accounting-expense-breakdown { display:grid; gap:6px; margin-bottom:12px; }
+.accounting-expense-breakdown>div { display:grid; grid-template-columns:1fr auto; gap:2px 12px; align-items:center; padding:9px 12px; border:1px solid #efeee7; border-radius:8px; background:#fcfbf8; }
+.accounting-expense-breakdown span { color:#657369; font-size:10px; }
+.accounting-expense-breakdown strong { color:#a45443; font-size:12px; white-space:nowrap; }
+.accounting-expense-breakdown small { grid-column:1/-1; color:#8b978c; font-size:8px; }
+.accounting-result-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:11px; border-top:1px solid #efede5; }
+.accounting-result-compare span { display:flex; justify-content:space-between; gap:10px; color:#78847a; font-size:9px; }
+.accounting-result-compare b { color:#263b30; }
+.accounting-shell[data-theme="dark"] .accounting-finance-analysis { border-top-color:#c5a56a; }
+.accounting-shell[data-theme="dark"] .accounting-result-hero { border-color:#344657; background:linear-gradient(120deg,#1c2b3d,#182635); }
+.accounting-shell[data-theme="dark"] .accounting-result-hero strong { color:#e7edf4; }
+.accounting-shell[data-theme="dark"] .accounting-result-hero strong.is-negative { color:#f0a596; }
+.accounting-shell[data-theme="dark"] .accounting-result-hero span { color:#9fb0c0; }
+.accounting-shell[data-theme="dark"] .accounting-result-grid>div,.accounting-shell[data-theme="dark"] .accounting-expense-breakdown>div { border-color:#344657; background:#202f3d; }
+.accounting-shell[data-theme="dark"] .accounting-result-grid span,.accounting-shell[data-theme="dark"] .accounting-expense-breakdown span,.accounting-shell[data-theme="dark"] .accounting-result-compare span { color:#aebdc9; }
+.accounting-shell[data-theme="dark"] .accounting-result-grid strong,.accounting-shell[data-theme="dark"] .accounting-result-compare b { color:#e7edf4; }
+.accounting-shell[data-theme="dark"] .accounting-result-grid small,.accounting-shell[data-theme="dark"] .accounting-expense-breakdown small { color:#8fa1b1; }
+.accounting-shell[data-theme="dark"] .accounting-expense-breakdown strong { color:#f0a596; }
+.accounting-shell[data-theme="dark"] .accounting-result-compare { border-color:#334657; }
+@media(max-width:900px) { .accounting-result-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .accounting-result-grid { grid-template-columns:1fr; } .accounting-result-compare { grid-template-columns:1fr; } }

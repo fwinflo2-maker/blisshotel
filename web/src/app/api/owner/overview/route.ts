@@ -67,7 +67,15 @@ export async function GET(request: Request) {
     const payments = await db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, amount: { gt: 0 } }, _sum: { amount: true }, _count: { id: true } });
     const previousInvoices = await db.invoice.aggregate({ where: { issuedAt: { gte: previousFrom, lt: from } }, _sum: { totalAmount: true } });
     const previousPayments = await db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, restaurantOrderId: null, amount: { gt: 0 } }, _sum: { amount: true } });
-    const commissionPayments = await db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, select: { amount: true, receivedBy: true } });
+    const commissionPrefix = 'Commission réservation';
+    const commissionPayments = await db.$queryRaw<Array<{ amount: Prisma.Decimal; receivedBy: string }>>`
+      SELECT amount, receivedBy
+      FROM Payment
+      WHERE createdAt >= ${from}
+        AND createdAt < ${until}
+        AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+        AND amount < 0
+    `;
     const commissionUsers = await db.user.findMany({ where: { id: { in: [...new Set(commissionPayments.map((payment) => payment.receivedBy))] } }, select: { id: true, name: true } });
     const commissionNames = new Map(commissionUsers.map((user) => [user.id, user.name]));
     const commissionTotals = new Map<string, Prisma.Decimal>();
@@ -193,10 +201,15 @@ export async function GET(request: Request) {
         collected: (payments._sum.amount ?? new Prisma.Decimal(0)).add(restaurantPaid).toFixed(2), paymentCount: payments._count.id + lodgedPaid._count.id + nonLodgedPaid._count.id,
         outstanding: outstanding.toFixed(2), debtors: balances.length,
         expenses: (expenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).add(bonusSummary.paid).toFixed(2), expenseCount: expenses._count.id + commissionPayments.length + bonusSummary.paidCount,
+        expenseBreakdown: [
+          { type: 'Bonus de réception versé', amount: bonusSummary.paid, count: bonusSummary.paidCount },
+          { type: 'Commissions de réservation', amount: commissionTotal.toFixed(2), count: commissionPayments.length },
+          { type: 'Autres dépenses de clôture', amount: expenses._sum.amount?.toFixed(2) ?? '0.00', count: expenses._count.id },
+        ],
         previousInvoiced: previousInvoices._sum.totalAmount?.toFixed(2) ?? '0.00',
         previousCollected: (previousPayments._sum.amount ?? new Prisma.Decimal(0)).add(previousRestaurantPayments._sum.totalAmount ?? 0).toFixed(2),
-        estimatedOperatingResult: invoices._count.id > 0 || expenses._count.id > 0
-          ? (invoices._sum.totalAmount ?? new Prisma.Decimal(0)).sub(expenses._sum.amount ?? 0).toFixed(2)
+        estimatedOperatingResult: invoices._count.id > 0 || expenses._count.id + commissionPayments.length + bonusSummary.paidCount > 0
+          ? (invoices._sum.totalAmount ?? new Prisma.Decimal(0)).sub(expenses._sum.amount ?? 0).sub(commissionTotal).sub(bonusSummary.paid).toFixed(2)
           : null,
       },
       commissions: { total: commissionTotal.toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionTotals].map(([name, amount]) => ({ name, amount: amount.toFixed(2) })) },

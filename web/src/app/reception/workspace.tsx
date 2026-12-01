@@ -8,10 +8,11 @@ import {
 } from 'lucide-react';
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
+import IdScanCapture from '@/components/id-scan-capture';
 import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
 import { useRouter } from 'next/navigation';
-import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTimeToUtc, nightsBetween, receptionistBonusForRate, siestaEndAt, timeRangesOverlap } from '@/features/reception/domain';
+import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTimeToUtc, nightsBetween, receptionistBonusEntitlement, siestaEndAt, timeRangesOverlap } from '@/features/reception/domain';
 import ShiftReportPrintDialog from '@/features/shift-reports/shift-report-print-dialog';
 import type { ShiftExpenseDraft, ShiftReport, ShiftReportCloseInput } from '@/features/shift-reports/types';
 import './reception.css';
@@ -66,7 +67,7 @@ type Overview = {
   paymentMethods: PaymentMethod[];
   permissions: string[];
 };
-type Client = { id: string; name: string; phone: string | null; email: string | null; nationality?: string | null; address?: string | null; idType?: string | null; idNumber?: string | null; notes?: string | null; idDocumentName?: string | null; idDocumentUploadedAt?: string | null; idDocument?: { name: string; mime: string | null; size: number | null; uploadedAt: string | null; uploadedBy: string | null } | null; createdAt?: string; createdBy?: string | null; createdByName?: string | null; creator?: { name: string } | null; _count?: { reservations: number } };
+type Client = { id: string; name: string; phone: string | null; email: string | null; nationality?: string | null; address?: string | null; idType?: string | null; idNumber?: string | null; notes?: string | null; idDocumentName?: string | null; idDocumentUploadedAt?: string | null; idDocument?: { name: string; mime: string | null; size: number | null; uploadedAt: string | null; uploadedBy: string | null } | null; createdAt?: string; createdBy?: string | null; createdByName?: string | null; creator?: { name: string } | null; credit?: { total: string; payments: CreditPayment[] } | null; _count?: { reservations: number } };
 type ActivityEvent = { id: string; action: string; result: string; targetId: string | null; details: unknown; createdAt: string; mine: boolean; actor: string };
 type NotificationItem = { id: string; message: string; readAt: string | null; createdAt: string };
 type FolioListItem = { id: string; status: string; paymentStatus: 'paid' | 'partial' | 'unpaid'; billed: string; paid: string; balance: string; invoice: { id: string; number: string; payerName: string | null; currency: string; totalAmount: string; issuedAt: string } | null; reservation: { id: string; reference: string; status: string; stayType: 'SIESTA' | 'OVERNIGHT'; createdByName: string | null; checkInDate: string; checkOutDate: string; client: { id: string; name: string; phone: string | null }; room: string | null } };
@@ -151,13 +152,15 @@ type Room = {
     client?: { name: string };
   }[];
 };
+type CreditPayment = { id: string; amount: string; method: string; methodCode: string; reference: string | null; description: string | null; createdAt: string };
 type Folio = {
   id: string;
   status: string;
   reservation: { id: string; reference: string; status: string; stayType: 'SIESTA' | 'OVERNIGHT'; checkInDate: string; checkOutDate: string; client: Client; room: string | null };
   lines: { id: string; type: string; description: string; amount: string; createdAt: string }[];
-  payments: { id: string; amount: string; method: string; methodCode: string; reference: string | null; createdAt: string }[];
-  invoice: { id: string; number: string; payerName: string | null; currency: string; totalAmount: string; issuedAt: string } | null;
+  payments: (CreditPayment & { credit: boolean })[];
+  clientCredit: { total: string; payments: CreditPayment[] };
+  invoice: { id: string; number: string; payerName: string | null; cashierName: string | null; currency: string; totalAmount: string; issuedAt: string } | null;
   billed: string;
   paid: string;
   balance: string;
@@ -175,7 +178,7 @@ type CashSession = {
   transactions: { id: string; amount: string; method: string; methodCode: string; reference: string | null; description: string | null; createdAt: string; reservationReference: string | null; clientName: string | null; clientPhone: string | null; commissionRecipientName: string | null; commissionRecipientPhone: string | null }[];
   paymentsByMethod: { code: string; name: string; amount: string }[];
 };
-type Receipt = { hotel: string; client: string; reservation: string; amount: string; method: string; reference: string | null; date: string };
+type Receipt = { hotel: string; client: string; reservation: string; invoiceNumber: string | null; amount: string; method: string; reference: string | null; date: string; balance: string | null };
 type EditingReservation = { reservation: Reservation; mode: 'update' | 'extend' | 'occupants' | 'assign-room' };
 type ReservationEditForm = {
   roomId: string;
@@ -337,6 +340,14 @@ function StatusBadge({ value }: { value: string }) {
   return <span className={`reception-status status-${value.toLowerCase()}`}>{statusLabel(value)}</span>;
 }
 
+function capitalizeClientName(name: string) {
+  return name
+    .toLocaleLowerCase('fr-FR')
+    .replace(/(^|[\s'\u2019-])(\p{L})/gu, (match, separator: string, initial: string) => (
+      `${separator}${initial.toLocaleUpperCase('fr-FR')}`
+    ));
+}
+
 export default function ReceptionWorkspace({ name, configuration, account }: { name: string; configuration: HotelConfiguration; account: { id: string; email: string; role: string; activeFrom: string | null; createdAt: string } }) {
   const router = useRouter();
   const { theme, toggleTheme } = useDashboardTheme();
@@ -358,7 +369,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   const restaurantOrderUnreadCountRef = useRef<number | null>(null);
   const [folioFilter, setFolioFilter] = useState('all');
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
-  const [activityFilters, setActivityFilters] = useState({ scope: 'mine', period: 'week' });
+  const [activityFilters, setActivityFilters] = useState({ scope: 'all', period: 'week' });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [moveTarget, setMoveTarget] = useState<Reservation | null>(null);
@@ -423,6 +434,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   const [countedAmount, setCountedAmount] = useState('');
   const [serviceForm, setServiceForm] = useState({ description: '', amount: '' });
   const [paymentForm, setPaymentForm] = useState({ paymentMethodId: '', amount: '', reference: '' });
+  const [allocatingCredit, setAllocatingCredit] = useState(false);
   const globalSearchRef = useRef<HTMLInputElement>(null);
   const backgroundRefreshInProgress = useRef(false);
 
@@ -562,7 +574,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }
   }, [loadRestaurantOrders, section]);
 
-  const loadActivity = useCallback(async (filters = { scope: 'mine', period: 'week' }) => {
+  const loadActivity = useCallback(async (filters = { scope: 'all', period: 'week' }) => {
     const data = await api<{ events: ActivityEvent[] }>(`/api/reception/activity?scope=${filters.scope}&period=${filters.period}`);
     setActivity(data.events);
   }, []);
@@ -1133,7 +1145,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }
     if (!window.confirm(`Encaisser ${formatInputMoney(paymentForm.amount, configuration.currency)} pour ${selectedFolio.reservation.reference} ?`)) return;
     await runAction(async () => {
-      const data = await api<{ payment: { amount: string; method: string; reference: string | null; createdAt: string } }>('/api/reception/payments', {
+      const data = await api<{ payment: { amount: string; method: string; reference: string | null; createdAt: string }; invoiceNumber?: string | null; folioTotals?: { billed: string; paid: string; balance: string } | null }>('/api/reception/payments', {
         method: 'POST',
         body: JSON.stringify({
           folioId: selectedFolio.id,
@@ -1147,14 +1159,50 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         hotel: configuration.name,
         client: selectedFolio.reservation.client.name,
         reservation: selectedFolio.reservation.reference,
+        invoiceNumber: data.invoiceNumber ?? null,
         amount: data.payment.amount,
         method: data.payment.method,
         reference: data.payment.reference,
         date: data.payment.createdAt,
+        balance: data.folioTotals?.balance ?? null,
       });
       setPaymentForm((current) => ({ ...current, amount: '', reference: '' }));
       await Promise.all([loadCashSessions(), loadOverview()]);
     }, 'Paiement enregistré. Aucun paiement ne peut être modifié ou supprimé.');
+  }
+
+  async function allocateCredit() {
+    if (!selectedFolio) return;
+    if (!window.confirm(`Imputer l’avoir disponible du client sur le solde de ${selectedFolio.reservation.reference} ?`)) return;
+    setAllocatingCredit(true);
+    try {
+      await runAction(async () => {
+        await api(`/api/reception/folios/${selectedFolio.id}/credits`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+      }, 'Avoir client imputé sur le folio.');
+    } finally {
+      setAllocatingCredit(false);
+    }
+  }
+
+  async function collectClientAdvance(client: Client, payload: { paymentMethodId: string; amount: string; reference: string }) {
+    if (!window.confirm(`Encaisser un acompte de ${formatInputMoney(payload.amount, configuration.currency)} pour ${client.name} ?`)) return;
+    await runAction(async () => {
+      await api('/api/reception/payments', {
+        method: 'POST',
+        body: JSON.stringify({
+          clientId: client.id,
+          paymentMethodId: payload.paymentMethodId,
+          amount: payload.amount,
+          reference: payload.reference || undefined,
+          description: 'Acompte client',
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      await openClientDetail(client);
+    }, 'Acompte client encaissé. Il pourra être imputé sur une facture depuis le folio.');
   }
 
   async function openCashSession(event: FormEvent<HTMLFormElement>) {
@@ -1191,7 +1239,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       const data = await api<{ client: Client & { reservations: Record<string, unknown>[] } }>(
         `/api/reception/clients/${client.id}`,
       );
-      setClientDetail({ client, reservations: data.client.reservations });
+      setClientDetail({ client: { ...client, ...data.client }, reservations: data.client.reservations });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Impossible d’ouvrir la fiche client.');
     } finally {
@@ -1373,6 +1421,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
               payment={paymentForm}
               setPayment={setPaymentForm}
               collect={collectPayment}
+              allocateCredit={() => void allocateCredit()}
+              allocatingCredit={allocatingCredit}
               openReservations={() => navigate('reservations')}
               openCash={() => navigate('cash')}
             />
@@ -1473,7 +1523,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         close={() => setEditingReservation(null)}
         submit={saveReservationEdit}
       />}
-      {clientDetail && <ClientDialog data={clientDetail} close={() => setClientDetail(null)} currency={configuration.currency} timezone={configuration.timezone} />}
+      {clientDetail && <ClientDialog data={clientDetail} close={() => setClientDetail(null)} currency={configuration.currency} timezone={configuration.timezone} methods={overview?.paymentMethods ?? []} cashOpen={Boolean(overview?.cashSession)} canCollect={(overview?.permissions ?? []).includes('payments.collect')} onAdvance={(client, payload) => void collectClientAdvance(client, payload)} />}
       {receipt && <ReceiptDialog data={receipt} close={() => setReceipt(null)} currency={configuration.currency} timezone={configuration.timezone} />}
       {selectedShiftReport && <ShiftReportPrintDialog report={selectedShiftReport} hotel={configuration} close={() => setSelectedShiftReport(null)} />}
       {invoicePrintOpen && selectedFolio?.invoice && <InvoicePrintDialog
@@ -1673,7 +1723,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
   const roomRate = Number(form.agreedRate || 0);
   const breakfastPrice = Number(selectedRoom?.breakfastPriceInput ?? 5000);
   const commission = roomRate <= 20000 ? 0 : roomRate < 25000 ? 2500 : 5000;
-  const receptionistBonus = form.stayType === 'OVERNIGHT' ? receptionistBonusForRate(roomRate) : 0;
+  const receptionistBonus = form.stayType === 'OVERNIGHT' ? receptionistBonusEntitlement(form.agreedRate, selectedRoom?.nightlyRateMax) : 0;
   const estimatedTotal = estimatedAccommodation + (form.includeBreakfast ? breakfastPrice : 0);
   const can = (permission: string) => permissions.includes(permission);
   function submitReservation(event: FormEvent<HTMLFormElement>) {
@@ -1705,14 +1755,14 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
         <button type="button" className="reception-link-button" aria-expanded={showInlineClientForm} onClick={() => setShowInlineClientForm((shown) => !shown)}>{showInlineClientForm ? 'Masquer la création du client' : 'Créer un client dans ce formulaire'}</button>
         {showInlineClientForm && <div className="reception-inline-client-fields">
           <div className="reception-form-title"><div><p>Nouvelle fiche</p><h3>Créer et sélectionner un client</h3></div></div>
-          <label><span>Nom complet</span><input value={newClientForm.name} onChange={(event) => setNewClientForm({ ...newClientForm, name: event.target.value })} minLength={2} maxLength={160} autoComplete="name" /></label>
+          <label><span>Nom complet</span><input value={newClientForm.name} onChange={(event) => setNewClientForm({ ...newClientForm, name: capitalizeClientName(event.target.value) })} minLength={2} maxLength={160} autoComplete="name" /></label>
           <label><span>Téléphone</span><input value={newClientForm.phone} onChange={(event) => setNewClientForm({ ...newClientForm, phone: event.target.value })} maxLength={40} autoComplete="tel" /></label>
           <label><span>E-mail</span><input type="email" value={newClientForm.email} onChange={(event) => setNewClientForm({ ...newClientForm, email: event.target.value })} maxLength={191} autoComplete="email" /></label>
           <label><span>Nationalité</span><input value={newClientForm.nationality} onChange={(event) => setNewClientForm({ ...newClientForm, nationality: event.target.value })} maxLength={80} /></label>
           <label><span>Adresse</span><input value={newClientForm.address} onChange={(event) => setNewClientForm({ ...newClientForm, address: event.target.value })} maxLength={255} /></label>
           <label><span>Type de pièce d’identité</span><select value={newClientForm.idType} onChange={(event) => setNewClientForm({ ...newClientForm, idType: event.target.value })}>{['', 'Carte nationale d’identité', 'Passeport', 'Carte de séjour', 'Autre'].map((type) => <option value={type} key={type || 'none'}>{type || 'Non renseignée'}</option>)}</select></label>
           <label><span>Numéro de pièce d’identité</span><input value={newClientForm.idNumber} onChange={(event) => setNewClientForm({ ...newClientForm, idNumber: event.target.value })} maxLength={80} /></label>
-          <label className="is-wide"><span>Scan de la pièce d’identité</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => setNewClientScan(event.target.files?.[0] ?? null)} /><small>{newClientScan ? `Fichier sélectionné : ${newClientScan.name}` : 'JPEG, PNG, WebP ou PDF · 5 Mo max.'}</small></label>
+          <label className="is-wide"><span>Scan de la pièce d’identité</span><IdScanCapture file={newClientScan} onChange={setNewClientScan} emptyHint="Photo ou scan · JPEG, PNG, WebP ou PDF · 5 Mo max." /></label>
           <label className="is-wide"><span>Informations complémentaires</span><textarea value={newClientForm.notes} onChange={(event) => setNewClientForm({ ...newClientForm, notes: event.target.value })} maxLength={500} rows={2} /></label>
           <button type="button" className="reception-button primary" onClick={createClient}><Plus size={15} />Enregistrer et sélectionner le client</button>
         </div>}
@@ -1807,14 +1857,14 @@ function ClientsSection({ data, form, setForm, idScan, setIdScan, search, setSea
   const idTypes = ['', 'Carte nationale d’identité', 'Passeport', 'Carte de séjour', 'Autre'];
   return <>
     {canCreate && (
-    <form className="reception-client-form" onSubmit={create}><div className="reception-form-title"><div><p>Fiche client</p><h2>Créer un client</h2></div><span className="reception-note">Le créateur de la fiche est enregistré définitivement.</span></div><label><span>Nom complet</span><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} minLength={2} maxLength={160} required /></label><label><span>Téléphone</span><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={40} autoComplete="tel" /></label><label><span>E-mail</span><input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} maxLength={191} autoComplete="email" /></label><label><span>Nationalité</span><input value={form.nationality} onChange={(event) => setForm({ ...form, nationality: event.target.value })} maxLength={80} /></label><label><span>Adresse</span><input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} maxLength={255} /></label><label><span>Type de pièce d’identité</span><select value={form.idType} onChange={(event) => setForm({ ...form, idType: event.target.value })}>{idTypes.map((type) => <option value={type} key={type || 'none'}>{type || 'Non renseignée'}</option>)}</select></label><label><span>Numéro de pièce d’identité</span><input value={form.idNumber} onChange={(event) => setForm({ ...form, idNumber: event.target.value })} maxLength={80} /></label><label className="is-wide"><span>Scan de la pièce d’identité</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => setIdScan(event.target.files?.[0] ?? null)} /><small>{idScan ? `Fichier sélectionné : ${idScan.name}` : 'Photo ou scan · JPEG, PNG, WebP ou PDF · 5 Mo max. Consigné avec le nom du réceptionniste.'}</small></label><label className="is-wide"><span>Informations complémentaires</span><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} maxLength={500} rows={2} /></label><button className="reception-button primary"><Plus size={15} />Enregistrer le client</button></form>
+    <form className="reception-client-form" onSubmit={create}><div className="reception-form-title"><div><p>Fiche client</p><h2>Créer un client</h2></div><span className="reception-note">Le créateur de la fiche est enregistré définitivement.</span></div><label><span>Nom complet</span><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} minLength={2} maxLength={160} required /></label><label><span>Téléphone</span><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={40} autoComplete="tel" /></label><label><span>E-mail</span><input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} maxLength={191} autoComplete="email" /></label><label><span>Nationalité</span><input value={form.nationality} onChange={(event) => setForm({ ...form, nationality: event.target.value })} maxLength={80} /></label><label><span>Adresse</span><input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} maxLength={255} /></label><label><span>Type de pièce d’identité</span><select value={form.idType} onChange={(event) => setForm({ ...form, idType: event.target.value })}>{idTypes.map((type) => <option value={type} key={type || 'none'}>{type || 'Non renseignée'}</option>)}</select></label><label><span>Numéro de pièce d’identité</span><input value={form.idNumber} onChange={(event) => setForm({ ...form, idNumber: event.target.value })} maxLength={80} /></label><label className="is-wide"><span>Scan de la pièce d’identité</span><IdScanCapture file={idScan} onChange={setIdScan} emptyHint="Photo ou scan · JPEG, PNG, WebP ou PDF · 5 Mo max. Consigné avec le nom du réceptionniste." /></label><label className="is-wide"><span>Informations complémentaires</span><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} maxLength={500} rows={2} /></label><button className="reception-button primary"><Plus size={15} />Enregistrer le client</button></form>
     )}
     <form className="reception-search-row" onSubmit={submitSearch}><div className="reception-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom, téléphone, e-mail, pièce d’identité ou référence" /><button type="submit" className="reception-button">Rechercher</button></div><span>{data.length} fiche(s)</span></form>
     <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Établissement actif</p><h2>Clients</h2></div></div>{data.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Client</th><th>Contact</th><th>Créé par</th><th>Séjours</th><th></th></tr></thead><tbody>{data.map((client) => <tr key={client.id}><td><strong>{client.name}</strong>{client.idNumber ? <small>Pièce : {client.idType ?? '—'} · {client.idNumber}</small> : null}{client.idDocumentName ? <small>Scan de la pièce enregistré</small> : <small className="is-missing">Scan de la pièce manquant</small>}</td><td>{client.phone ?? '—'}<small>{client.email ?? ''}</small></td><td>{client.createdByName ?? client.creator?.name ?? 'Historique non attribué'}<small>{client.createdAt ? formatDateTime(client.createdAt, timezone) : ''}</small></td><td>{client._count?.reservations ?? 0}</td><td><div className="reception-row-actions"><button className="reception-button" onClick={() => openDetail(client)}>Historique</button>{canEdit && <button className="reception-button" onClick={() => edit(client)}>Modifier</button>}</div></td></tr>)}</tbody></table></div> : <EmptyState text="Aucun client enregistré dans cet établissement." />}</div>
   </>;
 }
 
-function FolioSection({ data, payerName, setPayerName, currency, timezone, methods, cashOpen, service, setService, addService, issueInvoice, printInvoice, payment, setPayment, collect, openReservations, openCash }: {
+function FolioSection({ data, payerName, setPayerName, currency, timezone, methods, cashOpen, service, setService, addService, issueInvoice, printInvoice, payment, setPayment, collect, allocateCredit, allocatingCredit, openReservations, openCash }: {
   data: Folio | null;
   payerName: string;
   setPayerName: (value: string) => void;
@@ -1830,6 +1880,8 @@ function FolioSection({ data, payerName, setPayerName, currency, timezone, metho
   payment: { paymentMethodId: string; amount: string; reference: string };
   setPayment: (value: { paymentMethodId: string; amount: string; reference: string }) => void;
   collect: (event: FormEvent<HTMLFormElement>) => void;
+  allocateCredit: () => void;
+  allocatingCredit: boolean;
   openReservations: () => void;
   openCash: () => void;
 }) {
@@ -1858,12 +1910,31 @@ function FolioSection({ data, payerName, setPayerName, currency, timezone, metho
       <article className={`is-${paymentStage}`}><span>ÉTAPE 3</span><strong>{paymentStageLabel}</strong><small>{paymentStageDetail}</small></article>
     </section>
     <div className="reception-overview-grid">
-      <section className="reception-panel"><div className="reception-panel-heading"><div><p>Pièces du séjour</p><h2>Lignes du folio</h2></div><FileText size={18} /></div>{data.lines.length ? <div className="reception-folio-lines">{data.lines.map((line) => <div key={line.id}><span>{line.description}<small>{line.type === 'ACCOMMODATION' ? 'Hébergement' : 'Prestation'}</small></span><strong>{formatMoney(line.amount, folioCurrency)}</strong></div>)}</div> : <EmptyState text="Aucune ligne sur ce folio." />}{data.invoice ? <div className="reception-invoice-chip"><FileText size={15} />Facture {data.invoice.number} · {formatMoney(data.invoice.totalAmount, data.invoice.currency)}<small>Payeur : {data.invoice.payerName ?? data.reservation.client.name}</small><small>Émise le {formatDateTime(data.invoice.issuedAt, timezone)}</small><small>Moyen(s) de paiement : {paymentMethodNames(data.payments).join(', ') || 'Aucun règlement enregistré'}</small><button className="reception-button" onClick={printInvoice}>Imprimer la facture</button></div> : <div className="reception-operation-form"><label><span>Nom du payeur sur la facture</span><input value={payerName} onChange={(event) => setPayerName(event.target.value)} minLength={2} maxLength={160} required /></label><button className="reception-button" disabled={data.status !== 'OPEN'} onClick={issueInvoice}>Créer la facture</button></div>}</section>
-      <section className="reception-panel"><div className="reception-panel-heading"><div><p>Encaissements</p><h2>Historique des paiements</h2></div><CreditCard size={18} /></div>{data.payments.length ? <div className="reception-folio-lines">{data.payments.map((item) => <div key={item.id}><span>{item.method}<small>{formatDateTime(item.createdAt, timezone)}{item.reference ? ` · ${item.reference}` : ''}</small></span><strong>{formatMoney(item.amount, folioCurrency)}</strong></div>)}</div> : <EmptyState text="Aucun paiement enregistré." />}</section>
+      <section className="reception-panel"><div className="reception-panel-heading"><div><p>Pièces du séjour</p><h2>Lignes du folio</h2></div><FileText size={18} /></div>{data.lines.length ? <div className="reception-folio-lines">{data.lines.map((line) => <div key={line.id}><span>{line.description}<small>{line.type === 'ACCOMMODATION' ? 'Hébergement' : 'Prestation'}</small></span><strong>{formatMoney(line.amount, folioCurrency)}</strong></div>)}</div> : <EmptyState text="Aucune ligne sur ce folio." />}{data.invoice ? <div className="reception-invoice-chip"><FileText size={15} />Facture {data.invoice.number} · {formatMoney(data.invoice.totalAmount, data.invoice.currency)}<small>Payeur : {data.invoice.payerName ?? data.reservation.client.name}</small><small>Caissier : {data.invoice.cashierName ?? '—'}</small><small>Émise le {formatDateTime(data.invoice.issuedAt, timezone)}</small><small>Moyen(s) de paiement : {paymentMethodNames(data.payments).join(', ') || 'Aucun règlement enregistré'}</small><button className="reception-button" onClick={printInvoice}>Imprimer la facture</button></div> : <div className="reception-operation-form"><label><span>Nom du payeur sur la facture</span><input value={payerName} onChange={(event) => setPayerName(event.target.value)} minLength={2} maxLength={160} required /></label><button className="reception-button" disabled={data.status !== 'OPEN'} onClick={issueInvoice}>Créer la facture</button></div>}</section>
+      <form className="reception-panel reception-operation-form" onSubmit={collect}>
+        <div className="reception-panel-heading"><div><p>Encaissements</p><h2>Règlements & avoirs</h2></div><CreditCard size={18} /></div>
+        {Number(data.clientCredit.total) > 0 && <div className="reception-note">
+          <strong>Avoir client disponible : {formatMoney(data.clientCredit.total, folioCurrency)}</strong>
+          <span>{data.clientCredit.payments.length} règlement(s) antérieur(s) non imputé(s){data.invoice ? ` · facture ${data.invoice.number}` : ''}.</span>
+          <button type="button" className="reception-button" disabled={allocatingCredit || data.balance === '0.00'} onClick={allocateCredit}>{allocatingCredit ? 'Imputation…' : 'Imputer l’avoir sur ce folio'}</button>
+        </div>}
+        {data.payments.length ? <div className="reception-folio-lines">{data.payments.map((item) => <div key={item.id}><span>{item.method}{item.credit ? ' · avoir imputé' : ''}<small>{formatDateTime(item.createdAt, timezone)}{item.reference ? ` · ${item.reference}` : ''}{item.description ? ` · ${item.description}` : ''}</small></span><strong>{formatMoney(item.amount, folioCurrency)}</strong></div>)}</div> : <EmptyState text="Aucun règlement enregistré." />}
+        {(data.status === 'OPEN' || data.invoice) && data.balance !== '0.00' && <>
+          {!cashOpen && <p className="reception-note">Ouvrez la caisse pour encaisser. <button type="button" className="reception-link-button" onClick={openCash}>Accéder à la caisse</button></p>}
+          {methods.length === 0 && <p className="reception-note">Aucun moyen de paiement actif pour cet établissement.</p>}
+          <label><span>Montant à encaisser ({currency}) · solde {formatMoney(data.balance, currency)}</span><input type="number" value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} min="0.01" step="0.01" max={data.paymentAmount} required /></label>
+          <label><span>Moyen de paiement</span><select value={payment.paymentMethodId} onChange={(event) => setPayment({ ...payment, paymentMethodId: event.target.value })} required><option value="">Choisir…</option>{methods.map((method) => <option value={method.id} key={method.id}>{method.name}</option>)}</select></label>
+          <label><span>Référence de transaction (facultative)</span><input value={payment.reference} onChange={(event) => setPayment({ ...payment, reference: event.target.value })} maxLength={100} /></label>
+          <div className="reception-row-actions">
+            <button type="button" className="reception-button" onClick={() => setPayment({ ...payment, amount: data.paymentAmount })}>Solde restant</button>
+            <button className="reception-button primary" disabled={!methods.length}>{data.invoice ? 'Confirmer l’encaissement' : 'Encaisser un acompte'}</button>
+          </div>
+        </>}
+        {data.balance === '0.00' && billedAmount > 0 && <p className="reception-note">Solde réglé{data.invoice ? ` · facture ${data.invoice.number} acquittée` : ''}.</p>}
+      </form>
     </div>
     <div className="reception-overview-grid">
       {data.status === 'OPEN' && !data.invoice && <form className="reception-panel reception-operation-form" onSubmit={addService}><div className="reception-panel-heading"><div><p>Prestation autorisée</p><h2>Ajouter au folio</h2></div><Plus size={18} /></div><label><span>Libellé</span><input value={service.description} onChange={(event) => setService({ ...service, description: event.target.value })} minLength={2} maxLength={200} required /></label><label><span>Montant ({currency})</span><input type="number" value={service.amount} onChange={(event) => setService({ ...service, amount: event.target.value })} min="0.01" step="0.01" max="99999999.99" required /></label><button className="reception-button primary">Ajouter la prestation</button></form>}
-      {(data.status === 'OPEN' || data.invoice) && data.balance !== '0.00' && <form className="reception-panel reception-operation-form" onSubmit={collect}><div className="reception-panel-heading"><div><p>Session de caisse</p><h2>Encaisser le solde de la facture</h2></div><Wallet size={18} /></div>{!cashOpen && <p className="reception-note">Ouvrez la caisse pour encaisser. <button type="button" className="reception-link-button" onClick={openCash}>Accéder à la caisse</button></p>}{methods.length === 0 && <p className="reception-note">Aucun moyen de paiement actif pour cet établissement.</p>}      <label><span>Montant à encaisser ({currency}) · solde {formatMoney(data.balance, currency)}</span><input type="number" value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} min="0.01" step="0.01" required /></label><label><span>Moyen de paiement</span><select value={payment.paymentMethodId} onChange={(event) => setPayment({ ...payment, paymentMethodId: event.target.value })} required><option value="">Choisir…</option>{methods.map((method) => <option value={method.id} key={method.id}>{method.name}</option>)}</select></label><label><span>Référence de transaction (facultative)</span><input value={payment.reference} onChange={(event) => setPayment({ ...payment, reference: event.target.value })} maxLength={100} /></label><button className="reception-button primary" disabled={!methods.length}>Confirmer l’encaissement</button></form>}
     </div>
   </>;
 }
@@ -2062,7 +2133,35 @@ function CashSection({
   </div>;
 }
 
-function ClientDialog({ data, close, currency, timezone }: { data: { client: Client; reservations: Record<string, unknown>[] }; close: () => void; currency: string; timezone: string }) {
+function ClientCreditPanel({ client, methods, cashOpen, canCollect, currency, timezone, onAdvance }: {
+  client: Client;
+  methods: PaymentMethod[];
+  cashOpen: boolean;
+  canCollect: boolean;
+  currency: string;
+  timezone: string;
+  onAdvance: (client: Client, payload: { paymentMethodId: string; amount: string; reference: string }) => void;
+}) {
+  const [form, setForm] = useState({ paymentMethodId: '', amount: '', reference: '' });
+  const credit = client.credit ?? null;
+  if (!credit && !canCollect) return null;
+  return <section className="reception-panel">
+    <div className="reception-panel-heading"><div><p>Encaissements anticipés</p><h2>Acomptes & avoirs</h2></div><Wallet size={18} /></div>
+    {credit ? <>
+      <p className="reception-note">Avoir disponible : <strong>{formatMoney(credit.total, currency)}</strong> — imputable sur une facture depuis le folio du client.</p>
+      {credit.payments.length ? <div className="reception-folio-lines">{credit.payments.map((payment) => <div key={payment.id}><span>{payment.method}<small>{formatDateTime(payment.createdAt, timezone)}{payment.reference ? ` · ${payment.reference}` : ''}{payment.description ? ` · ${payment.description}` : ''}</small></span><strong>{formatMoney(payment.amount, currency)}</strong></div>)}</div> : null}
+    </> : <p className="reception-note">Aucun acompte en attente d’imputation.</p>}
+    {canCollect && <form className="reception-operation-form" onSubmit={(event) => { event.preventDefault(); onAdvance(client, form); }}>
+      {!cashOpen && <p className="reception-note">Ouvrez la caisse pour encaisser un acompte. <button type="button" className="reception-link-button" onClick={() => window.location.hash = '#cash'}>Accéder à la caisse</button></p>}
+      <label><span>Montant de l’acompte ({currency})</span><input type="number" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} min="0.01" step="0.01" required /></label>
+      <label><span>Moyen de paiement</span><select value={form.paymentMethodId} onChange={(event) => setForm({ ...form, paymentMethodId: event.target.value })} required><option value="">Choisir…</option>{methods.map((method) => <option value={method.id} key={method.id}>{method.name}</option>)}</select></label>
+      <label><span>Référence de transaction (facultative)</span><input value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} maxLength={100} /></label>
+      <button className="reception-button primary" disabled={!methods.length || !cashOpen}>Encaisser l’acompte</button>
+    </form>}
+  </section>;
+}
+
+function ClientDialog({ data, close, currency, timezone, methods, cashOpen, canCollect, onAdvance }: { data: { client: Client; reservations: Record<string, unknown>[] }; close: () => void; currency: string; timezone: string; methods: PaymentMethod[]; cashOpen: boolean; canCollect: boolean; onAdvance: (client: Client, payload: { paymentMethodId: string; amount: string; reference: string }) => void }) {
   const { client } = data;
   return <div className="reception-modal-backdrop" role="presentation"><section className="reception-modal" role="dialog" aria-modal="true" aria-labelledby="reception-client-title"><div className="reception-modal-head"><div><p>Fiche client</p><h2 id="reception-client-title">{client.name}</h2></div><button className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div>
     <dl className="reception-client-facts">
@@ -2075,11 +2174,12 @@ function ClientDialog({ data, close, currency, timezone }: { data: { client: Cli
       <div><dt>Informations</dt><dd>{client.notes ?? '—'}</dd></div>
     </dl>
     <p className="reception-creator-line">Client enregistré par : <strong>{client.createdByName ?? client.creator?.name ?? 'Historique non attribué'}</strong>{client.createdAt ? ` · ${formatDateTime(client.createdAt, timezone)}` : ''}</p>
+    <ClientCreditPanel client={client} methods={methods} cashOpen={cashOpen} canCollect={canCollect} currency={currency} timezone={timezone} onAdvance={onAdvance} />
     <h3>Historique des séjours</h3>{data.reservations.length ? <div className="reception-client-history">{data.reservations.map((reservation) => <div key={String(reservation.id)}><strong>{String(reservation.reference)}</strong><span>{formatDate(String(reservation.checkInDate))} – {formatDate(String(reservation.checkOutDate))} · {reservation.room ? `chambre ${String(reservation.room)}` : 'chambre à attribuer'}</span><small>Réservation créée par : {String(reservation.createdByName ?? '—')}{reservation.createdAt ? ` · ${formatDateTime(String(reservation.createdAt), timezone)}` : ''}</small><small>Facturé {formatMoney(String(reservation.billed), currency)} · encaissé {formatMoney(String(reservation.paid), currency)} · dû {formatMoney(String(reservation.balance), currency)}{reservation.invoiceNumber ? ` · facture ${String(reservation.invoiceNumber)}` : ''}</small></div>)}</div> : <EmptyState text="Aucun séjour passé." />}<div className="reception-modal-actions"><button className="reception-button" onClick={close}>Fermer</button></div></section></div>;
 }
 
 function ReceiptDialog({ data, close, currency, timezone }: { data: Receipt; close: () => void; currency: string; timezone: string }) {
-  return <div className="reception-modal-backdrop" role="presentation"><section className="reception-modal reception-receipt" role="dialog" aria-modal="true" aria-labelledby="reception-receipt-title"><div className="reception-modal-head"><div><p>BLISS HÔTEL · Reçu de paiement</p><h2 id="reception-receipt-title">Paiement enregistré</h2></div><button className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div><div className="reception-receipt-body"><img className="reception-print-logo" src="/logo.png" alt="Logo Bliss Hôtel" onError={(event) => { event.currentTarget.hidden = true; }} /><strong>{data.hotel}</strong><span>Client : {data.client}</span><span>Réservation : {data.reservation}</span><span>Date et heure : {formatDateTime(data.date, timezone)}</span><span>Moyen : {data.method}</span>{data.reference && <span>Référence de transaction : {data.reference}</span>}<b>{formatMoney(data.amount, currency)}</b></div><div className="reception-modal-actions"><button className="reception-button" onClick={close}>Fermer</button><button className="reception-button primary" onClick={() => window.print()}>Imprimer / enregistrer en PDF</button></div></section></div>;
+  return <div className="reception-modal-backdrop" role="presentation"><section className="reception-modal reception-receipt" role="dialog" aria-modal="true" aria-labelledby="reception-receipt-title"><div className="reception-modal-head"><div><p>BLISS HÔTEL · Reçu de paiement</p><h2 id="reception-receipt-title">Paiement enregistré</h2></div><button className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div><div className="reception-receipt-body"><img className="reception-print-logo" src="/logo.png" alt="Logo Bliss Hôtel" onError={(event) => { event.currentTarget.hidden = true; }} /><strong>{data.hotel}</strong><span>Client : {data.client}</span><span>Réservation : {data.reservation}</span>{data.invoiceNumber && <span>Facture : {data.invoiceNumber}</span>}<span>Date et heure : {formatDateTime(data.date, timezone)}</span><span>Moyen : {data.method}</span>{data.reference && <span>Référence de transaction : {data.reference}</span>}<b>{formatMoney(data.amount, currency)}</b>{data.balance !== null && <span>Solde restant après ce règlement : {formatMoney(data.balance, currency)}</span>}</div><div className="reception-modal-actions"><button className="reception-button" onClick={close}>Fermer</button><button className="reception-button primary" onClick={() => window.print()}>Imprimer / enregistrer en PDF</button></div></section></div>;
 }
 
 function InvoicePrintDialog({ data, hotelName, timezone, close }: {
@@ -2109,7 +2209,7 @@ function InvoicePrintDialog({ data, hotelName, timezone, close }: {
           </header>
           <header className="reception-invoice-title">
             <div><span className="reception-invoice-eyebrow">DOCUMENT DE FACTURATION</span><h3>FACTURE</h3></div>
-            <div className="reception-invoice-number"><span>N° FACTURE</span><strong>{invoice.number}</strong><small>Émise le {formatDateTime(invoice.issuedAt, timezone)}</small></div>
+            <div className="reception-invoice-number"><span>N° FACTURE</span><strong>{invoice.number}</strong><small>Émise le {formatDateTime(invoice.issuedAt, timezone)}</small><small>Caissier : {invoice.cashierName ?? '—'}</small></div>
           </header>
           <div className="reception-invoice-customer">
             <section><span className="reception-invoice-eyebrow">FACTURÉ À</span><strong>{invoice.payerName ?? data.reservation.client.name}</strong><span>{data.reservation.client.name}{data.reservation.client.phone ? ` · ${data.reservation.client.phone}` : ''}</span></section>
@@ -2341,7 +2441,7 @@ function ClientEditDialog({ form, setForm, client, idScan, setIdScan, close, sub
     <label><span>Adresse</span><input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} maxLength={255} /></label>
     <label><span>Type de pièce d’identité</span><select value={form.idType} onChange={(event) => setForm({ ...form, idType: event.target.value })}>{idTypes.map((type) => <option value={type} key={type || 'none'}>{type || 'Non renseignée'}</option>)}</select></label>
     <label><span>Numéro de pièce</span><input value={form.idNumber} onChange={(event) => setForm({ ...form, idNumber: event.target.value })} maxLength={80} /></label>
-    <label><span>Scan de la pièce d’identité</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => setIdScan(event.target.files?.[0] ?? null)} /><small>{idScan ? `Nouveau fichier : ${idScan.name}` : client.idDocumentName ? `Scan déjà enregistré : ${client.idDocumentName}. Choisir un fichier le remplacera.` : 'Aucun scan enregistré · JPEG, PNG, WebP ou PDF · 5 Mo max.'}</small></label>
+    <label><span>Scan de la pièce d’identité</span><IdScanCapture file={idScan} onChange={setIdScan} existingName={client.idDocumentName} emptyHint="Aucun scan enregistré · JPEG, PNG, WebP ou PDF · 5 Mo max. Un nouveau scan remplacera l’ancien." /></label>
     {client.idDocumentName && <p className="reception-note"><a className="reception-scan-link" href={`/api/reception/clients/${client.id}/document`} target="_blank" rel="noreferrer">Ouvrir le scan actuel</a></p>}
     <label><span>Informations complémentaires</span><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} maxLength={500} rows={2} /></label>
     <p className="reception-note">Le créateur d’origine reste {client.createdByName ?? client.creator?.name ?? 'inconnu'} : cette mention n’est jamais écrasée.</p>

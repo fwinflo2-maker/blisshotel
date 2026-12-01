@@ -3,7 +3,7 @@ import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { findPossibleClientDuplicates } from '@/server/client-matching';
 import { db } from '@/server/db';
-import { clientSchema } from '../route';
+import { clientSchema } from '../schema';
 
 export const instant = false;
 

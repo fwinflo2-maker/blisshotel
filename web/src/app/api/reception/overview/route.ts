@@ -7,6 +7,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime, parsePeriod, periodRange } from '@/server/reception';
 import { convertFromXaf } from '@/server/currency';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
+import { receptionAuditActions } from '@/server/reception-audit';
 
 export const instant = false;
 
@@ -173,7 +174,7 @@ export async function GET(request: Request) {
       }),
       db.auditLog.findMany({
         where: {
-          action: { startsWith: 'RECEPTION_' },
+          action: { in: receptionAuditActions },
           result: 'SUCCESS',
           createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
         },
@@ -313,9 +314,32 @@ export async function GET(request: Request) {
     ]);
     const myPeriodBonus = periodBonuses.byReceptionist.find((item) => item.id === scope.userId);
     const myLifetimeBonus = lifetimeBonuses.byReceptionist.find((item) => item.id === scope.userId);
-    const myCommissionPayout = await db.payment.aggregate({ where: { receivedBy: scope.userId, createdAt: { gte: statsRange.start, lte: statsRange.end }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, _count: { id: true }, _sum: { amount: true } });
-
-    const myLifetimeCommission = await db.payment.aggregate({ where: { receivedBy: scope.userId, description: { startsWith: 'Commission' }, amount: { lt: 0 } }, _count: { id: true }, _sum: { amount: true } });
+    const commissionPrefix = 'Commission';
+    const reservationCommissionPrefix = 'Commission réservation';
+    const [myCommissionPayoutRows, myLifetimeCommissionRows] = await Promise.all([
+      db.$queryRaw<Array<{ amount: Prisma.Decimal }>>`
+        SELECT amount
+        FROM Payment
+        WHERE receivedBy = ${scope.userId}
+          AND createdAt >= ${statsRange.start}
+          AND createdAt <= ${statsRange.end}
+          AND LEFT(description, CHAR_LENGTH(${reservationCommissionPrefix})) COLLATE utf8mb4_unicode_ci = ${reservationCommissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND amount < 0
+      `,
+      db.$queryRaw<Array<{ amount: Prisma.Decimal }>>`
+        SELECT amount
+        FROM Payment
+        WHERE receivedBy = ${scope.userId}
+          AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND amount < 0
+      `,
+    ]);
+    const commissionAggregate = (rows: Array<{ amount: Prisma.Decimal }>) => ({
+      _count: { id: rows.length },
+      _sum: { amount: rows.reduce((total, row) => total.add(row.amount), new Prisma.Decimal(0)) },
+    });
+    const myCommissionPayout = commissionAggregate(myCommissionPayoutRows);
+    const myLifetimeCommission = commissionAggregate(myLifetimeCommissionRows);
     return NextResponse.json({
       today: todayKey,
       period,

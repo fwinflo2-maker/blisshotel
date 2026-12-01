@@ -9,6 +9,7 @@ import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '
 import { shiftReportInclude } from '@/server/shift-reports';
 import { calculateCashDrawer } from '@/features/shift-reports/domain';
 import { convertToXaf } from '@/server/currency';
+import { receptionAuditActions } from '@/server/reception-audit';
 
 export const instant = false;
 
@@ -230,7 +231,7 @@ export async function PATCH(request: Request) {
         where: {
           actorId: scope.userId,
           result: 'SUCCESS',
-          action: { startsWith: 'RECEPTION_' },
+          action: { in: receptionAuditActions },
           createdAt: { gte: current.openedAt, lte: closedAt },
         },
         _count: { _all: true },

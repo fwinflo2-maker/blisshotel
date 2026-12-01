@@ -23,7 +23,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const scope = await authorizedClientReadScope();
     const { id } = await params;
     const client = await db.client.findFirst({
-      where: { id, ...(scope.roleCode === 'RECEPTIONIST' ? { createdBy: scope.userId } : {}), ...(scope.roleCode === 'HOTEL_ADMIN' ? { OR: [{ createdBy: scope.userId }, { reservations: { some: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } }] } : {}) },
+      where: { id, ...(scope.roleCode === 'HOTEL_ADMIN' ? { OR: [{ createdBy: scope.userId }, { reservations: { some: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } }] } : {}) },
       select: { id: true, idDocumentMime: true, idDocumentData: true },
     });
     if (!client) throw new AppError(404, 'Client introuvable.');

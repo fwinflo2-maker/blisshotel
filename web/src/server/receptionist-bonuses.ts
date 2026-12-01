@@ -1,9 +1,21 @@
 import { Prisma } from '@prisma/client';
 import { db } from '@/server/db';
-import { receptionistBonusForRate as calculateReceptionistBonus } from '@/features/reception/domain';
+import { nightlyRatePolicy, receptionistBonusEntitlement as calculateEntitlement, receptionistBonusForRate as calculateReceptionistBonus } from '@/features/reception/domain';
 
 export function receptionistBonusForRate(rate: Prisma.Decimal | number | string) {
   return new Prisma.Decimal(calculateReceptionistBonus(rate.toString()));
+}
+
+export function receptionistBonusEntitlement(rate: Prisma.Decimal | number | string, authorizedMaximum: string | number | null | undefined) {
+  return new Prisma.Decimal(calculateEntitlement(rate.toString(), authorizedMaximum));
+}
+
+function roomPolicyMaximum(room: { nightlyRateMin: Prisma.Decimal | null; nightlyRateMax: Prisma.Decimal | null; category: { nightlyRate: Prisma.Decimal } } | null) {
+  if (!room) return null;
+  return nightlyRatePolicy(
+    (room.nightlyRateMin ?? room.category.nightlyRate).toFixed(2),
+    (room.nightlyRateMax ?? room.category.nightlyRate).toFixed(2),
+  ).maximum;
 }
 
 export async function receptionistBonusSummary(from?: Date, until?: Date) {
@@ -13,12 +25,22 @@ export async function receptionistBonusSummary(from?: Date, until?: Date) {
       receptionistBonusEligible: true,
       ...(from && until ? { createdAt: { gte: from, lt: until } } : {}),
     },
-    select: { createdBy: true, createdByName: true, nightlyRate: true },
+    select: {
+      createdBy: true,
+      createdByName: true,
+      nightlyRate: true,
+      room: { select: { nightlyRateMin: true, nightlyRateMax: true, category: { select: { nightlyRate: true } } } },
+    },
   });
-  const bonusPayments = await db.payment.findMany({
-    where: { description: { startsWith: 'Bonus reception' }, amount: { lt: 0 }, ...(from && until ? { createdAt: { gte: from, lt: until } } : {}) },
-    select: { receivedBy: true, amount: true },
-  });
+  const bonusPrefix = 'Bonus reception';
+  const dateFilter = from && until ? Prisma.sql`AND createdAt >= ${from} AND createdAt < ${until}` : Prisma.empty;
+  const bonusPayments = await db.$queryRaw<Array<{ receivedBy: string; amount: Prisma.Decimal }>>`
+    SELECT receivedBy, amount
+    FROM Payment
+    WHERE LEFT(description, CHAR_LENGTH(${bonusPrefix})) COLLATE utf8mb4_unicode_ci = ${bonusPrefix} COLLATE utf8mb4_unicode_ci
+      AND amount < 0
+      ${dateFilter}
+  `;
   const userIds = [...new Set([...reservations.map(({ createdBy }) => createdBy), ...bonusPayments.map(({ receivedBy }) => receivedBy)])];
   const users = await db.user.findMany({
     where: { id: { in: userIds } },
@@ -27,8 +49,8 @@ export async function receptionistBonusSummary(from?: Date, until?: Date) {
   const names = new Map(users.map(({ id, name }) => [id, name]));
   const byReceptionist = new Map<string, { id: string; name: string; earned: Prisma.Decimal; paid: Prisma.Decimal; count: number; paidCount: number }>();
   for (const reservation of reservations) {
-    const bonus = receptionistBonusForRate(reservation.nightlyRate);
-    if (bonus.isZero()) continue;
+    const bonus = calculateEntitlement(reservation.nightlyRate.toString(), roomPolicyMaximum(reservation.room));
+    if (bonus === 0) continue;
     const name = names.get(reservation.createdBy) ?? reservation.createdByName ?? 'Compte supprimé';
     const row = byReceptionist.get(reservation.createdBy) ?? { id: reservation.createdBy, name, earned: new Prisma.Decimal(0), paid: new Prisma.Decimal(0), count: 0, paidCount: 0 };
     row.earned = row.earned.add(bonus);

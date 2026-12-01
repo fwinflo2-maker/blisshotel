@@ -143,7 +143,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
   const loadData = useCallback(async () => {
     const coreResults = await Promise.allSettled([
       api<{ items: MenuItem[] }>('/api/restaurant/menu'),
-      api<{ orders: RestaurantOrder[]; activeStays: ActiveStay[]; paymentMethods: PaymentMethod[] }>(`/api/restaurant/orders${role === 'server' ? '?mine=true' : ''}`),
+      api<{ orders: RestaurantOrder[]; activeStays: ActiveStay[]; paymentMethods: PaymentMethod[] }>('/api/restaurant/orders'),
       api<{ activeStays: ActiveStay[] }>('/api/restaurant/stays'),
     ]);
     const [menuResult, ordersResult, staysResult] = coreResults;

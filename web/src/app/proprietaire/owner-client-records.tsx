@@ -39,7 +39,7 @@ export default function OwnerClientRecords() {
     finally { setBusy(false); }
   }
 
-  useEffect(() => { void load(''); }, []);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(''); }, 0); return () => window.clearTimeout(timer); }, []);
 
   return <div className={styles.workspace}>
     <section className={styles.listPanel}>

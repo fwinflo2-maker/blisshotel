@@ -32,9 +32,10 @@ export async function GET(request: Request) {
     const from = parseHotelDateTime(`${fromText}T00:00`, configuration.timezone);
     endDate.setUTCDate(endDate.getUTCDate() + 1);
     const until = parseHotelDateTime(`${endDate.toISOString().slice(0, 10)}T00:00`, configuration.timezone);
+    const previousFrom = new Date(from.getTime() - (until.getTime() - from.getTime()));
 
     const expenseWhere = { report: { is: { shiftDate: { gte: fromDate, lt: endDate } } } };
-    const [invoices, payments, openFolios, cashSessions, recentPayments, expenseAggregate, recentExpenses, restaurantOrders, restaurantStock, restaurantServed, restaurantSalesTotals, paidRestaurantTotals, paidRestaurantOrders, restaurantByServerRows, directCollectedByServer, lodgedRestaurantSales, nonLodgedRestaurantSales] = await Promise.all([
+    const [invoices, payments, openFolios, cashSessions, recentPayments, expenseAggregate, recentExpenses, restaurantOrders, restaurantStock, restaurantServed, restaurantSalesTotals, paidRestaurantTotals, paidRestaurantOrders, restaurantByServerRows, directCollectedByServer, lodgedRestaurantSales, nonLodgedRestaurantSales, previousInvoices, previousPayments, previousRestaurantPaid] = await Promise.all([
       db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until } }, _count: { id: true }, _sum: { totalAmount: true } }),
       db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, amount: { gt: 0 } }, _count: { id: true }, _sum: { amount: true } }),
       db.folio.findMany({ where: { status: 'OPEN' }, include: { lines: { select: { amount: true } }, payments: { select: { amount: true } }, invoice: { select: { issuedAt: true } }, reservation: { select: { client: { select: { name: true } } } } } }),
@@ -68,16 +69,39 @@ export async function GET(request: Request) {
       db.restaurantOrder.groupBy({ by: ['createdByName'], where: { paidAt: { gte: from, lt: until } }, _sum: { totalAmount: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED', reservationId: { not: null } }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED', reservationId: null }, _sum: { totalAmount: true }, _count: { id: true } }),
+      db.invoice.aggregate({ where: { issuedAt: { gte: previousFrom, lt: from } }, _sum: { totalAmount: true } }),
+      db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, restaurantOrderId: null, amount: { gt: 0 } }, _sum: { amount: true } }),
+      db.restaurantOrder.aggregate({ where: { paidAt: { gte: previousFrom, lt: from } }, _sum: { totalAmount: true } }),
     ]);
-    const commissionPayments = await db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, select: { amount: true, receivedBy: true } });
+    const commissionPrefix = 'Commission';
+    const reservationCommissionPrefix = 'Commission réservation';
+    const [commissionPayments, commissionClients] = await Promise.all([
+      db.$queryRaw<Array<{ amount: Prisma.Decimal; receivedBy: string }>>`
+        SELECT amount, receivedBy
+        FROM Payment
+        WHERE createdAt >= ${from}
+          AND createdAt < ${until}
+          AND LEFT(description, CHAR_LENGTH(${reservationCommissionPrefix})) COLLATE utf8mb4_unicode_ci = ${reservationCommissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND amount < 0
+      `,
+      db.$queryRaw<Array<{ id: string; receivedBy: string; amount: Prisma.Decimal; reference: string | null; description: string | null; createdAt: Date; clientName: string | null; clientPhone: string | null }>>`
+        SELECT p.id, p.receivedBy, p.amount, p.reference, p.description, p.createdAt, c.name AS clientName, c.phone AS clientPhone
+        FROM Payment p
+        LEFT JOIN Client c ON c.id = p.clientId
+        WHERE p.createdAt >= ${from}
+          AND p.createdAt < ${until}
+          AND LEFT(p.description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND p.amount < 0
+        ORDER BY p.createdAt DESC
+      `,
+    ]);
     const commissionUserIds = [...new Set(commissionPayments.map((payment) => payment.receivedBy))];
-    const commissionClients = await db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, description: { startsWith: 'Commission' }, amount: { lt: 0 } }, orderBy: { createdAt: 'desc' }, select: { id: true, receivedBy: true, amount: true, reference: true, description: true, createdAt: true, client: { select: { name: true, phone: true } } } });
     const commissionUsers = await db.user.findMany({ where: { id: { in: commissionUserIds } }, select: { id: true, name: true } });
     const commissionNames = new Map(commissionUsers.map((user) => [user.id, user.name]));
     const commissionPeople = new Map<string, Map<string, { name: string; phone: string | null }>>();
     for (const payment of commissionClients) {
       const recipient = payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/);
-      const person = payment.client ?? (recipient ? { name: recipient[1], phone: recipient[2] } : null);
+      const person = payment.clientName ? { name: payment.clientName, phone: payment.clientPhone } : recipient ? { name: recipient[1], phone: recipient[2] } : null;
       if (!person) continue;
       const receptionist = commissionNames.get(payment.receivedBy) ?? 'Inconnu';
       const people = commissionPeople.get(receptionist) ?? new Map<string, { name: string; phone: string | null }>();
@@ -154,8 +178,18 @@ export async function GET(request: Request) {
         receivablesAging: receivablesAging.map((bucket) => ({ count: bucket.count, amount: bucket.amount.toFixed(2) })),
         closedCashSessions: cashSessions.length,
         cashVariance: cashSessions.reduce((total, session) => total.add(session.variance ?? 0), new Prisma.Decimal(0)).toFixed(2),
+        previousInvoiced: previousInvoices._sum.totalAmount?.toFixed(2) ?? '0.00',
+        previousCollected: (previousPayments._sum.amount ?? new Prisma.Decimal(0)).add(previousRestaurantPaid._sum.totalAmount ?? 0).toFixed(2),
+        estimatedOperatingResult: invoices._count.id > 0 || expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount > 0
+          ? (invoices._sum.totalAmount ?? new Prisma.Decimal(0)).sub(expenseAggregate._sum.amount ?? 0).sub(commissionTotal).sub(bonusSummary.paid).toFixed(2)
+          : null,
+        expenseBreakdown: [
+          { type: 'Dépenses de clôture', amount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), count: expenseAggregate._count.id },
+          { type: 'Commissions apporteur déduites de caisse', amount: commissionTotal.toFixed(2), count: commissionPayments.length },
+          { type: 'Bonus de réception versés', amount: bonusSummary.paid, count: bonusSummary.paidCount },
+        ],
         commissions: { total: commissionTotal.toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionTotals].map(([name, amount]) => ({ name, amount: amount.toFixed(2), people: [...(commissionPeople.get(name)?.values() ?? [])] })) },
-        commissionEntries: commissionClients.map((payment) => { const recipient = payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/); return { id: payment.id, receptionist: commissionNames.get(payment.receivedBy) ?? 'Inconnu', clientName: payment.client?.name ?? recipient?.[1] ?? 'Bénéficiaire non renseigné', phone: payment.client?.phone ?? recipient?.[2] ?? null, reservation: payment.reference ?? '—', amount: payment.amount.abs().toFixed(2), createdAt: payment.createdAt.toISOString() }; }),
+        commissionEntries: commissionClients.map((payment) => { const recipient = payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/); return { id: payment.id, receptionist: commissionNames.get(payment.receivedBy) ?? 'Inconnu', clientName: payment.clientName ?? recipient?.[1] ?? 'Bénéficiaire non renseigné', phone: payment.clientPhone ?? recipient?.[2] ?? null, reservation: payment.reference ?? '—', amount: payment.amount.abs().toFixed(2), createdAt: payment.createdAt.toISOString() }; }),
         bonuses: bonusSummary,
         bonusBalances: bonusBalances.byReceptionist,
       },

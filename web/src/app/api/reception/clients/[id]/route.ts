@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { authorizedClientReadScope, authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { folioTotals } from '@/server/reception';
-import { clientSchema } from '../route';
+import { clientSchema } from '../schema';
 
 export const instant = false;
 
@@ -12,7 +13,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const scope = await authorizedClientReadScope();
     const { id } = await params;
     const client = await db.client.findFirst({
-      where: { id, ...(scope.roleCode === 'RECEPTIONIST' ? { createdBy: scope.userId } : {}), ...(scope.roleCode === 'HOTEL_ADMIN' ? { OR: [{ createdBy: scope.userId }, { reservations: { some: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } }] } : {}) },
+      where: { id, ...(scope.roleCode === 'HOTEL_ADMIN' ? { OR: [{ createdBy: scope.userId }, { reservations: { some: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } }] } : {}) },
       omit: { idDocumentData: true },
       include: {
         creator: { select: { name: true } },
@@ -28,6 +29,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       },
     });
     if (!client) throw new AppError(404, 'Client introuvable.');
+
+    const canViewPayments = scope.permissions.includes('payments.view') || scope.permissions.includes('payments.collect');
+    const creditPayments = canViewPayments
+      ? await db.payment.findMany({
+        where: { clientId: id, folioId: null, restaurantOrderId: null, amount: { gt: 0 } },
+        orderBy: { createdAt: 'asc' },
+        include: { paymentMethod: { select: { name: true, code: true } } },
+      })
+      : [];
+    const creditTotal = creditPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
 
     return NextResponse.json({
       client: {
@@ -53,6 +64,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         createdByName: client.createdByName,
         createdAt: client.createdAt,
         creator: client.creator,
+        credit: canViewPayments ? {
+          total: creditTotal.toFixed(2),
+          payments: creditPayments.map((payment) => ({
+            id: payment.id,
+            amount: payment.amount.toFixed(2),
+            method: payment.paymentMethod.name,
+            methodCode: payment.paymentMethod.code,
+            reference: payment.reference,
+            description: payment.description,
+            createdAt: payment.createdAt,
+          })),
+        } : null,
         reservations: client.reservations.map((reservation) => {
           const totals = reservation.folio ? folioTotals(reservation.folio) : null;
           return {

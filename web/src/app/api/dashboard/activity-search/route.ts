@@ -34,7 +34,6 @@ export async function GET(request: Request) {
     const until = parseHotelDateTime(`${untilDate.toISOString().slice(0, 10)}T00:00`, configuration.timezone);
 
     const orderScope: Prisma.RestaurantOrderWhereInput = {};
-    if (scope.roleCode === 'BAR_SERVER') orderScope.createdBy = scope.userId;
     if (scope.roleCode === 'HOTEL_ADMIN') orderScope.OR = [
       { room: { is: { assignedHotelAdminId: scope.userId, active: true } } },
       { reservation: { is: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } },
@@ -51,7 +50,7 @@ export async function GET(request: Request) {
 
     const clientScope: Prisma.ClientWhereInput = scope.roleCode === 'HOTEL_ADMIN'
       ? { reservations: { some: { room: { is: { assignedHotelAdminId: scope.userId, active: true } } } } }
-      : scope.roleCode === 'RECEPTIONIST' ? { createdBy: scope.userId } : {};
+      : {};
     const clientWhere: Prisma.ClientWhereInput = { ...clientScope, createdAt: { gte: from, lt: until } };
     const canSeeClients = scope.permissions.includes('clients.view');
     const clientSearchWhere: Prisma.ClientWhereInput = query && canSeeClients

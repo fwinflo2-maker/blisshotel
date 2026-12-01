@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
@@ -30,6 +31,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const totals = folioTotals(folio);
     const configuration = await hotelConfiguration();
     const paymentAmount = await convertFromXaf(totals.balance, configuration.currency);
+    const creditPayments = await db.payment.findMany({
+      where: {
+        clientId: folio.reservation.clientId,
+        folioId: null,
+        restaurantOrderId: null,
+        amount: { gt: 0 },
+      },
+      orderBy: { createdAt: 'asc' },
+      include: { paymentMethod: { select: { name: true, code: true } } },
+    });
+    const creditTotal = creditPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
     return NextResponse.json({
       folio: {
         id: folio.id,
@@ -57,12 +69,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           method: payment.paymentMethod.name,
           methodCode: payment.paymentMethod.code,
           reference: payment.reference,
+          description: payment.description,
+          credit: Boolean(payment.clientId),
           createdAt: payment.createdAt,
         })),
+        clientCredit: {
+          total: creditTotal.toFixed(2),
+          payments: creditPayments.map((payment) => ({
+            id: payment.id,
+            amount: payment.amount.toFixed(2),
+            method: payment.paymentMethod.name,
+            methodCode: payment.paymentMethod.code,
+            reference: payment.reference,
+            description: payment.description,
+            createdAt: payment.createdAt,
+          })),
+        },
         invoice: folio.invoice ? {
           id: folio.invoice.id,
           number: folio.invoice.number,
           payerName: folio.invoice.payerName,
+          cashierName: folio.invoice.cashierName,
           currency: folio.invoice.currency,
           totalAmount: folio.invoice.totalAmount.toFixed(2),
           issuedAt: folio.invoice.issuedAt,

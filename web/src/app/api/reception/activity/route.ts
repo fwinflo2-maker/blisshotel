@@ -4,6 +4,7 @@ import { AppError, assertPermission } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { parseDateOnly, parseHotelDateTime } from '@/server/reception';
+import { receptionAuditActions } from '@/server/reception-audit';
 
 export const instant = false;
 
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
 
     const events = await db.auditLog.findMany({
       where: {
-        action: { startsWith: 'RECEPTION_' },
+        action: { in: receptionAuditActions },
         ...(scope.roleCode === 'HOTEL_ADMIN' || (view === 'mine' && !targetId) ? { actorId: scope.userId } : {}),
         ...(targetId ? { targetId } : {}),
         ...(createdAt.gte || createdAt.lte ? { createdAt } : {}),

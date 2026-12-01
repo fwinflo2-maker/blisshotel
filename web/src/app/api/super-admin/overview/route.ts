@@ -12,6 +12,7 @@ export async function GET() {
     const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const commissionPrefix = 'Commission réservation';
     const [users, roleCounts, newUsers, activeSessions, recentLogins, failedLoginEvents, failedLogins, lockedAccounts, sensitiveEvents, database, rateLimits, restaurantItems, servedRestaurantOrders, commissionPayments] = await Promise.all([
       db.user.findMany({ select: { id: true, active: true, platformAdmin: true, createdAt: true, lastLoginAt: true, role: { select: { code: true } } } }),
       db.role.findMany({ select: { code: true, users: { where: { platformAdmin: false }, select: { active: true } } } }),
@@ -21,12 +22,29 @@ export async function GET() {
       db.auditLog.findMany({ where: { action: 'AUTH_LOGIN', result: 'FAILURE', createdAt: { gte: dayAgo } }, orderBy: { createdAt: 'desc' }, take: 8, select: { id: true, action: true, result: true, createdAt: true, details: true } }),
       db.auditLog.count({ where: { action: 'AUTH_LOGIN', result: 'FAILURE', createdAt: { gte: dayAgo } } }),
       db.rateLimit.count({ where: { attempts: { gte: 5 }, expiresAt: { gt: now } } }),
-      db.auditLog.findMany({ where: { createdAt: { gte: dayAgo }, OR: [{ action: { startsWith: 'PLATFORM_' } }, { action: { startsWith: 'HOTEL_ADMIN_PERMISSIONS' } }, { action: { startsWith: 'ROOM_ADMIN_' } }] }, orderBy: { createdAt: 'desc' }, take: 8, select: { id: true, actorId: true, action: true, result: true, targetId: true, createdAt: true } }),
+      db.$queryRaw<Array<{ id: string; actorId: string | null; action: string; result: string; targetId: string | null; createdAt: Date }>>`
+        SELECT id, actorId, action, result, targetId, createdAt
+        FROM AuditLog
+        WHERE createdAt >= ${dayAgo}
+          AND (
+            LEFT(action, CHAR_LENGTH(${'PLATFORM_'})) COLLATE utf8mb4_unicode_ci = ${'PLATFORM_'} COLLATE utf8mb4_unicode_ci
+            OR LEFT(action, CHAR_LENGTH(${'HOTEL_ADMIN_PERMISSIONS'})) COLLATE utf8mb4_unicode_ci = ${'HOTEL_ADMIN_PERMISSIONS'} COLLATE utf8mb4_unicode_ci
+            OR LEFT(action, CHAR_LENGTH(${'ROOM_ADMIN_'})) COLLATE utf8mb4_unicode_ci = ${'ROOM_ADMIN_'} COLLATE utf8mb4_unicode_ci
+          )
+        ORDER BY createdAt DESC
+        LIMIT 8
+      `,
       db.$queryRaw<Array<{ ok: number }>>`SELECT 1 AS ok`,
       db.rateLimit.aggregate({ where: { expiresAt: { gt: now } }, _sum: { attempts: true } }),
       db.restaurantMenuItem.findMany({ where: { deletedAt: null }, select: { active: true, stockQuantity: true, stockAlertAt: true } }),
       db.restaurantOrder.count({ where: { createdAt: { gte: dayAgo }, status: 'SERVED' } }),
-      db.payment.findMany({ where: { createdAt: { gte: monthAgo }, description: { startsWith: 'Commission réservation' }, amount: { lt: 0 } }, select: { amount: true, receivedBy: true } }),
+      db.$queryRaw<Array<{ amount: Prisma.Decimal; receivedBy: string }>>`
+        SELECT amount, receivedBy
+        FROM Payment
+        WHERE createdAt >= ${monthAgo}
+          AND LEFT(description, CHAR_LENGTH(${commissionPrefix})) COLLATE utf8mb4_unicode_ci = ${commissionPrefix} COLLATE utf8mb4_unicode_ci
+          AND amount < 0
+      `,
     ]);
     const roleCount = (code: string) => roleCounts.find((role) => role.code === code)?.users.length ?? 0;
     const activeRoleCount = (code: string) => roleCounts.find((role) => role.code === code)?.users.filter((user) => user.active).length ?? 0;

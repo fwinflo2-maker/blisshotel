@@ -10,9 +10,16 @@ export type ReceptionistClosureSource = {
   variance: string | null;
 };
 
+export type ReceptionistPaymentSource = {
+  receivedBy: string;
+  createdAt: string;
+  amount: string;
+};
+
 export type ReceptionistPerformanceSource = {
   receptionists: { id: string; name: string }[];
   clients: { createdBy: string | null; createdAt: string }[];
+  payments: ReceptionistPaymentSource[];
   closures: ReceptionistClosureSource[];
   granularity: PerformanceGranularity;
   timezone: string;
@@ -140,18 +147,26 @@ export function summarizeReceptionistPerformance(source: ReceptionistPerformance
     getPeriod(person, periodKey(new Date(client.createdAt), source.granularity, source.timezone)).clientsCreated++;
   }
 
+  for (const payment of source.payments) {
+    const person = staff.get(payment.receivedBy);
+    if (!person) continue;
+    const amount = minorUnits(payment.amount);
+    if (amount <= 0) continue;
+    const key = periodKey(new Date(payment.createdAt), source.granularity, source.timezone);
+    const period = getPeriod(person, key);
+    person.salesMinor += amount;
+    person.paymentsCount++;
+    period.salesMinor += amount;
+    period.paymentsCount++;
+  }
+
   for (const closure of source.closures) {
     const person = staff.get(closure.userId);
     if (!person) continue;
     const key = periodKey(new Date(closure.closedAt), source.granularity, source.timezone);
     const period = getPeriod(person, key);
-    const amount = minorUnits(closure.sales);
-    person.salesMinor += amount;
     person.closedSessions++;
-    person.paymentsCount += closure.paymentsCount;
-    period.salesMinor += amount;
     period.closedSessions++;
-    period.paymentsCount += closure.paymentsCount;
     person.closures.push({
       id: closure.id,
       closedAt: closure.closedAt,

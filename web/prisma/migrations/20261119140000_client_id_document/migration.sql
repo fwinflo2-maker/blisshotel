@@ -1,5 +1,5 @@
 -- AlterTable : scan de la pièce d'identité conservé dans la fiche client.
-ALTER TABLE `client`
+ALTER TABLE `Client`
     ADD COLUMN `idDocumentName` VARCHAR(160) NULL,
     ADD COLUMN `idDocumentMime` VARCHAR(60) NULL,
     ADD COLUMN `idDocumentSize` INTEGER NULL,

@@ -15,10 +15,14 @@ export async function getReceptionistPerformance(
   if (receptionists.length === 0) return { granularity, staff: [] };
 
   const receptionistIds = receptionists.map((person) => person.id);
-  const [clients, sessions] = await Promise.all([
+  const [clients, receiptRows, sessions] = await Promise.all([
     db.client.findMany({
       where: { createdBy: { in: receptionistIds }, createdAt: { gte: from, lt: until } },
       select: { createdBy: true, createdAt: true },
+    }),
+    db.payment.findMany({
+      where: { receivedBy: { in: receptionistIds }, createdAt: { gte: from, lt: until }, amount: { gt: 0 } },
+      select: { receivedBy: true, createdAt: true, amount: true },
     }),
     db.cashSession.findMany({
       where: { userId: { in: receptionistIds }, status: 'CLOSED', closedAt: { gte: from, lt: until } },
@@ -35,7 +39,7 @@ export async function getReceptionistPerformance(
   const sessionIds = sessions.map((session) => session.id);
   const payments = sessionIds.length ? await db.payment.groupBy({
     by: ['cashSessionId'],
-    where: { cashSessionId: { in: sessionIds } },
+    where: { cashSessionId: { in: sessionIds }, amount: { gt: 0 } },
     _count: { id: true },
     _sum: { amount: true },
   }) : [];
@@ -47,6 +51,11 @@ export async function getReceptionistPerformance(
   return summarizeReceptionistPerformance({
     receptionists,
     clients: clients.map((client) => ({ createdBy: client.createdBy, createdAt: client.createdAt.toISOString() })),
+    payments: receiptRows.map((payment) => ({
+      receivedBy: payment.receivedBy,
+      createdAt: payment.createdAt.toISOString(),
+      amount: payment.amount.toFixed(2),
+    })),
     closures: sessions.map((session) => {
       const payment = paymentsBySession.get(session.id);
       return {

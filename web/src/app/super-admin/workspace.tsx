@@ -437,9 +437,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform', showA
           {busy && <div className="sa-loading" role="status" aria-live="polite"><span className="sa-spinner" aria-hidden="true" />Chargement en cours…</div>}
           {showAgentCreation && <AgentAccountForm />}
 
-          {section === 'overview' && (isOwnerWorkspace
-            ? <OwnerOverview name={name} theme={theme} />
-            : <OwnerOverview name={name} theme={theme} mode="platform" platformOverview={overview} />)}
+          {section === 'overview' && <OwnerOverview name={name} theme={theme} />}
           {section === 'clients' && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords />}
           {section === 'historical-reservations' && (isOwnerWorkspace || audience === 'platform') && <HistoricalReservationForm />}
           {section === 'reception-history' && (isOwnerWorkspace || audience === 'platform') && <ReceptionHistory />}

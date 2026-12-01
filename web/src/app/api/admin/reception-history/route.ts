@@ -17,6 +17,7 @@ const querySchema = z.object({
 });
 
 const pageSize = 100;
+const receptionActionPrefixes = ['RECEPTION_', 'RECEPTIONIST_ROOM_'] as const;
 const shiftDays = (date: Date, days: number) => {
   const next = new Date(date);
   next.setUTCDate(next.getUTCDate() + days);
@@ -103,14 +104,18 @@ export async function GET(request: Request) {
     };
     const cashWhere: Prisma.CashSessionWhereInput = { userId: staffFilter, openedAt: range };
     const reportWhere: Prisma.ReceptionShiftReportWhereInput = { userId: staffFilter, shiftDate: { gte: fromDate, lt: endDate } };
-    const eventWhere: Prisma.AuditLogWhereInput = {
-      actorId: staffFilter,
-      OR: [
-        { action: { startsWith: 'RECEPTION_' } },
-        { action: { startsWith: 'RECEPTIONIST_ROOM_' } },
-      ],
-      createdAt: range,
-    };
+    const actorFilter = receptionistIds.length
+      ? Prisma.sql`actorId IN (${Prisma.join(receptionistIds)})`
+      : Prisma.sql`1 = 0`;
+    const eventWhere = Prisma.sql`
+      ${actorFilter}
+      AND createdAt >= ${from}
+      AND createdAt < ${until}
+      AND (
+        LEFT(action, CHAR_LENGTH(${receptionActionPrefixes[0]})) COLLATE utf8mb4_unicode_ci = ${receptionActionPrefixes[0]} COLLATE utf8mb4_unicode_ci
+        OR LEFT(action, CHAR_LENGTH(${receptionActionPrefixes[1]})) COLLATE utf8mb4_unicode_ci = ${receptionActionPrefixes[1]} COLLATE utf8mb4_unicode_ci
+      )
+    `;
 
     const [
       clientsByStaff,
@@ -129,7 +134,12 @@ export async function GET(request: Request) {
       db.cashSession.groupBy({ by: ['userId'], where: cashWhere, _count: { id: true } }),
       db.cashSession.groupBy({ by: ['userId'], where: { userId: staffFilter, status: 'CLOSED', closedAt: range }, _count: { id: true } }),
       db.receptionShiftReport.groupBy({ by: ['userId'], where: reportWhere, _count: { id: true } }),
-      db.auditLog.groupBy({ by: ['actorId'], where: eventWhere, _count: { id: true } }),
+      db.$queryRaw<Array<{ actorId: string | null; count: bigint | number }>>`
+        SELECT actorId, COUNT(*) AS count
+        FROM AuditLog
+        WHERE ${eventWhere}
+        GROUP BY actorId
+      `,
     ]);
 
     const clientCounts = groupedCounts(clientsByStaff, 'createdBy');
@@ -139,7 +149,9 @@ export async function GET(request: Request) {
     const cashSessionCounts = groupedCounts(cashSessionsByStaff, 'userId');
     const closedCashSessionCounts = groupedCounts(closedCashSessionsByStaff, 'userId');
     const reportCounts = groupedCounts(reportsByStaff, 'userId');
-    const eventCounts = groupedCounts(eventsByStaff, 'actorId');
+    const eventCounts = new Map(eventsByStaff.flatMap((row) => (
+      typeof row.actorId === 'string' ? [[row.actorId, Number(row.count)] as const] : []
+    )));
     const staff = receptionists.map((user) => {
       const payments = paymentTotals.get(user.id);
       const restaurant = restaurantReceiptTotals.get(user.id);
@@ -329,20 +341,32 @@ export async function GET(request: Request) {
     }
 
     if (parsed.data.tab === 'activity') {
-      total = await db.auditLog.count({ where: eventWhere });
-      const rows = await db.auditLog.findMany({
-        where: eventWhere,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: pageSize,
-        select: {
-          id: true, actorId: true, action: true, result: true, targetId: true, details: true, createdAt: true,
-        },
-      });
+      const countRows = await db.$queryRaw<Array<{ count: bigint | number }>>`
+        SELECT COUNT(*) AS count
+        FROM AuditLog
+        WHERE ${eventWhere}
+      `;
+      total = Number(countRows[0]?.count ?? 0);
+      const rows = await db.$queryRaw<Array<{
+        id: string;
+        actorId: string | null;
+        action: string;
+        result: string;
+        targetId: string | null;
+        details: unknown;
+        createdAt: Date;
+      }>>`
+        SELECT id, actorId, action, result, targetId, details, createdAt
+        FROM AuditLog
+        WHERE ${eventWhere}
+        ORDER BY createdAt DESC
+        LIMIT ${pageSize} OFFSET ${skip}
+      `;
       const actorNames = new Map(receptionists.map((user) => [user.id, user.name]));
       records = rows.map((event) => ({
         ...event,
         actor: event.actorId ? actorNames.get(event.actorId) ?? 'Réceptionniste inconnu' : 'Système',
+        details: typeof event.details === 'string' ? JSON.parse(event.details) : event.details,
         createdAt: event.createdAt.toISOString(),
       }));
       totalPages = Math.max(1, Math.ceil(total / pageSize));

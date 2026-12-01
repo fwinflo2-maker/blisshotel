@@ -665,6 +665,7 @@ model Invoice {
   folioId     String   @unique
   number      String   @db.VarChar(60)
   payerName   String?  @db.VarChar(160)
+  cashierName String?  @db.VarChar(160)
   currency    String   @default("XAF") @db.Char(3)
   totalAmount Decimal  @db.Decimal(10, 2)
   issuedAt    DateTime @default(now())

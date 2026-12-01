@@ -4,14 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && prisma migrate deploy && next build --webpack",
+    "hostinger:initial-build": "prisma generate && prisma migrate deploy && npm run prisma:seed && next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
-    "housekeeping:demo": "tsx prisma/create-housekeeping-demo.ts",
     "admin:create": "tsx prisma/create-super-admin.ts"
   },
   "dependencies": {

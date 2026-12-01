@@ -9,7 +9,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { countNights, folioTotals, hotelDateKey, lockAndCheckRoom, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { isRateOutsideRange, nightlyRatePolicy, siestaEndAt } from '@/features/reception/domain';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
-import { receptionistBonusForRate } from '@/server/receptionist-bonuses';
+import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
 
 export const instant = false;
 
@@ -205,14 +205,28 @@ export async function POST(request: Request) {
     const configuration = await hotelConfiguration();
     const inputRate = input.roomId ? input.agreedRate! : '0';
     const rate = await convertToXaf(inputRate, configuration.currency);
-    const calculatedBonus = input.roomId && input.stayType === 'OVERNIGHT'
-      ? receptionistBonusForRate(rate)
+    const bonusRoom = input.roomId && input.stayType === 'OVERNIGHT'
+      ? await db.room.findUnique({
+        where: { id: input.roomId },
+        select: { nightlyRateMin: true, nightlyRateMax: true, category: { select: { nightlyRate: true } } },
+      })
+      : null;
+    const bonusPolicyMaximum = bonusRoom
+      ? nightlyRatePolicy(
+        (bonusRoom.nightlyRateMin ?? bonusRoom.category.nightlyRate).toFixed(2),
+        (bonusRoom.nightlyRateMax ?? bonusRoom.category.nightlyRate).toFixed(2),
+      ).maximum
+      : null;
+    const calculatedBonus = bonusPolicyMaximum
+      ? receptionistBonusEntitlement(rate, bonusPolicyMaximum)
       : new Prisma.Decimal(0);
-    if (calculatedBonus.gt(0) && !input.includeReceptionistBonus && !input.receptionistBonusReason?.trim()) {
-      throw new AppError(400, 'Indiquez le motif de la dérogation si le bonus réceptionniste n’est pas versé.');
-    }
-    if (input.includeReceptionistBonus && !calculatedBonus.gt(0)) {
-      throw new AppError(400, 'Aucun bonus réceptionniste n’est applicable à ce tarif.');
+    if (bonusRoom) {
+      if (calculatedBonus.gt(0) && !input.includeReceptionistBonus && !input.receptionistBonusReason?.trim()) {
+        throw new AppError(400, 'Indiquez le motif de la dérogation si le bonus réceptionniste n’est pas versé.');
+      }
+      if (input.includeReceptionistBonus && !calculatedBonus.gt(0)) {
+        throw new AppError(400, 'Aucun bonus réceptionniste n’est applicable à ce tarif.');
+      }
     }
     const checkInDate = parseDateOnly(input.checkInDate);
     const today = hotelDateKey(new Date(), configuration.timezone);
@@ -337,11 +351,19 @@ export async function POST(request: Request) {
       const commissionAmount = input.includeCommission && room && input.stayType === 'OVERNIGHT'
         ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lt(25000) ? 2500 : 5000)
         : new Prisma.Decimal(0);
-      const bonusEntitlement = room && input.stayType === 'OVERNIGHT' ? receptionistBonusForRate(rate) : new Prisma.Decimal(0);
+      const bonusEntitlement = room && input.stayType === 'OVERNIGHT' && ratePolicy
+        ? receptionistBonusEntitlement(rate, ratePolicy.maximum)
+        : new Prisma.Decimal(0);
       const bonusAmount = input.includeReceptionistBonus ? bonusEntitlement : new Prisma.Decimal(0);
       const bonusReason = bonusEntitlement.gt(0) && !input.includeReceptionistBonus
         ? input.receptionistBonusReason!.trim()
         : null;
+      if (bonusEntitlement.gt(0) && !input.includeReceptionistBonus && !input.receptionistBonusReason?.trim()) {
+        throw new AppError(400, 'Indiquez le motif de la dérogation si le bonus réceptionniste n’est pas versé.');
+      }
+      if (input.includeReceptionistBonus && !bonusEntitlement.gt(0)) {
+        throw new AppError(400, 'Aucun bonus réceptionniste n’est applicable à ce tarif.');
+      }
       const outsideRange = Boolean(room && input.stayType === 'OVERNIGHT'
         && ratePolicy
         && isRateOutsideRange(input.agreedRate!, ratePolicy.minimum, ratePolicy.maximum));

@@ -1,0 +1,5 @@
+ALTER TABLE `Payment`
+  MODIFY `description` VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL;
+
+ALTER TABLE `AuditLog`
+  MODIFY `action` VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL;

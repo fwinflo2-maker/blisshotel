@@ -40,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const number = `BH-${new Date().getFullYear()}-${randomBytes(4).toString('hex').toUpperCase()}`;
       const payerName = parsed.data.payerName ?? folio.reservation.client.name;
       const created = await tx.invoice.create({
-        data: { folioId: id, number, payerName, currency: 'XAF', totalAmount: total },
+        data: { folioId: id, number, payerName, cashierName: scope.name, currency: 'XAF', totalAmount: total },
       });
       await tx.auditLog.create({
         data: {
@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return created;
     });
     return NextResponse.json({
-      invoice: { id: invoice.id, number: invoice.number, payerName: invoice.payerName, currency: invoice.currency, totalAmount: invoice.totalAmount.toFixed(2), issuedAt: invoice.issuedAt },
+      invoice: { id: invoice.id, number: invoice.number, payerName: invoice.payerName, cashierName: invoice.cashierName, currency: invoice.currency, totalAmount: invoice.totalAmount.toFixed(2), issuedAt: invoice.issuedAt },
     });
   } catch (error) {
     if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });

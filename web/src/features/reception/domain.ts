@@ -16,8 +16,14 @@ export function receptionistBonusForRate(rate: string | number) {
   if (amount <= 2_500_000) return 1_000;
   if (amount <= 3_000_000) return 1_500;
   if (amount <= 3_500_000) return 2_000;
-  if (amount <= 4_000_000) return 3_000;
-  return 0;
+  return 3_000;
+}
+
+export function receptionistBonusEntitlement(rate: string | number, authorizedMaximum: string | number | null | undefined) {
+  if (authorizedMaximum == null) return 0;
+  const amount = amountInCents(String(rate));
+  if (!Number.isFinite(amount) || amount <= amountInCents(String(authorizedMaximum))) return 0;
+  return receptionistBonusForRate(rate);
 }
 
 export function isRateOutsideRange(rate: string, minimum: string, maximum: string) {

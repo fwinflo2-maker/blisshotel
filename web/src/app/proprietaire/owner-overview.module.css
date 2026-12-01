@@ -239,3 +239,25 @@
     padding: 14px;
   }
 }
+.panelHeadActions{display:flex;align-items:center;gap:10px;flex:none}
+.printButton{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #e0d5bd;border-radius:8px;background:#fbf7ec;color:#8a6a35;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:background .16s ease,transform .16s ease}
+.printButton:hover{background:#f4ead4;transform:translateY(-1px)}
+.financeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px}
+.financeGrid>div{display:grid;gap:4px;padding:10px 12px;border:1px solid #eeece2;border-radius:9px;background:#fcfbf6}
+.financeGrid span{color:var(--muted);font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.financeGrid b{color:var(--ink);font-size:14px}
+.financeGrid small{color:var(--muted);font-size:8.5px}
+.expenseList{display:grid;gap:6px;margin:0 0 12px}
+.expenseList>div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px 11px;border:1px solid #efeee6;border-radius:8px;background:#fbfaf5}
+.expenseList span{color:#6d7a6e;font-size:9.5px}
+.expenseList b{color:#9c5b45;font-size:11px;white-space:nowrap}
+.expenseList small{grid-column:1/-1;color:var(--muted);font-size:8.5px}
+.resultNegative{color:#a45443}
+.shell[data-theme="dark"] .financeGrid>div,.shell[data-theme="dark"] .expenseList>div{border-color:#344657;background:#202f3d}
+.shell[data-theme="dark"] .financeGrid span,.shell[data-theme="dark"] .expenseList span,.shell[data-theme="dark"] .expenseList small,.shell[data-theme="dark"] .financeGrid small{color:#aebdc9}
+.shell[data-theme="dark"] .financeGrid b{color:#e7edf4}
+.shell[data-theme="dark"] .expenseList b{color:#f0a596}
+.shell[data-theme="dark"] .resultNegative{color:#f0a596}
+.shell[data-theme="dark"] .printButton{border-color:#4a3f2c;background:#2a2519;color:#e5c98f}
+.shell[data-theme="dark"] .printButton:hover{background:#352f25}
+@media(max-width:700px){.financeGrid{grid-template-columns:1fr}.panelHeadActions{flex-wrap:wrap;justify-content:flex-end}}

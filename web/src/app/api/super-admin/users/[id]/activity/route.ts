@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { hotelManagementApi } from '@/server/platform-admin';
 import { hotelConfiguration } from '@/server/hotel';
 import { parseDateOnly, parseHotelDateTime } from '@/server/reception';
+import { receptionAuditActions } from '@/server/reception-audit';
 
 export const instant = false;
 
@@ -38,7 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
     const [events, reservations, clients, paymentAggregate, cashSessions, eventCount] = await Promise.all([
       db.auditLog.findMany({
-        where: { actorId: id, action: { startsWith: 'RECEPTION_' }, ...(createdAt ?? {}) },
+        where: { actorId: id, action: { in: receptionAuditActions }, ...(createdAt ?? {}) },
         orderBy: { createdAt: 'desc' },
         take: 200,
         select: { id: true, action: true, result: true, targetId: true, details: true, createdAt: true },
@@ -52,7 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         take: 50,
         select: { id: true, status: true, openingAmount: true, expectedCash: true, countedAmount: true, variance: true, openedAt: true, closedAt: true },
       }),
-      db.auditLog.count({ where: { actorId: id, action: { startsWith: 'RECEPTION_' }, ...(createdAt ?? {}) } }),
+      db.auditLog.count({ where: { actorId: id, action: { in: receptionAuditActions }, ...(createdAt ?? {}) } }),
     ]);
 
     return NextResponse.json({

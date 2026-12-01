@@ -17,6 +17,7 @@ const querySchema = z.object({
 });
 
 const pageSize = 100;
+const restaurantActionPrefix = 'RESTAURANT_';
 const shiftDays = (date: Date, days: number) => {
   const next = new Date(date);
   next.setUTCDate(next.getUTCDate() + days);
@@ -68,7 +69,15 @@ export async function GET(request: Request) {
     const collectionWhere: Prisma.RestaurantOrderWhereInput = { paidBy: staffFilter, paidAt: range };
     const cashWhere: Prisma.CashSessionWhereInput = { userId: staffFilter, openedAt: range };
     const stockWhere: Prisma.RestaurantStockMovementWhereInput = { createdBy: staffFilter, createdAt: range };
-    const eventWhere: Prisma.AuditLogWhereInput = { actorId: staffFilter, action: { startsWith: 'RESTAURANT_' }, createdAt: range };
+    const actorFilter = staffIds.length
+      ? Prisma.sql`actorId IN (${Prisma.join(staffIds)})`
+      : Prisma.sql`1 = 0`;
+    const eventWhere = Prisma.sql`
+      ${actorFilter}
+      AND createdAt >= ${from}
+      AND createdAt < ${until}
+      AND LEFT(action, CHAR_LENGTH(${restaurantActionPrefix})) COLLATE utf8mb4_unicode_ci = ${restaurantActionPrefix} COLLATE utf8mb4_unicode_ci
+    `;
 
     const [
       orderRows,
@@ -83,7 +92,11 @@ export async function GET(request: Request) {
       db.cashSession.findMany({ where: cashWhere, select: { userId: true } }),
       db.cashSession.findMany({ where: { userId: staffFilter, status: 'CLOSED', closedAt: range }, select: { userId: true } }),
       db.restaurantStockMovement.findMany({ where: stockWhere, select: { createdBy: true } }),
-      db.auditLog.findMany({ where: eventWhere, select: { actorId: true } }),
+      db.$queryRaw<Array<{ actorId: string | null }>>`
+        SELECT actorId
+        FROM AuditLog
+        WHERE ${eventWhere}
+      `,
     ]);
 
     const countBy = <T,>(rows: T[], key: (row: T) => string | null) => {
@@ -219,18 +232,32 @@ export async function GET(request: Request) {
         createdAt: movement.createdAt.toISOString(),
       }));
     } else if (parsed.data.tab === 'activity') {
-      total = await db.auditLog.count({ where: eventWhere });
-      const rows = await db.auditLog.findMany({
-        where: eventWhere,
-        orderBy: [{ createdAt: 'desc' }],
-        skip,
-        take: pageSize,
-        select: { id: true, actorId: true, action: true, result: true, targetId: true, details: true, createdAt: true },
-      });
+      const countRows = await db.$queryRaw<Array<{ count: bigint | number }>>`
+        SELECT COUNT(*) AS count
+        FROM AuditLog
+        WHERE ${eventWhere}
+      `;
+      total = Number(countRows[0]?.count ?? 0);
+      const rows = await db.$queryRaw<Array<{
+        id: string;
+        actorId: string | null;
+        action: string;
+        result: string;
+        targetId: string | null;
+        details: unknown;
+        createdAt: Date;
+      }>>`
+        SELECT id, actorId, action, result, targetId, details, createdAt
+        FROM AuditLog
+        WHERE ${eventWhere}
+        ORDER BY createdAt DESC
+        LIMIT ${pageSize} OFFSET ${skip}
+      `;
       const actorNames = new Map(staffUsers.map((person) => [person.id, person.name]));
       records = rows.map((event) => ({
         ...event,
         actor: event.actorId ? actorNames.get(event.actorId) ?? 'Personnel inconnu' : 'Système',
+        details: typeof event.details === 'string' ? JSON.parse(event.details) : event.details,
         createdAt: event.createdAt.toISOString(),
       }));
     }

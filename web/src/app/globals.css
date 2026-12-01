@@ -34,6 +34,15 @@ button { cursor: pointer; }
   body[data-print-shift-report] [data-shift-report-print] * {
     visibility: visible !important;
   }
+
+  body[data-print-owner-report] * {
+    visibility: hidden !important;
+  }
+
+  body[data-print-owner-report] [data-owner-report-print],
+  body[data-print-owner-report] [data-owner-report-print] * {
+    visibility: visible !important;
+  }
 }
 
 .app-shell {
