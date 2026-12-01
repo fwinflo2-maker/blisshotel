@@ -131,6 +131,7 @@ const createSchema = z.object({
   rateReason: z.string().trim().max(500).optional(),
   includeBreakfast: z.boolean().default(false),
   breakfastDays: z.number().int().min(1).max(365).optional(),
+  paymentReceived: z.boolean().default(false),
   includeCommission: z.boolean().default(false),
   includeReceptionistBonus: z.boolean().default(false),
   receptionistBonusReason: z.string().trim().max(500).optional(),
@@ -357,10 +358,10 @@ export async function POST(request: Request) {
               },
             },
           },
-          select: { id: true, reference: true },
+          select: { id: true, reference: true, folio: { select: { id: true } } },
         });
 
-        if (commissionAmount.gt(0) || bonusAmount.gt(0)) {
+        if (commissionAmount.gt(0) || bonusAmount.gt(0) || input.paymentReceived) {
           const [cashMethod, openCashSession] = await Promise.all([
             tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
             tx.cashSession.findFirst({ where: { userId: receptionist.id, status: 'OPEN' }, select: { id: true } }),
@@ -401,6 +402,19 @@ export async function POST(request: Request) {
               idempotencyKey: `HIST-BONUS-${reservation.id}`,
               amount: bonusAmount.neg(),
               description: `Bonus reception ${reservation.reference} | Destinataire: ${receptionist.name}`,
+              reference: reservation.reference,
+              createdAt: checkedOutAt,
+            } });
+          }
+          if (input.paymentReceived && reservation.folio) {
+            await tx.payment.create({ data: {
+              folioId: reservation.folio.id,
+              cashSessionId: cashSession.id,
+              paymentMethodId: cashMethod.id,
+              receivedBy: receptionist.id,
+              idempotencyKey: `HIST-PAYMENT-${reservation.id}`,
+              amount: totalAmount,
+              description: `Règlement du séjour ${reservation.reference} (saisie historique)`,
               reference: reservation.reference,
               createdAt: checkedOutAt,
             } });
@@ -475,6 +489,7 @@ export async function POST(request: Request) {
               totalAmountXaf: totalAmount.toFixed(2),
               inputCurrency: configuration.currency,
               breakfastAmount: breakfastPrice.toFixed(2),
+              paymentReceived: input.paymentReceived,
               commissionDeductedFromCash: commissionAmount.toFixed(2),
               receptionistBonusEntitlement: bonusEntitlement.toFixed(2),
               receptionistBonusDeductedFromCash: bonusAmount.toFixed(2),

@@ -438,7 +438,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform', showA
           {showAgentCreation && <AgentAccountForm />}
 
           {section === 'overview' && <OwnerOverview name={name} theme={theme} />}
-          {section === 'clients' && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords />}
+          {section === 'clients' && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords canDelete={audience === 'platform'} />}
           {section === 'historical-reservations' && (isOwnerWorkspace || audience === 'platform') && <HistoricalReservationForm />}
           {section === 'reception-history' && (isOwnerWorkspace || audience === 'platform') && <ReceptionHistory />}
           {section === 'restaurant-history' && (isOwnerWorkspace || audience === 'platform') && <RestaurantHistory />}

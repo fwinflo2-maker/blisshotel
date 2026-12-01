@@ -36,6 +36,7 @@ type ReservationForm = {
   rateReason: string;
   includeBreakfast: boolean;
   breakfastDays: number;
+  paymentReceived: boolean;
   includeCommission: boolean;
   includeReceptionistBonus: boolean;
   receptionistBonusReason: string;
@@ -89,6 +90,7 @@ function newReservationForm(): ReservationForm {
     rateReason: '',
     includeBreakfast: false,
     breakfastDays: 1,
+    paymentReceived: false,
     includeCommission: false,
     includeReceptionistBonus: false,
     receptionistBonusReason: '',
@@ -274,6 +276,7 @@ export default function HistoricalReservationForm() {
             <label><span>Nombre de jours de petit-déjeuner</span><select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(nights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatCurrency(String(breakfastPrice * day), options.currency)}</option>)}</select></label>
             <label><span>Nom du petit-déjeuner *</span><input required minLength={2} maxLength={160} value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} /></label>
           </div>}
+          <label className="sa-history-confirm"><input type="checkbox" checked={form.paymentReceived} onChange={(event) => setForm({ ...form, paymentReceived: event.target.checked })} /><span>Le client a déjà réglé le séjour — enregistrer l’encaissement sur le folio ({form.paymentReceived ? 'soldé' : 'sinon le solde reste à encaisser par la réception'})</span></label>
           <label className="sa-history-confirm"><input type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>Verser la commission de cette réservation depuis la caisse ({formatCurrency(String(commission), options.currency)})</span></label>
           {form.includeCommission && <div className="sa-history-fields">
             <label><span>Nom du bénéficiaire *</span><input required minLength={2} maxLength={70} value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} /></label>
@@ -286,7 +289,7 @@ export default function HistoricalReservationForm() {
         <div className="sa-history-summary">
           <span>{nights > 0 ? `${nights} nuit${nights > 1 ? 's' : ''}` : 'Vérifiez les dates'}</span>
           <strong>{Number.isFinite(total) && total > 0 ? new Intl.NumberFormat('fr-FR', { style: 'currency', currency: options.currency, maximumFractionDigits: 2 }).format(total) : '—'}</strong>
-          <small>Total estimé du séjour</small>
+          <small>Total estimé du séjour · {form.paymentReceived ? 'Paiement déclaré reçu' : 'Paiement non déclaré — solde à encaisser'}</small>
         </div>
         {selectedRoom?.capacity && <p className="sa-help">Capacité maximale de la chambre : {selectedRoom.capacity} personne(s).</p>}
       </section>

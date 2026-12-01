@@ -10,11 +10,12 @@ type Detail = { client: Client & { address?: string | null; idType?: string | nu
 
 const money = (value: string | null) => value === null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XAF', maximumFractionDigits: 0 }).format(Number(value) || 0);
 
-export default function OwnerClientRecords() {
+export default function OwnerClientRecords({ canDelete = false }: { canDelete?: boolean }) {
   const [query, setQuery] = useState('');
   const [clients, setClients] = useState<Client[]>([]);
   const [selected, setSelected] = useState<Detail['client'] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
   async function load(search = query) {
@@ -39,6 +40,22 @@ export default function OwnerClientRecords() {
     finally { setBusy(false); }
   }
 
+  async function removeClient() {
+    if (!selected) return;
+    const stays = selected._count?.reservations ?? 0;
+    const warning = `Supprimer définitivement « ${selected.name} » ?${stays > 0 ? `\n${stays} séjour(s), folios, factures, paiements et commissions liés seront aussi supprimés.` : ''}\nCette action est irréversible.`;
+    if (!window.confirm(warning)) return;
+    setDeleting(true); setError('');
+    try {
+      const response = await fetch(`/api/super-admin/clients/${selected.id}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(result?.error ?? 'Suppression impossible.');
+      setSelected(null);
+      await load('');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Erreur de suppression.'); }
+    finally { setDeleting(false); }
+  }
+
   useEffect(() => { const timer = window.setTimeout(() => { void load(''); }, 0); return () => window.clearTimeout(timer); }, []);
 
   return <div className={styles.workspace}>
@@ -50,7 +67,7 @@ export default function OwnerClientRecords() {
       {!busy && clients.length === 0 && <p className={styles.message}>Aucun client trouvé.</p>}
     </section>
     <section className={styles.detailPanel}>
-      {selected ? <><header><div><p>FICHE COMPLÈTE</p><h2>{selected.name}</h2></div><FileText size={19} /></header>
+      {selected ? <><header><div><p>FICHE COMPLÈTE</p><h2>{selected.name}</h2></div><div className={styles.headerActions}>{canDelete && <button type="button" className={styles.deleteButton} onClick={() => void removeClient()} disabled={deleting}>{deleting ? 'Suppression…' : 'Supprimer le client'}</button>}<FileText size={19} /></div></header>
         <div className={styles.identity}><span>Téléphone <b>{selected.phone ?? '—'}</b></span><span>E-mail <b>{selected.email ?? '—'}</b></span><span>Nationalité <b>{selected.nationality ?? '—'}</b></span><span>Adresse <b>{selected.address ?? '—'}</b></span><span>Pièce d’identité <b>{[selected.idType, selected.idNumber].filter(Boolean).join(' · ') || '—'}</b></span><span>Enregistré par <b>{selected.createdByName ?? '—'}</b></span></div>
         {selected.notes && <p className={styles.note}>{selected.notes}</p>}
         {selected.idDocument?.name && <a className={styles.scan} href={`/api/reception/clients/${selected.id}/document`} target="_blank" rel="noreferrer"><FileText size={15} />Ouvrir le scan : {selected.idDocument.name}</a>}

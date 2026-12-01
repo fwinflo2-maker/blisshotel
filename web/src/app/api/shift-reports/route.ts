@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const session = await requireSession();
     if (!session.user.platformAdmin && !['GENERAL_MANAGER', 'BAR_SERVER'].includes(session.user.role?.code ?? '')) await authorizedScope('shift_reports.view');
     const roleCode = session.user.role?.code;
-    const canViewAllReports = session.user.platformAdmin || roleCode === 'OWNER' || roleCode === 'HOTEL_ADMIN' || roleCode === 'GENERAL_MANAGER';
+    const canViewAllReports = session.user.platformAdmin || roleCode === 'OWNER' || roleCode === 'HOTEL_ADMIN' || roleCode === 'GENERAL_MANAGER' || roleCode === 'ACCOUNTANT';
 
     const params = new URL(request.url).searchParams;
     const fromText = params.get('from');
