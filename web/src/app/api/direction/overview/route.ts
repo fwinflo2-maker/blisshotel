@@ -73,6 +73,17 @@ export async function GET(request: Request) {
       db.reservation.findMany({ where: { createdAt: { gte: from, lt: until } }, select: { createdAt: true } }),
       getReceptionistPerformance(from, until, performanceGranularity, configuration.timezone),
     ]);
+    const todayDate = parseDateOnly(today);
+    const tomorrowDate = new Date(todayDate);
+    tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+    const dayStart = parseHotelDateTime(`${today}T00:00`, configuration.timezone);
+    const dayEnd = parseHotelDateTime(`${tomorrowDate.toISOString().slice(0, 10)}T00:00`, configuration.timezone);
+    const [checkInsDone, checkInsPending, checkOutsDone, checkOutsPending] = await Promise.all([
+      db.stay.count({ where: { checkedInAt: { gte: dayStart, lt: dayEnd } } }),
+      db.reservation.count({ where: { checkInDate: todayDate, status: { in: ['PENDING', 'CONFIRMED'] } } }),
+      db.stay.count({ where: { checkedOutAt: { gte: dayStart, lt: dayEnd } } }),
+      db.stay.count({ where: { checkedOutAt: null, OR: [{ expectedCheckOutAt: { gte: dayStart, lt: dayEnd } }, { reservation: { checkOutDate: todayDate } }] } }),
+    ]);
     const [commissionPayments, stayEvents] = await Promise.all([
       db.$queryRaw<Array<{ amount: Prisma.Decimal; receivedBy: string }>>`
         SELECT amount, receivedBy
@@ -150,7 +161,7 @@ export async function GET(request: Request) {
       receptionistPerformance,
       trends,
       rooms,
-      operations: { arrivals, departures, activeStays, pendingReservations, confirmedReservations, openCashSessions, openHousekeepingTasks: openTasks, receptionShiftReports: shiftReports },
+      operations: { arrivals, departures, activeStays, pendingReservations, confirmedReservations, openCashSessions, openHousekeepingTasks: openTasks, receptionShiftReports: shiftReports, turnover: { checkInsDone, checkInsPending, checkOutsDone, checkOutsPending } },
       commissions: { total: commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0)).toFixed(2), count: commissionPayments.length, byReceptionist: [...commissionByReceptionist].map(([name, amount]) => ({ name, amount: amount.toFixed(2) })) },
       bonuses: bonusSummary,
       bonusBalances: bonusBalances.byReceptionist,

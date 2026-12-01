@@ -57,8 +57,18 @@ export async function GET(request: Request) {
       ? requestedGranularity
       : performanceSpanDays <= 31 ? 'day' : performanceSpanDays <= 183 ? 'week' : performanceSpanDays <= 3660 ? 'month' : 'year';
 
+    const todayDate = parseDateOnly(today);
+    const tomorrowDate = shiftDays(todayDate, 1);
+    const dayStart = parseHotelDateTime(`${today}T00:00`, configuration.timezone);
+    const dayEnd = parseHotelDateTime(`${tomorrowDate.toISOString().slice(0, 10)}T00:00`, configuration.timezone);
     const rooms = await db.room.findMany({ where: { active: true }, select: { id: true, status: true, housekeepingStatus: true, technicalStatus: true } });
     const activeStays = await db.stay.findMany({ where: { checkedOutAt: null }, select: { roomId: true } });
+    const [checkInsDone, checkInsPending, checkOutsDone, checkOutsPending] = await Promise.all([
+      db.stay.count({ where: { checkedInAt: { gte: dayStart, lt: dayEnd } } }),
+      db.reservation.count({ where: { checkInDate: todayDate, status: { in: ['PENDING', 'CONFIRMED'] } } }),
+      db.stay.count({ where: { checkedOutAt: { gte: dayStart, lt: dayEnd } } }),
+      db.stay.count({ where: { checkedOutAt: null, OR: [{ expectedCheckOutAt: { gte: dayStart, lt: dayEnd } }, { reservation: { checkOutDate: todayDate } }] } }),
+    ]);
     const reservedRooms = await db.reservation.findMany({ where: { roomId: { not: null }, status: { in: ['PENDING', 'CONFIRMED'] }, checkInDate: { lte: toDate }, checkOutDate: { gt: fromDate } }, distinct: ['roomId'], select: { roomId: true } });
     const arrivals = await db.reservation.count({ where: { checkInDate: { gte: fromDate, lt: endDate }, status: { in: ['PENDING', 'CONFIRMED'] } } });
     const departures = await db.reservation.count({ where: { checkOutDate: { gte: fromDate, lt: endDate }, status: 'CHECKED_IN' } });
@@ -220,7 +230,7 @@ export async function GET(request: Request) {
       trendMode,
       restaurantStock: restaurantStock.map((item) => ({ id: item.id, name: item.name, category: item.category, active: item.active, quantity: item.stockQuantity?.toFixed(2) ?? null, unit: item.stockUnit, alertAt: item.stockAlertAt?.toFixed(2) ?? null, lastCount: item.stockCounts[0] ? { by: item.stockCounts[0].countedByName, at: item.stockCounts[0].createdAt } : null })),
       rooms: { ...roomCounts, occupancyRate: roomCounts.total ? Math.round(roomCounts.occupied / roomCounts.total * 100) : 0 },
-      operations: { arrivals, departures, pendingReservations: statusCount('PENDING'), confirmedReservations: statusCount('CONFIRMED'), cancelledReservations: statusCount('CANCELLED'), activeStays: activeStays.length },
+      operations: { arrivals, departures, pendingReservations: statusCount('PENDING'), confirmedReservations: statusCount('CONFIRMED'), cancelledReservations: statusCount('CANCELLED'), activeStays: activeStays.length, turnover: { checkInsDone, checkInsPending, checkOutsDone, checkOutsPending } },
       restaurant: {
         orderAmount: restaurantSales.toFixed(2), paidAmount: restaurantPaid.toFixed(2), salesByServer,
         breakfastAssociations: { count: breakfastAssociations._count.id, amount: breakfastAssociations._sum.amount?.toFixed(2) ?? '0.00' },
