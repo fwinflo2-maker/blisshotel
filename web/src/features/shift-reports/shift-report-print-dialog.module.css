@@ -72,8 +72,8 @@
   background: #fff;
   color: #1c3045;
   font-family: Arial, sans-serif;
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   box-shadow: 0 6px 24px rgba(26, 47, 69, .12);
 }
 
@@ -110,7 +110,7 @@
 
 .brand span {
   color: #18324a;
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 850;
   letter-spacing: .04em;
 }
@@ -118,7 +118,7 @@
 .brand small {
   margin-top: 5px;
   color: #8b754f;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: .15em;
 }
@@ -142,13 +142,13 @@
 
 .reference strong {
   color: #243d57;
-  font-size: 13px;
+  font-size: 15px;
   letter-spacing: .08em;
 }
 
 .reference small {
   margin-top: 4px;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .title {
@@ -162,7 +162,7 @@
 .title p {
   margin: 0 0 3px;
   color: #6e8196;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -171,7 +171,7 @@
 .title h1 {
   margin: 0;
   color: #18324c;
-  font-size: 23px;
+  font-size: 27px;
   line-height: 1.2;
 }
 
@@ -181,7 +181,7 @@
   border-radius: 20px;
   background: #eef6fc;
   color: #3478b5;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: .1em;
 }
@@ -207,12 +207,12 @@
 .cashGrid span,
 .metrics span {
   color: #738398;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .metadata strong {
   color: #243d57;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .section {
@@ -232,7 +232,7 @@
 
 .sectionHeading > span {
   color: #3478b5;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 900;
 }
 
@@ -241,12 +241,12 @@
   flex: 1;
   margin: 0;
   color: #243d57;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .sectionHeading > strong {
   color: #243d57;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .metrics {
@@ -264,12 +264,12 @@
 
 .metrics strong {
   color: #1d3853;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .metrics small {
   color: #728398;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .cashGrid {
@@ -285,7 +285,7 @@
 
 .cashGrid strong {
   color: #263d55;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .cashGrid .variance {
@@ -301,7 +301,7 @@
   gap: 7px 18px;
   margin-top: 8px;
   color: #66788c;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .methodList div {
@@ -336,9 +336,15 @@
 .table th {
   background: #f5f8fa;
   color: #617388;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: .06em;
   text-transform: uppercase;
+}
+
+.table td small {
+  display: block;
+  color: #728398;
+  font-size: 11px;
 }
 
 .table td:last-child,
@@ -350,7 +356,14 @@
   margin: 0;
   padding: 8px;
   color: #7a899a;
-  font-size: 10px;
+  font-size: 12px;
+}
+
+.note {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  font-style: italic;
 }
 
 .statusColumns {
@@ -362,7 +375,7 @@
 .statusColumns h3 {
   margin: 0 0 5px;
   color: #6e8093;
-  font-size: 9px;
+  font-size: 11px;
   text-transform: uppercase;
 }
 
@@ -374,7 +387,7 @@
   padding: 4px 0;
   border-bottom: 1px solid #edf0f3;
   color: #52657a;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .notes {
@@ -403,7 +416,7 @@
   padding-top: 8px;
   border-top: 1px solid #dfe6ec;
   color: #8190a0;
-  font-size: 8px;
+  font-size: 11px;
   break-inside: avoid;
 }
 
@@ -419,7 +432,7 @@
   display: grid;
   gap: 17px;
   color: #718196;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .signatures strong {

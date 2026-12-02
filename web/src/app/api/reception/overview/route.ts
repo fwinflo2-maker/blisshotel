@@ -91,6 +91,7 @@ export async function GET(request: Request) {
         orderBy: { checkedInAt: 'desc' },
         select: {
           id: true,
+          reservationId: true,
           checkedInAt: true,
           checkedOutAt: true,
           reservation: { select: { reference: true, client: { select: { name: true } } } },
@@ -238,6 +239,7 @@ export async function GET(request: Request) {
     });
     const recentStayEvent = (stay: typeof recentStayEvents[number], at: Date) => ({
       id: stay.id,
+      reservationId: stay.reservationId,
       reference: stay.reservation.reference,
       client: stay.reservation.client.name,
       room: stay.room.number,

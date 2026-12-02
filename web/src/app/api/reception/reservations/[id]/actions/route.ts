@@ -12,7 +12,7 @@ import { forUpdateClause } from '@/server/sql-compat';
 export const instant = false;
 
 const actionSchema = z.object({
-  action: z.enum(['confirm', 'cancel', 'check-in', 'check-out']),
+  action: z.enum(['confirm', 'cancel', 'check-in', 'check-out', 'reactivate']),
   actualCheckInAt: z.string().datetime({ offset: true }).optional(),
   correctionReason: z.string().trim().min(8).max(500).optional(),
 }).superRefine((value, context) => {
@@ -32,6 +32,7 @@ const requiredPermission = {
   cancel: 'reservations.cancel',
   'check-in': 'stays.checkin',
   'check-out': 'stays.checkout',
+  reactivate: 'stays.checkout',
 } as const;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -183,6 +184,44 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           checkInRecordedAt: recordedAt,
           expectedCheckOutAt,
         };
+      }
+
+      if (action === 'reactivate') {
+        if (reservation.status !== 'CHECKED_OUT' || !reservation.stay || !folio) {
+          throw new AppError(409, 'Seul un séjour clôturé peut être réactivé.');
+        }
+        if (!reservation.roomId) throw new AppError(409, 'La chambre du séjour est introuvable.');
+        await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM Room WHERE id = ${reservation.roomId} ${forUpdateClause()}
+        `;
+        const room = await tx.room.findUnique({ where: { id: reservation.roomId }, select: { id: true, status: true, technicalStatus: true } });
+        if (!room) throw new AppError(404, 'Chambre introuvable.');
+        if (room.technicalStatus === 'OUT_OF_SERVICE') throw new AppError(409, 'La chambre est hors service : réactivation impossible.');
+        const conflictingStay = await tx.stay.findFirst({
+          where: { roomId: room.id, checkedOutAt: null, NOT: { reservationId: reservation.id } },
+          select: { id: true },
+        });
+        if (conflictingStay) throw new AppError(409, 'La chambre a été réoccupée : réactivation impossible.');
+        await tx.stay.update({
+          where: { id: reservation.stay.id },
+          data: { checkedOutAt: null, checkOutRecordedAt: null, checkedOutBy: null },
+        });
+        await tx.reservation.update({ where: { id }, data: { status: 'CHECKED_IN', checkedOutAt: null } });
+        await tx.room.update({ where: { id: room.id }, data: { status: 'OCCUPIED' } });
+        await tx.housekeepingTask.deleteMany({ where: { reservationId: id, status: 'PENDING' } });
+        if (folio.status === 'CLOSED') {
+          await tx.folio.update({ where: { id: folio.id }, data: { status: 'OPEN', closedAt: null } });
+        }
+        await tx.auditLog.create({
+          data: {
+            actorId: scope.userId,
+            action: 'RECEPTION_STAY_REACTIVATE',
+            result: 'SUCCESS',
+            targetId: id,
+            details: { before: 'CHECKED_OUT', after: 'CHECKED_IN', roomId: room.id },
+          },
+        });
+        return { status: 'CHECKED_IN' };
       }
 
       if (reservation.status !== 'CHECKED_IN' || !reservation.roomId || !reservation.stay || !folio) {

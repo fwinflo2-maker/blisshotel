@@ -249,7 +249,6 @@ export async function POST(request: Request) {
           throw new AppError(400, 'Une justification est obligatoire pour un tarif hors de la fourchette de la chambre.');
         }
         const bonusEntitlement = receptionistBonusEntitlement(rate, ratePolicy.maximum);
-        const bonusAmount = input.includeReceptionistBonus ? bonusEntitlement : new Prisma.Decimal(0);
         const bonusReason = bonusEntitlement.gt(0) && !input.includeReceptionistBonus
           ? input.receptionistBonusReason!.trim()
           : null;
@@ -361,7 +360,7 @@ export async function POST(request: Request) {
           select: { id: true, reference: true, folio: { select: { id: true } } },
         });
 
-        if (commissionAmount.gt(0) || bonusAmount.gt(0) || input.paymentReceived) {
+        if (commissionAmount.gt(0) || input.paymentReceived) {
           const [cashMethod, openCashSession] = await Promise.all([
             tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
             tx.cashSession.findFirst({ where: { userId: receptionist.id, status: 'OPEN' }, select: { id: true } }),
@@ -390,18 +389,6 @@ export async function POST(request: Request) {
               idempotencyKey: `HIST-COMMISSION-${reservation.id}`,
               amount: commissionAmount.neg(),
               description: `Commission réservation ${reservation.reference} · Bénéficiaire: ${input.commissionRecipientName} · Tél: ${input.commissionRecipientPhone}`,
-              reference: reservation.reference,
-              createdAt: checkedOutAt,
-            } });
-          }
-          if (bonusAmount.gt(0)) {
-            await tx.payment.create({ data: {
-              cashSessionId: cashSession.id,
-              paymentMethodId: cashMethod.id,
-              receivedBy: receptionist.id,
-              idempotencyKey: `HIST-BONUS-${reservation.id}`,
-              amount: bonusAmount.neg(),
-              description: `Bonus reception ${reservation.reference} | Destinataire: ${receptionist.name}`,
               reference: reservation.reference,
               createdAt: checkedOutAt,
             } });
@@ -492,7 +479,7 @@ export async function POST(request: Request) {
               paymentReceived: input.paymentReceived,
               commissionDeductedFromCash: commissionAmount.toFixed(2),
               receptionistBonusEntitlement: bonusEntitlement.toFixed(2),
-              receptionistBonusDeductedFromCash: bonusAmount.toFixed(2),
+              receptionistBonusToSettleByManagement: input.includeReceptionistBonus && bonusEntitlement.gt(0) ? bonusEntitlement.toFixed(2) : '0.00',
               receptionistBonusReason: bonusReason,
               ...(input.includeCommission ? {
                 commissionRecipientName: input.commissionRecipientName,

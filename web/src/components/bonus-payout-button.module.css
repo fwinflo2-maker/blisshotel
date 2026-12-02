@@ -1,0 +1,82 @@
+.button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #b9c6d4;
+  border-radius: 8px;
+  background: #fff;
+  color: #2c4a6b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover { background: #f0f6fb; }
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15, 30, 48, .5);
+}
+
+.modal {
+  width: min(430px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid #d8e0e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #1d2f42;
+  box-shadow: 0 24px 60px rgba(10, 25, 45, .25);
+}
+
+.modal h3 { margin: 0; font-size: 16px; }
+.modal p { margin: 0; color: #64748b; font-size: 12px; }
+
+.modal label {
+  display: grid;
+  gap: 5px;
+  color: #42556b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.modal input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cbd6e0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.error { margin: 0; color: #b3392f; font-size: 12px; font-weight: 600; }
+
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.actions button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #b9c6d4;
+  border-radius: 8px;
+  background: #fff;
+  color: #2c4a6b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.actions .primary {
+  border-color: #2f6da3;
+  background: #2f6da3;
+  color: #fff;
+}
+
+.actions button:disabled { opacity: .55; cursor: default; }

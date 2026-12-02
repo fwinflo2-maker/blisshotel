@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
+import UserAvatar from '@/components/user-avatar';
 import IdScanCapture from '@/components/id-scan-capture';
 import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
@@ -23,6 +24,7 @@ type StatPeriod = 'day' | 'week' | 'month' | 'year';
 type PaymentMethod = { id: string; code: string; name: string };
 type RecentStayEvent = {
   id: string;
+  reservationId: string;
   reference: string;
   client: string;
   room: string;
@@ -1011,6 +1013,16 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }, action === 'check-out' ? 'Départ enregistré ; chambre transmise au housekeeping.' : 'Statut de la réservation mis à jour.');
   }
 
+  async function reactivateStay(reservationId: string, label: string) {
+    if (!window.confirm(`Réactiver le séjour de ${label} ? Le client sera de nouveau en chambre et le départ sera annulé.`)) return;
+    await runAction(async () => {
+      await api(`/api/reception/reservations/${reservationId}/actions`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'reactivate' }),
+      });
+    }, 'Séjour réactivé : le client est de nouveau en chambre.');
+  }
+
   async function decideRestaurantOrder(order: RestaurantOrder, action: 'confirm' | 'reject') {
     if (action === 'reject' && !window.confirm(`Refuser la commande ${order.number} ? Elle ne sera pas ajoutée au folio.`)) return;
     if (action === 'confirm' && !window.confirm(`Confirmer ${order.number} pour la chambre ${order.room?.number ?? 'sans chambre'} ? ${formatMoney(order.totalAmount, configuration.currency)} sera ajoute au folio du sejour actif de cette chambre.`)) return;
@@ -1303,7 +1315,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
           ))}
         </nav>
         <div className="reception-sidebar-foot">
-          <div className="reception-profile"><span className="reception-avatar">{name.slice(0, 1).toUpperCase()}</span><span><strong>{name}</strong><small>Réceptionniste</small></span></div>
+          <div className="reception-profile"><UserAvatar userId="me" name={name} size={32} /><span><strong>{name}</strong><small>Réceptionniste</small></span></div>
           <button className="reception-logout" onClick={logout}><LogOut size={16} />Déconnexion</button>
         </div>
       </aside>
@@ -1330,7 +1342,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
 
           <div className="reception-section-view" key={section}>
           {section === 'overview' && <OverviewSection data={overview} rooms={rooms} currency={configuration.currency} timezone={configuration.timezone} navigate={navigate} setFolioFilter={setFolioFilter} openFolio={(folioId) => { setFolioFilter('unpaid'); navigate('folios'); void openFolioFromList(folioId); }} period={statPeriod} setPeriod={(next) => { setStatPeriod(next); }} />}
-          {section === 'roomStatus' && <RoomStatusSection board={overview?.roomBoard ?? null} currency={configuration.currency} timezone={configuration.timezone} />}
+          {section === 'roomStatus' && <RoomStatusSection board={overview?.roomBoard ?? null} currency={configuration.currency} timezone={configuration.timezone} canReactivate={(overview?.permissions ?? []).includes('stays.checkout')} onReactivate={(reservationId, label) => void reactivateStay(reservationId, label)} />}
           {section === 'operations' && <OperationsCenter name={name} roleCode="RECEPTIONIST" embedded hideRefresh />}
           {section === 'reservations' && <ReservationsSection
             data={reservations}
@@ -1641,10 +1653,10 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
   </>;
 }
 
-function RoomStatusSection({ board, currency, timezone }: { board: Overview['roomBoard'] | null; currency: string; timezone: string }) {
+function RoomStatusSection({ board, currency, timezone, canReactivate, onReactivate }: { board: Overview['roomBoard'] | null; currency: string; timezone: string; canReactivate: boolean; onReactivate: (reservationId: string, label: string) => void }) {
   if (!board) return <div className="reception-panel reception-room-board"><p className="reception-note">Chargement de l’état des chambres…</p></div>;
   const renderRecentEvents = (events: RecentStayEvent[], eventType: 'check-in' | 'check-out') => events.length
-    ? <ul>{events.map((event) => <li key={event.id}><span><b>Ch. {event.room} · {event.client}</b><small>{event.reference} · {event.day === 'today' ? 'Aujourd’hui' : 'Hier'} à {new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: timezone }).format(new Date(event.at))}</small><small>Entretien actuel : {housekeepingStatusLabels[event.housekeepingStatus] ?? event.housekeepingStatus}</small>{event.housekeepingTask && <small>Tâche ménage : {housekeepingTaskStatusLabels[event.housekeepingTask.status] ?? event.housekeepingTask.status}{event.housekeepingTask.assignees.length ? ` · ${event.housekeepingTask.assignees.join(', ')}` : ''}{event.housekeepingTask.inspector ? ` · Inspectée par ${event.housekeepingTask.inspector}` : ''}</small>}</span></li>)}</ul>
+    ? <ul>{events.map((event) => <li key={event.id}><span><b>Ch. {event.room} · {event.client}</b><small>{event.reference} · {event.day === 'today' ? 'Aujourd’hui' : 'Hier'} à {new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: timezone }).format(new Date(event.at))}</small><small>Entretien actuel : {housekeepingStatusLabels[event.housekeepingStatus] ?? event.housekeepingStatus}</small>{event.housekeepingTask && <small>Tâche ménage : {housekeepingTaskStatusLabels[event.housekeepingTask.status] ?? event.housekeepingTask.status}{event.housekeepingTask.assignees.length ? ` · ${event.housekeepingTask.assignees.join(', ')}` : ''}{event.housekeepingTask.inspector ? ` · Inspectée par ${event.housekeepingTask.inspector}` : ''}</small>}</span>{eventType === 'check-out' && canReactivate && <button type="button" className="reception-button" onClick={() => onReactivate(event.reservationId, `Ch. ${event.room} · ${event.client}`)}>Réactiver le séjour</button>}</li>)}</ul>
     : <p>Aucun {eventType} enregistré hier ou aujourd’hui.</p>;
   return <article className="reception-panel reception-room-board">
     <div className="reception-panel-heading"><div><p>ÉTAT DES CHAMBRES · HIER ET AUJOURD’HUI · SUIVI GOUVERNANTE</p><h2>Chambres libres, occupées et mouvements récents</h2></div><BedDouble size={18} /></div>
@@ -1665,6 +1677,7 @@ function receptionActionLabel(action: string) {
     RECEPTION_STAY_CHECK_IN: 'Check-in effectué',
     RECEPTION_STAY_CHECK_IN_CORRECTED: 'Arrivée corrigée',
     RECEPTION_STAY_CHECK_OUT: 'Check-out effectué',
+    RECEPTION_STAY_REACTIVATE: 'Séjour réactivé après check-out',
     RECEPTION_PAYMENT_COLLECT: 'Paiement enregistré',
     RECEPTION_PAYMENT_DIRECT: 'Paiement direct client',
   };
@@ -1801,7 +1814,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
       <div className="reception-modal-head"><div className="reception-rate-reason-title"><span className="reception-rate-reason-icon"><ShieldAlert size={20} /></span><div><p>Validation · chambre {selectedRoom.number}</p><h2 id="reception-rate-reason-title">Tarif et bonus</h2></div></div><button type="button" className="reception-icon-button" onClick={cancelSpecialRate} aria-label="Fermer"><X size={18} /></button></div>
       {(outsideRateRange || receptionistBonus > 0) && <div className="reception-rate-reason-summary">{outsideRateRange && <><div><span>Tarif saisi</span><strong>{formatInputMoney(form.agreedRate, currency)}</strong></div><div><span>Tarif autorisé</span><strong>{roomNightlyRateLabel(selectedRoom, currency)}</strong></div></>}{receptionistBonus > 0 && <div><span>Bonus logement calculé</span><strong>{formatInputMoney(String(receptionistBonus), currency)}</strong></div>}</div>}
       {outsideRateRange && <><p className="reception-rate-reason-copy">Ce montant sort de la fourchette chambre autorisée. Indiquez le motif de cette dérogation pour poursuivre la création de la réservation.{selectedRoom.optionalMeal && ` Le ${selectedRoom.optionalMeal.name.toLowerCase()} facultatif (${formatInputMoney(selectedRoom.optionalMeal.price, currency)}) se commande séparément au restaurant.`}</p><label className="reception-rate-reason-field"><span>Motif de la dérogation tarifaire</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required autoFocus placeholder="Ex. accord exceptionnel avec le client" /></label></>}
-      {receptionistBonus > 0 && <><p className="reception-rate-reason-copy">Le bonus est facultatif : cochez-le pour créer une dépense et le débiter de la caisse. Si vous ne le versez pas, indiquez le motif de cette dérogation.</p><label className="reception-checkbox"><input type="checkbox" checked={form.includeReceptionistBonus} onChange={(event) => setForm({ ...form, includeReceptionistBonus: event.target.checked, receptionistBonusReason: event.target.checked ? '' : form.receptionistBonusReason })} /><span>Verser le bonus réceptionniste et le débiter de la caisse comme une dépense ({formatInputMoney(String(receptionistBonus), currency)})</span></label>{!form.includeReceptionistBonus && <label className="reception-rate-reason-field"><span>Motif de la dérogation au bonus</span><input type="text" maxLength={500} value={form.receptionistBonusReason} onChange={(event) => setForm({ ...form, receptionistBonusReason: event.target.value })} required={!form.includeReceptionistBonus} placeholder="Ex. bonus non accordé pour ce séjour" /></label>}</>}
+      {receptionistBonus > 0 && <><p className="reception-rate-reason-copy">Le bonus est facultatif : cochez-le pour l’enregistrer comme montant à verser au réceptionniste. Le versement et la déduction de caisse seront effectués plus tard par la direction. Si vous ne l’accordez pas, indiquez le motif de cette dérogation.</p><label className="reception-checkbox"><input type="checkbox" checked={form.includeReceptionistBonus} onChange={(event) => setForm({ ...form, includeReceptionistBonus: event.target.checked, receptionistBonusReason: event.target.checked ? '' : form.receptionistBonusReason })} /><span>Accorder le bonus logement au réceptionniste ({formatInputMoney(String(receptionistBonus), currency)}) — à verser par la direction</span></label>{!form.includeReceptionistBonus && <label className="reception-rate-reason-field"><span>Motif de la dérogation au bonus</span><input type="text" maxLength={500} value={form.receptionistBonusReason} onChange={(event) => setForm({ ...form, receptionistBonusReason: event.target.value })} required={!form.includeReceptionistBonus} placeholder="Ex. bonus non accordé pour ce séjour" /></label>}</>}
       <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={cancelSpecialRate}>Annuler</button><button type="submit" className="reception-button primary">Valider et créer</button></div>
     </form></div>}
     {availabilityError && <div className="reception-alert is-error" role="alert">{availabilityError}</div>}

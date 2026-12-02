@@ -62,7 +62,7 @@ export default function ShiftReportPrintDialog({
   const summary = report.summary;
   const stayOperations = summary.stayOperations ?? { checkIns: [], checkOuts: [] };
   const generatedAt = formatDateTime(report.createdAt, hotel.timezone);
-  return <div className={styles.backdrop}>
+  return <div className={styles.backdrop} data-shift-report-dialog>
     <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="shift-report-title">
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} onClick={close}>Fermer</button>
@@ -84,7 +84,7 @@ export default function ShiftReportPrintDialog({
         </section>
 
         <section className={styles.metadata}>
-          <div><span>{summary.department === 'BAR_RESTAURANT' ? 'Serveur(e) Bar-Restaurant' : 'Réceptionniste'}</span><strong>{report.user.name}</strong></div>
+          <div><span>{summary.department === 'BAR_RESTAURANT' ? 'Caissier(ère) Bar-Restaurant' : 'Réceptionniste'}</span><strong>{report.user.name}</strong></div>
           <div><span>Début du service</span><strong>{formatDateTime(report.startedAt, hotel.timezone)}</strong></div>
           <div><span>Fin du service</span><strong>{formatDateTime(report.endedAt, hotel.timezone)}</strong></div>
         </section>
@@ -118,12 +118,22 @@ export default function ShiftReportPrintDialog({
         </section>}
 
         {summary.bonuses && <section className={styles.section}>
-          <div className={styles.sectionHeading}><span>BON</span><h2>Bonus r&eacute;ceptionniste d&eacute;duits de la caisse</h2></div>
-          <div className={styles.metrics}><div><span>Total des bonus vers&eacute;s</span><strong>{formatMoney(summary.bonuses.total, hotel.currency)}</strong></div><div><span>Nombre</span><strong>{summary.bonuses.count}</strong></div><div><span>R&eacute;ceptionniste ayant cl&ocirc;tur&eacute; la caisse</span><strong>{summary.bonuses.registeredBy}</strong></div></div>
+          <div className={styles.sectionHeading}><span>BON</span><h2>{summary.bonuses.accrued ? 'Bonus logement à verser au réceptionniste' : 'Bonus réceptionniste déduits de la caisse'}</h2></div>
+          <div className={styles.metrics}><div><span>{summary.bonuses.accrued ? 'Total des bonus à verser' : 'Total des bonus versés'}</span><strong>{formatMoney(summary.bonuses.total, hotel.currency)}</strong></div><div><span>Nombre</span><strong>{summary.bonuses.count}</strong></div><div><span>Réceptionniste</span><strong>{summary.bonuses.registeredBy}</strong></div></div>
           {summary.bonuses.entries?.length ? <table className={styles.table}>
-            <thead><tr><th>R&eacute;servation</th><th>Bonus vers&eacute; &agrave; la r&eacute;ceptionniste</th><th>Date et heure du retrait</th><th>Montant retir&eacute;</th></tr></thead>
+            <thead><tr><th>Réservation</th><th>Bonus {summary.bonuses.accrued ? 'à verser' : 'versé'} au réceptionniste</th><th>{summary.bonuses.accrued ? 'Date de la réservation' : 'Date et heure du versement'}</th><th>Montant {summary.bonuses.accrued ? 'à verser' : 'versé'}</th></tr></thead>
             <tbody>{summary.bonuses.entries.map((entry, index) => <tr key={`${entry.reservationReference}-${entry.createdAt}-${index}`}><td>{entry.reservationReference}</td><td>{entry.recipient}</td><td>{formatDateTime(entry.createdAt, hotel.timezone)}</td><td><strong>{formatMoney(entry.amount, hotel.currency)}</strong></td></tr>)}</tbody>
-          </table> : <p className={styles.empty}>Aucun bonus vers&eacute; pendant ce service.</p>}
+          </table> : <p className={styles.empty}>{summary.bonuses.accrued ? 'Aucun bonus à verser sur ce service.' : 'Aucun bonus versé pendant ce service.'}</p>}
+          {summary.bonuses.accrued && <p className={styles.note}>Ces montants sont des droits acquis sur le service. Le versement au réceptionniste et la déduction de la caisse sont effectués par la direction, avec une trace dans le journal d’audit.</p>}
+        </section>}
+
+        {summary.crossOperations && summary.crossOperations.count > 0 && <section className={styles.section}>
+          <div className={styles.sectionHeading}><span>XOP</span><h2>Opérations réalisées sur des dossiers d’autres réceptionnistes</h2></div>
+          <p className={styles.note}>Ces opérations ont été effectuées par {report.user.name} sur des réservations enregistrées par un autre réceptionniste.</p>
+          <table className={styles.table}>
+            <thead><tr><th>Opération</th><th>Client / réservation</th><th>Chambre</th><th>Enregistré par</th><th>Montant</th><th>Date et heure</th></tr></thead>
+            <tbody>{summary.crossOperations.entries.map((entry, index) => <tr key={`${entry.kind}-${entry.reference}-${entry.at}-${index}`}><td>{entry.label}</td><td>{entry.clientName}<small>{entry.reference}</small></td><td>{entry.roomNumber ?? '—'}</td><td>{entry.registeredBy}</td><td>{entry.amount ? formatMoney(entry.amount, hotel.currency) : '—'}</td><td>{formatDateTime(entry.at, hotel.timezone)}</td></tr>)}</tbody>
+          </table>
         </section>}
         <section className={styles.section}>
           <div className={styles.sectionHeading}><span>02</span><h2>Clients réservés et factures réglées</h2></div>

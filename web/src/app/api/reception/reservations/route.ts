@@ -361,7 +361,6 @@ export async function POST(request: Request) {
       const bonusEntitlement = room && input.stayType === 'OVERNIGHT' && ratePolicy
         ? receptionistBonusEntitlement(rate, ratePolicy.maximum)
         : new Prisma.Decimal(0);
-      const bonusAmount = input.includeReceptionistBonus ? bonusEntitlement : new Prisma.Decimal(0);
       const bonusReason = bonusEntitlement.gt(0) && !input.includeReceptionistBonus
         ? input.receptionistBonusReason!.trim()
         : null;
@@ -384,12 +383,12 @@ export async function POST(request: Request) {
           ? rate
           : rate.mul(nights).toDecimalPlaces(2);
       const totalAmount = accommodationAmount.add(breakfastPrice).toDecimalPlaces(2);
-      if (commissionAmount.gt(0) || bonusAmount.gt(0)) {
+      if (commissionAmount.gt(0)) {
         const [cashMethod, cashSession] = await Promise.all([
           tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
           tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } }),
         ]);
-        if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour débiter la commission ou le bonus.');
+        if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour débiter la commission.');
       }
       if (totalAmount.gt('99999999.99')) {
         throw new AppError(400, 'Le total du séjour dépasse la limite comptable autorisée en XAF.');
@@ -453,22 +452,6 @@ export async function POST(request: Request) {
           reference: reservation.reference,
         } });
       }
-      if (bonusAmount.gt(0)) {
-        const [cashMethod, cashSession] = await Promise.all([
-          tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
-          tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } }),
-        ]);
-        if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour verser le bonus.');
-        await tx.payment.create({ data: {
-          cashSessionId: cashSession.id,
-          paymentMethodId: cashMethod.id,
-          receivedBy: scope.userId,
-          idempotencyKey: `BONUS-${reservation.id}`,
-          amount: bonusAmount.neg(),
-          description: `Bonus reception ${reservation.reference} | Destinataire: ${scope.name}`,
-          reference: reservation.reference,
-        } });
-      }
       if (input.includeBreakfast && room && breakfastItem?.active) {
         const restaurantUsers = await tx.user.findMany({ where: { active: true, role: { code: { in: ['BAR_SERVER', 'RESTAURANT_MANAGER'] } } }, select: { id: true } });
         if (restaurantUsers.length) {
@@ -504,7 +487,7 @@ export async function POST(request: Request) {
             breakfastAmount: breakfastPrice.toFixed(2),
             commissionDeductedFromCash: commissionAmount.toFixed(2),
             receptionistBonusEntitlement: bonusEntitlement.toFixed(2),
-            receptionistBonusDeductedFromCash: bonusAmount.toFixed(2),
+            receptionistBonusToSettleByManagement: input.includeReceptionistBonus && bonusEntitlement.gt(0) ? bonusEntitlement.toFixed(2) : '0.00',
             receptionistBonusReason: bonusReason,
             folioTotalAmount: totalAmount.toFixed(2),
           },

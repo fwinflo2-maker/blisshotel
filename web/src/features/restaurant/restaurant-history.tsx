@@ -125,7 +125,7 @@ export default function RestaurantHistory() {
 
   return <div className={styles.workspace}>
     <header className={styles.heading}>
-      <div><p>PERSONNEL · BAR-RESTAURANT</p><h2>Historique du service Bar-Restaurant</h2><span>Commandes, encaissements, caisses, stocks et opérations attribués à chaque serveur ou serveuse.</span></div>
+      <div><p>PERSONNEL · BAR-RESTAURANT</p><h2>Historique du service Bar-Restaurant</h2><span>Commandes, encaissements, caisses, stocks et opérations attribués à chaque caissier(ère).</span></div>
       <ClipboardList size={21} />
     </header>
     <form className={styles.filters} onSubmit={applyFilters}>

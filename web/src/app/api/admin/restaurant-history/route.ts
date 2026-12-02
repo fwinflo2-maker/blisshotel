@@ -131,7 +131,7 @@ export async function GET(request: Request) {
       name: person.name,
       email: person.email,
       active: person.active,
-      role: person.role?.code === 'RESTAURANT_MANAGER' ? 'Responsable Restaurant & Bar' : 'Serveur(e) Bar-Restaurant',
+      role: person.role?.code === 'RESTAURANT_MANAGER' ? 'Responsable Restaurant & Bar' : 'Caissier(ère) Bar-Restaurant',
       orders: orderCounts.get(person.id) ?? 0,
       sales: (salesByStaff.get(person.id) ?? new Prisma.Decimal(0)).toFixed(2),
       collections: collectionCounts.get(person.id) ?? 0,

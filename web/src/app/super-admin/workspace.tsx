@@ -17,12 +17,14 @@ import MyRooms from '@/features/rooms/my-rooms';
 import HotelAdminPermissions from '@/features/rooms/hotel-admin-permissions';
 import { hotelCurrencies, hotelCurrencyLabels, type HotelCurrency } from '@/features/hotel/currency';
 import HistoricalReservationForm from '@/features/super-admin/historical-reservation-form';
+import DangerZoneSection from '@/features/danger-zone/danger-zone';
+import UserAvatar from '@/components/user-avatar';
 import ReceptionHistory from '@/features/reception-history/reception-history';
 import RestaurantHistory from '@/features/restaurant/restaurant-history';
 import { useRouter } from 'next/navigation';
 import './super-admin.css';
 
-type Section = 'overview' | 'clients' | 'users' | 'inventory' | 'room-assignments' | 'admin-permissions' | 'my-rooms' | 'roles' | 'settings' | 'audit' | 'reception-cancellations' | 'shift-reports' | 'diagnostics' | 'security' | 'historical-reservations' | 'reception-history' | 'restaurant-history';
+type Section = 'overview' | 'clients' | 'users' | 'inventory' | 'room-assignments' | 'admin-permissions' | 'my-rooms' | 'roles' | 'settings' | 'audit' | 'reception-cancellations' | 'shift-reports' | 'diagnostics' | 'security' | 'danger' | 'historical-reservations' | 'reception-history' | 'restaurant-history';
 type Audience = 'platform' | 'owner' | 'hotel-admin';
 type User = { id: string; email: string; name: string; active: boolean; platformAdmin: boolean; lastLoginAt: string | null; createdAt: string; role: { code: string; name: string } | null };
 type StaffActivity = {
@@ -76,7 +78,8 @@ const menu: { id: Section; label: string; icon: typeof LayoutDashboard; group: s
   { id: 'audit', label: 'Journal d’audit', icon: ClipboardList, group: 'Sécurité' },
   { id: 'reception-cancellations', label: 'Annulations Réception', icon: ClipboardList, group: 'Sécurité' },
   { id: 'shift-reports', label: 'Rapports de service', icon: FileText, group: 'Sécurité' },
-  { id: 'diagnostics', label: 'Diagnostic', icon: Activity, group: 'Sécurité' }
+  { id: 'diagnostics', label: 'Diagnostic', icon: Activity, group: 'Sécurité' },
+  { id: 'danger', label: 'Zone danger', icon: ShieldAlert, group: 'Sécurité' }
 ];
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -414,7 +417,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform', showA
           ))}
         </nav>
         <div className="sa-sidebar-foot">
-          <div className="sa-profile"><span className="sa-avatar">{name.slice(0, 1).toUpperCase()}</span><span><strong>{name}</strong><small>{isOwnerWorkspace ? 'Propriétaire' : isHotelAdminWorkspace ? 'Administrateur Hôtel' : 'Super Administrateur'}</small></span></div>
+          <div className="sa-profile"><UserAvatar userId="me" name={name} size={32} /><span><strong>{name}</strong><small>{isOwnerWorkspace ? 'Propriétaire' : isHotelAdminWorkspace ? 'Administrateur Hôtel' : 'Super Administrateur'}</small></span></div>
           <ProfileLauncher name={name} canEditName={!isHotelAdminWorkspace} className="sa-profile-launcher" />
           <button className="sa-logout" onClick={logout}><LogOut size={16} />Déconnexion</button>
         </div>
@@ -468,6 +471,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform', showA
             page={receptionCancellationsPage}
             changePage={(page) => void runAction(() => loadReceptionCancellations(page))}
           />}
+          {section === 'danger' && !isHotelAdminWorkspace && <DangerZoneSection />}
           {section === 'diagnostics' && !isOwnerWorkspace && <DiagnosticsSection data={overview} />}
           {section === 'security' && !isOwnerWorkspace && <SecuritySection overview={overview} sessions={activeSessions} revoke={async (user) => {
             if (!window.confirm(`Révoquer toutes les sessions de ${user.name} ?`)) return;

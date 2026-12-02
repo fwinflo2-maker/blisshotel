@@ -1,8 +1,8 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserRound, X } from 'lucide-react';
+import { Trash2, Upload, UserRound, X } from 'lucide-react';
 import styles from './profile-settings.module.css';
 
 async function send(url: string, method: string, body: unknown) {
@@ -25,8 +25,44 @@ export function ProfileForms({ name, only }: { name: string; only?: 'name' | 'pa
   const [lastName, setLastName] = useState(initial.lastName);
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' });
   const [busy, setBusy] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarVersion, setAvatarVersion] = useState(0);
+  const [avatarError, setAvatarError] = useState('');
+  const avatarInput = useRef<HTMLInputElement>(null);
   const [nameMsg, setNameMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function uploadAvatar(file: File) {
+    setAvatarBusy(true);
+    setAvatarError('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await fetch('/api/users/me/avatar', { method: 'POST', body });
+      const data = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error ?? 'Envoi de la photo impossible.');
+      setAvatarVersion((value) => value + 1);
+    } catch (reason) {
+      setAvatarError(reason instanceof Error ? reason.message : 'Envoi de la photo impossible.');
+    } finally {
+      setAvatarBusy(false);
+      if (avatarInput.current) avatarInput.current.value = '';
+    }
+  }
+
+  async function removeAvatar() {
+    setAvatarBusy(true);
+    setAvatarError('');
+    try {
+      const response = await fetch('/api/users/me/avatar', { method: 'DELETE' });
+      if (!response.ok) throw new Error('Suppression impossible.');
+      setAvatarVersion((value) => value + 1);
+    } catch (reason) {
+      setAvatarError(reason instanceof Error ? reason.message : 'Suppression impossible.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
 
   async function saveName(event: FormEvent) {
     event.preventDefault();
@@ -55,6 +91,19 @@ export function ProfileForms({ name, only }: { name: string; only?: 'name' | 'pa
   }
 
   return <div className={styles.forms}>
+    <section className={styles.card}>
+      <h3>Photo de profil</h3>
+      <div className={styles.avatarRow}>
+        <img key={avatarVersion} src={`/api/users/me/avatar?v=${avatarVersion}`} alt="Ma photo de profil" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+        <div className={styles.avatarActions}>
+          <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAvatar(file); }} />
+          <button type="button" disabled={avatarBusy} onClick={() => avatarInput.current?.click()}><Upload size={14} />{avatarBusy ? 'Envoi…' : 'Changer la photo'}</button>
+          <button type="button" className={styles.danger} disabled={avatarBusy} onClick={() => void removeAvatar()}><Trash2 size={14} />Retirer</button>
+        </div>
+      </div>
+      <p className={styles.note}>JPG, PNG ou WebP · 2 Mo maximum. Visible par l’équipe sur les dashboards.</p>
+      {avatarError && <p className={styles.err} role="alert">{avatarError}</p>}
+    </section>
     {only !== 'password' && <form className={styles.card} onSubmit={saveName}>
       <h3>Mes informations</h3>
       <label><span>Prénom</span><input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={78} required autoComplete="given-name" /></label>

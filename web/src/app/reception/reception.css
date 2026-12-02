@@ -379,10 +379,14 @@
 }
 @page { size: A4 portrait; margin: 14mm 16mm; }
 @media print {
+  .reception-shell > *:not(.reception-modal-backdrop):not([data-shift-report-dialog]) { display: none !important; }
+  .reception-modal-backdrop:not(.reception-invoice-backdrop):not(:has(> .reception-receipt)):not(:has([data-shift-report-print])) { display: none !important; }
+  .reception-shell:has(.reception-invoice-backdrop) .reception-modal-backdrop:not(.reception-invoice-backdrop):not(:has([data-shift-report-print])) { display: none !important; }
   body * { visibility: hidden !important; }
   .reception-receipt, .reception-receipt *,
-  .reception-invoice-backdrop, .reception-invoice-backdrop * { visibility: visible !important; }
-  .reception-modal-backdrop { position: fixed; inset: 0; display: block; padding: 0; background: #fff; }
+  .reception-invoice-backdrop, .reception-invoice-backdrop *,
+  [data-shift-report-dialog], [data-shift-report-dialog] * { visibility: visible !important; }
+  .reception-modal-backdrop { position: static; display: block; width: 100%; padding: 0; background: #fff; }
   .reception-receipt { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; max-height: none; overflow: visible; border: 0; box-shadow: none; }
   .reception-receipt .reception-modal-actions, .reception-receipt .reception-icon-button { display: none; }
   .reception-invoice-dialog { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; box-shadow: none; }

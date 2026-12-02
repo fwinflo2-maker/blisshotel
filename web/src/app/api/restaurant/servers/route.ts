@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Un compte utilise déjà cette adresse e-mail.' }, { status: 409 });
     }
     const role = await db.role.findFirst({ where: { code: 'BAR_SERVER' }, select: { id: true } });
-    if (!role) throw new AppError(503, 'Le rôle Serveur(e) Bar-Restaurant n’est pas configuré.');
+    if (!role) throw new AppError(503, 'Le rôle Caissier(ère) Bar-Restaurant n’est pas configuré.');
 
     const bcrypt = await import('bcryptjs');
     const passwordHash = await bcrypt.hash(password, 12);

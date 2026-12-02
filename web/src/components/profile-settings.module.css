@@ -16,3 +16,10 @@
 .note { margin: 0; font-size: 12px; opacity: .75; }
 .ok { margin: 0; font-size: 13px; color: #1b7f4b; }
 .err { margin: 0; font-size: 13px; color: #c0392b; }
+.avatarRow { display: flex; align-items: center; gap: 14px; }
+.avatarRow img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(128,128,128,.35); background: #eef1f4; }
+.avatarActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.avatarActions button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.avatarActions button:hover:not(:disabled) { background: rgba(128,128,128,.12); }
+.avatarActions button.danger { color: #c0392b; border-color: rgba(192,57,43,.4); }
+.avatarActions button:disabled { opacity: .6; cursor: wait; }

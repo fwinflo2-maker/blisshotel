@@ -23,8 +23,12 @@ export type ShiftReport = {
       checkOuts: number;
     };
     stayOperations?: {
-      checkIns: { reference: string; clientName: string; roomNumber: string | null; recordedAt: string }[];
-      checkOuts: { reference: string; clientName: string; roomNumber: string | null; recordedAt: string }[];
+      checkIns: { reference: string; clientName: string; roomNumber: string | null; recordedAt: string; registeredBy?: string; ownReservation?: boolean }[];
+      checkOuts: { reference: string; clientName: string; roomNumber: string | null; recordedAt: string; registeredBy?: string; ownReservation?: boolean }[];
+    };
+    crossOperations?: {
+      count: number;
+      entries: { kind: string; label: string; reference: string; clientName: string; roomNumber: string | null; registeredBy: string; amount: string | null; at: string }[];
     };
     reservations?: {
       reservationsCount: number;
@@ -43,7 +47,7 @@ export type ShiftReport = {
       byMethod: { code: string; name: string; amount: string }[];
     };
     commissions?: { count: number; total: string; registeredBy: string; entries?: { reservationReference: string; personName?: string; phone?: string | null; amount: string; createdAt: string }[] };
-    bonuses?: { count: number; total: string; registeredBy: string; entries?: { reservationReference: string; recipient: string; amount: string; createdAt: string }[] };
+    bonuses?: { count: number; total: string; registeredBy: string; accrued?: boolean; entries?: { reservationReference: string; recipient: string; amount: string; createdAt: string }[] };
     cash: {
       openingAmount: string;
       cashReceived: string;

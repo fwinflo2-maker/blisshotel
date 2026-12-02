@@ -1,0 +1,109 @@
+.zone {
+  display: grid;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: #b3392f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.head h2 { margin: 0 0 8px; font-size: 20px; color: #1d2f42; }
+.head p { margin: 0; color: #64748b; font-size: 13px; max-width: 720px; }
+
+.panel {
+  display: grid;
+  gap: 14px;
+}
+
+.block {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.block h3 { margin: 0; font-size: 15px; color: #1d2f42; }
+
+.hint { margin: 0; color: #64748b; font-size: 12px; }
+.hint code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+
+.danger { border-color: #f3c1bc; background: #fff8f7; }
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+.list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.list li span { display: grid; gap: 2px; }
+.list li small { color: #64748b; font-size: 11px; }
+
+.link {
+  color: #2f6da3;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover { text-decoration: underline; }
+
+.actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #2f6da3;
+  border-radius: 8px;
+  background: #2f6da3;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled { opacity: .55; cursor: default; }
+
+.dangerButton {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid #b3392f;
+  border-radius: 8px;
+  background: #b3392f;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dangerButton:disabled { opacity: .45; cursor: default; }
+
+.confirm { display: grid; gap: 6px; color: #42556b; font-size: 12px; font-weight: 600; max-width: 340px; }
+
+.confirm input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cbd6e0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.error { margin: 0; color: #b3392f; font-size: 12px; font-weight: 600; }
+.notice { margin: 0; color: #1c7a3d; font-size: 12px; font-weight: 600; }

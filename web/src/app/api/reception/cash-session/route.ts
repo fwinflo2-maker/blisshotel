@@ -8,8 +8,10 @@ import { hotelConfiguration } from '@/server/hotel';
 import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '@/server/reception';
 import { shiftReportInclude } from '@/server/shift-reports';
 import { calculateCashDrawer } from '@/features/shift-reports/domain';
+import { nightlyRatePolicy } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
 import { receptionAuditActions } from '@/server/reception-audit';
+import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
 import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
@@ -77,7 +79,7 @@ const sessionInclude = {
     include: {
       paymentMethod: { select: { code: true, name: true } },
       client: { select: { name: true, phone: true } },
-      folio: { include: { reservation: { select: { reference: true, client: { select: { name: true } } } } } },
+      folio: { include: { reservation: { select: { reference: true, createdBy: true, createdByName: true, client: { select: { name: true } } } } } },
     },
   },
 } satisfies Prisma.CashSessionInclude;
@@ -253,18 +255,28 @@ export async function PATCH(request: Request) {
           reservation: {
             select: {
               reference: true,
+              createdBy: true,
+              createdByName: true,
               client: { select: { name: true } },
               room: { select: { number: true } },
             },
           },
         },
       });
+      const stayEvent = (stay: (typeof stayActivity)[number], recordedAt: Date) => ({
+        reference: stay.reservation.reference,
+        clientName: stay.reservation.client.name,
+        roomNumber: stay.reservation.room?.number ?? null,
+        recordedAt: recordedAt.toISOString(),
+        registeredBy: stay.reservation.createdByName ?? 'Réceptionniste',
+        ownReservation: stay.reservation.createdBy === scope.userId,
+      });
       const checkInEvents = stayActivity
         .filter((stay) => stay.checkedInBy === scope.userId && stay.checkInRecordedAt)
-        .map((stay) => ({ reference: stay.reservation.reference, clientName: stay.reservation.client.name, roomNumber: stay.reservation.room?.number ?? null, recordedAt: stay.checkInRecordedAt!.toISOString() }));
+        .map((stay) => stayEvent(stay, stay.checkInRecordedAt!));
       const checkOutEvents = stayActivity
         .filter((stay) => stay.checkedOutBy === scope.userId && stay.checkOutRecordedAt)
-        .map((stay) => ({ reference: stay.reservation.reference, clientName: stay.reservation.client.name, roomNumber: stay.reservation.room?.number ?? null, recordedAt: stay.checkOutRecordedAt!.toISOString() }));
+        .map((stay) => stayEvent(stay, stay.checkOutRecordedAt!));
       const [roomStatuses, housekeepingStatuses, openFolios] = await Promise.all([
         tx.room.groupBy({ by: ['status'], _count: { _all: true } }),
         tx.room.groupBy({ by: ['housekeepingStatus'], _count: { _all: true } }),
@@ -281,8 +293,6 @@ export async function PATCH(request: Request) {
       const totalPayments = clientPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
       const commissionPayments = current.payments.filter((payment) => payment.description?.startsWith('Commission réservation'));
       const commissionsTotal = commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));
-      const bonusPayments = current.payments.filter((payment) => payment.description?.startsWith('Bonus reception'));
-      const bonusesTotal = bonusPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));
       const commissionEntries = commissionPayments.map((payment) => ({
         personName: payment.client?.name ?? payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/)?.[1] ?? 'Bénéficiaire non renseigné',
         phone: payment.client?.phone ?? payment.description?.match(/Bénéficiaire: (.*?) · Tél: (.*)$/)?.[2] ?? null,
@@ -290,12 +300,40 @@ export async function PATCH(request: Request) {
         amount: payment.amount.abs().toFixed(2),
         createdAt: payment.createdAt.toISOString(),
       }));
-      const bonusEntries = bonusPayments.map((payment) => ({
-        reservationReference: payment.reference ?? 'Réservation',
-        recipient: payment.description?.split('Destinataire: ')[1] ?? scope.name,
-        amount: payment.amount.abs().toFixed(2),
-        createdAt: payment.createdAt.toISOString(),
-      }));
+      const bonusReservations = await tx.reservation.findMany({
+        where: {
+          createdBy: scope.userId,
+          createdAt: { gte: current.openedAt, lte: closedAt },
+          stayType: 'OVERNIGHT',
+          status: { not: 'CANCELLED' },
+          receptionistBonusEligible: true,
+          roomId: { not: null },
+        },
+        select: {
+          reference: true,
+          createdAt: true,
+          nightlyRate: true,
+          room: { select: { nightlyRateMin: true, nightlyRateMax: true, category: { select: { nightlyRate: true } } } },
+        },
+      });
+      const bonusEntries = bonusReservations.map((reservation) => {
+        const policyMaximum = reservation.room
+          ? nightlyRatePolicy(
+            (reservation.room.nightlyRateMin ?? reservation.room.category.nightlyRate).toFixed(2),
+            (reservation.room.nightlyRateMax ?? reservation.room.category.nightlyRate).toFixed(2),
+          ).maximum
+          : null;
+        const amount = policyMaximum
+          ? new Prisma.Decimal(receptionistBonusEntitlement(reservation.nightlyRate, policyMaximum))
+          : new Prisma.Decimal(0);
+        return {
+          reservationReference: reservation.reference,
+          recipient: scope.name,
+          amount: amount.toFixed(2),
+          createdAt: reservation.createdAt.toISOString(),
+        };
+      }).filter((entry) => Number(entry.amount) > 0);
+      const bonusesTotal = bonusEntries.reduce((sum, entry) => sum.add(entry.amount), new Prisma.Decimal(0));
       const paymentsByMethod = new Map<string, { name: string; amount: Prisma.Decimal }>();
       for (const payment of clientPayments) {
         const method = paymentsByMethod.get(payment.paymentMethod.code) ?? {
@@ -305,7 +343,7 @@ export async function PATCH(request: Request) {
         method.amount = method.amount.add(payment.amount);
         paymentsByMethod.set(payment.paymentMethod.code, method);
       }
-      const totalExpenses = expenses.reduce((sum, expense) => sum.add(expense.amountDecimal), new Prisma.Decimal(0)).add(commissionsTotal).add(bonusesTotal);
+      const totalExpenses = expenses.reduce((sum, expense) => sum.add(expense.amountDecimal), new Prisma.Decimal(0)).add(commissionsTotal);
       const restaurantOrders = await tx.restaurantOrder.findMany({
         where: { confirmedAt: { gte: current.openedAt, lte: closedAt }, status: { not: 'REJECTED' } },
         include: { lines: { select: { category: true, lineTotal: true } } },
@@ -390,6 +428,60 @@ export async function PATCH(request: Request) {
           settledAt: payment.createdAt,
         });
       }
+      const delegatedLabels: Record<string, string> = {
+        RECEPTION_RESERVATION_UPDATE: 'Modification de réservation',
+        RECEPTION_RESERVATION_CONFIRM: 'Confirmation de réservation',
+        RECEPTION_RESERVATION_CANCEL: 'Annulation de réservation',
+        RECEPTION_STAY_EXTEND: 'Prolongation de séjour',
+        RECEPTION_ROOM_MOVE: 'Changement de chambre',
+        RECEPTION_STAY_OCCUPANTS_UPDATE: 'Mise à jour des occupants',
+        RECEPTION_STAY_REACTIVATE: 'Réactivation de séjour',
+      };
+      const delegatedAuditOps = await tx.auditLog.findMany({
+        where: {
+          actorId: scope.userId,
+          result: 'SUCCESS',
+          action: { in: Object.keys(delegatedLabels) },
+          createdAt: { gte: current.openedAt, lte: closedAt },
+        },
+        select: { action: true, targetId: true, createdAt: true },
+      });
+      const delegatedReservationIds = [...new Set(delegatedAuditOps.map((op) => op.targetId).filter((id): id is string => Boolean(id)))];
+      const delegatedReservations = delegatedReservationIds.length
+        ? await tx.reservation.findMany({
+          where: { id: { in: delegatedReservationIds } },
+          select: { id: true, reference: true, createdBy: true, createdByName: true, client: { select: { name: true } } },
+        })
+        : [];
+      const delegatedById = new Map(delegatedReservations.map((reservation) => [reservation.id, reservation]));
+      const crossOperations = [
+        ...checkInEvents.filter((event) => !event.ownReservation).map((event) => ({
+          kind: 'CHECK_IN', label: 'Check-in', reference: event.reference, clientName: event.clientName,
+          roomNumber: event.roomNumber, registeredBy: event.registeredBy, amount: null, at: event.recordedAt,
+        })),
+        ...checkOutEvents.filter((event) => !event.ownReservation).map((event) => ({
+          kind: 'CHECK_OUT', label: 'Check-out', reference: event.reference, clientName: event.clientName,
+          roomNumber: event.roomNumber, registeredBy: event.registeredBy, amount: null, at: event.recordedAt,
+        })),
+        ...clientPayments
+          .filter((payment) => payment.folio?.reservation?.createdBy && payment.folio.reservation.createdBy !== scope.userId)
+          .map((payment) => ({
+            kind: 'PAYMENT', label: 'Encaissement', reference: payment.folio!.reservation!.reference,
+            clientName: payment.folio!.reservation!.client?.name ?? payment.client?.name ?? 'Client',
+            roomNumber: null, registeredBy: payment.folio!.reservation!.createdByName ?? 'Réceptionniste',
+            amount: payment.amount.toFixed(2), at: payment.createdAt.toISOString(),
+          })),
+        ...delegatedAuditOps.flatMap((op) => {
+          const reservation = op.targetId ? delegatedById.get(op.targetId) : undefined;
+          if (!reservation || reservation.createdBy === scope.userId) return [];
+          return [{
+            kind: 'RESERVATION', label: delegatedLabels[op.action] ?? 'Opération sur réservation',
+            reference: reservation.reference, clientName: reservation.client.name,
+            roomNumber: null, registeredBy: reservation.createdByName ?? 'Réceptionniste',
+            amount: null, at: op.createdAt.toISOString(),
+          }];
+        }),
+      ];
       const restaurantTotals = restaurantOrders.reduce((totals, order) => {
         totals.total = totals.total.add(order.totalAmount);
         for (const line of order.lines) {
@@ -441,7 +533,8 @@ export async function PATCH(request: Request) {
           registeredBy: scope.name,
           entries: commissionEntries,
         },
-        bonuses: { count: bonusPayments.length, total: bonusesTotal.toFixed(2), registeredBy: scope.name, entries: bonusEntries },
+        bonuses: { count: bonusEntries.length, total: bonusesTotal.toFixed(2), registeredBy: scope.name, accrued: true, entries: bonusEntries },
+        crossOperations: { count: crossOperations.length, entries: crossOperations },
         cash: {
           openingAmount: current.openingAmount.toFixed(2),
           cashReceived: cashPayments.toFixed(2),
