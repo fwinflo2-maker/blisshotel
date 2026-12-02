@@ -91,6 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         }
         const updated = await tx.reservation.update({ where: { id }, data: { status: 'CANCELLED' } });
         if (folio) {
+          await tx.folioLine.deleteMany({ where: { folioId: folio.id } });
           await tx.folio.update({
             where: { id: folio.id },
             data: { status: 'CLOSED', closedAt: new Date() },

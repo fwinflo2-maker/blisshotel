@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     });
 
     const items = folios
-      .filter((folio) => folio.reservation)
+      .filter((folio) => folio.reservation && folio.reservation.status !== 'CANCELLED')
       .map((folio) => {
         const totals = folioTotals(folio);
         const paymentStatus = totals.balance.gt(0)
