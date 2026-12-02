@@ -1380,6 +1380,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             currency={configuration.currency}
             timezone={configuration.timezone}
             checkOutTime={configuration.checkOutTime}
+            today={overview?.today}
           />}
           {section === 'stays' && <StaysSection
             overview={overview}
@@ -1684,7 +1685,7 @@ function receptionActionLabel(action: string) {
   return labels[action] ?? 'Opération réception';
 }
 
-function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomIds, availabilityError, form, setForm, newClientForm, setNewClientForm, newClientScan, setNewClientScan, createClient, canCreateClient, permissions, search, setSearch, submitSearch, filters, setFilters, create, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move, currency, timezone, checkOutTime }: {
+function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomIds, availabilityError, form, setForm, newClientForm, setNewClientForm, newClientScan, setNewClientScan, createClient, canCreateClient, permissions, search, setSearch, submitSearch, filters, setFilters, create, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move, currency, timezone, checkOutTime, today }: {
   data: Reservation[];
   clients: Client[];
   rooms: Room[];
@@ -1720,6 +1721,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
   currency: string;
   timezone: string;
   checkOutTime: string | null;
+  today?: string;
 }) {
   const [rateReasonDialogOpen, setRateReasonDialogOpen] = useState(false);
   const [showInlineClientForm, setShowInlineClientForm] = useState(false);
@@ -1789,7 +1791,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
         </div>}
       </div>}
       <label><span>Type de séjour</span><select value={form.stayType} onChange={(event) => setForm({ ...form, stayType: event.target.value as 'SIESTA' | 'OVERNIGHT', checkInTime: event.target.value === 'SIESTA' ? '' : form.checkInTime, roomId: '', agreedRate: '', rateReason: '', includeBreakfast: false, includeCommission: false, includeReceptionistBonus: false, receptionistBonusReason: '', commissionRecipientName: '', commissionRecipientPhone: '' })}><option value="OVERNIGHT">Nuitée(s)</option><option value="SIESTA">Sieste · durée fixe 3 h 30</option></select></label>
-      <label><span>Date d’arrivée</span><input type="date" value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /></label>
+      <label><span>Date d’arrivée</span><input type="date" min={today ? addDays(today, -7) : undefined} value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>Jusqu’à 7 jours dans le passé pour enregistrer un client déjà arrivé.</small></label>
       {form.stayType === 'OVERNIGHT'
         ? <label><span>Date de départ</span><input type="date" value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>Arrivée à l’heure souhaitée ; départ à {checkOutTime ?? '12:00'} ({timezone}).</small></label>
         : <label><span>Heure prévue d’arrivée ({timezone})</span><input type="time" value={form.checkInTime} onChange={(event) => setForm({ ...form, checkInTime: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>La durée réelle de 3 h 30 commencera au check-in, selon l’heure du serveur.</small></label>}

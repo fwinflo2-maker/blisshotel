@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { ProfileLauncher } from '@/components/profile-settings';
-import { Banknote, Building2, CalendarDays, ChartNoAxesCombined, Download, FileText, LayoutDashboard, LogOut, PackageOpen, Printer, ReceiptText, RefreshCw, Utensils, Wallet } from 'lucide-react';
+import { Banknote, Building2, CalendarDays, ChartNoAxesCombined, Download, FileText, LayoutDashboard, LogOut, PackageOpen, Printer, ReceiptText, RefreshCw, TrendingUp, Utensils, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { CockpitBars } from '@/components/cockpit-charts';
@@ -29,9 +29,10 @@ type AccountingData = {
 
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-type AccountingSection = 'overview' | 'receivables' | 'payments' | 'expenses' | 'restaurant' | 'inventory' | 'clients' | 'shift-reports';
+type AccountingSection = 'overview' | 'stats' | 'receivables' | 'payments' | 'expenses' | 'restaurant' | 'inventory' | 'clients' | 'shift-reports';
 const sectionMeta: Record<AccountingSection, { title: string; subtitle: string }> = {
   overview: { title: 'Vue d’ensemble comptable', subtitle: 'Encaissements, factures, dépenses et résultat estimé de la période.' },
+  stats: { title: 'Statistiques hôtelières', subtitle: 'Occupation, tarifs moyens, encaissements, créances et mix des paiements.' },
   receivables: { title: 'Créances clients', subtitle: 'Ancienneté des soldes ouverts sur les folios.' },
   payments: { title: 'Paiements & caisses', subtitle: 'Encaissements récents et clôtures de caisse de la période.' },
   expenses: { title: 'Dépenses', subtitle: 'Dépenses signalées par la réception sur la période.' },
@@ -42,6 +43,7 @@ const sectionMeta: Record<AccountingSection, { title: string; subtitle: string }
 };
 const navItems: { id: AccountingSection; href: string; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', href: '/comptabilite', label: 'Vue d’ensemble', icon: LayoutDashboard },
+  { id: 'stats', href: '/comptabilite/statistiques', label: 'Statistiques', icon: TrendingUp },
   { id: 'receivables', href: '/comptabilite/creances', label: 'Créances clients', icon: ChartNoAxesCombined },
   { id: 'payments', href: '/comptabilite/paiements', label: 'Paiements & caisses', icon: Banknote },
   { id: 'expenses', href: '/comptabilite/depenses', label: 'Dépenses', icon: ReceiptText },
@@ -172,6 +174,7 @@ export default function AccountingWorkspace({ name, section = 'overview' }: { na
         </> : <p className="accounting-empty">Aucune boisson n’est enregistrée dans la carte du bar-restaurant.</p>}
       </section></>}
       <p className="accounting-note">Les dépenses déclarées à la clôture des services alimentent cette vue comptable et les dépenses en espèces sont déduites du théorique de caisse. Le rapprochement bancaire reste à configurer.</p></>}
+      {section === 'stats' && <section className="accounting-panel"><HotelStatsPanel /></section>}
       {section === 'clients' && <section id="accounting-clients" className="accounting-panel accounting-clients-panel"><div className="accounting-panel-title"><div><p>FICHES CLIENTS & HISTORIQUE</p><h2>Clients et séjours</h2></div><Building2 size={19} /></div><OwnerClientRecords /></section>}
       {section === 'shift-reports' && <ShiftReportsWorkspace />}
      </section>

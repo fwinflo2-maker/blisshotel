@@ -258,9 +258,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           `${checkOutDate.toISOString().slice(0, 10)}T${configuration.checkOutTime}`,
           configuration.timezone,
         );
-      if ((before.stayType === 'OVERNIGHT' && (!nights || nights > 365))
-        || hotelDateKey(new Date(), configuration.timezone) > checkInDate.toISOString().slice(0, 10)) {
-        throw new AppError(400, 'La période doit durer de 1 à 365 nuits et ne peut pas commencer dans le passé.');
+      const checkInKey = checkInDate.toISOString().slice(0, 10);
+      const beforeCheckInKey = before.checkInDate.toISOString().slice(0, 10);
+      const todayKey = hotelDateKey(new Date(), configuration.timezone);
+      // Même fenêtre qu'à la création : jusqu'à 7 jours dans le passé, et seulement
+      // si la date d'arrivée est réellement déplacée (les anciens séjours restent modifiables).
+      const earliestCheckIn = new Date(Date.parse(`${todayKey}T00:00:00.000Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+      const checkInMovedTooFar = checkInKey !== beforeCheckInKey && checkInKey < earliestCheckIn;
+      if ((before.stayType === 'OVERNIGHT' && (!nights || nights > 365)) || checkInMovedTooFar) {
+        throw new AppError(400, 'La période doit durer de 1 à 365 nuits et l’arrivée ne peut pas remonter à plus d’une semaine.');
       }
       if (plannedCheckOutAt <= plannedCheckInAt) throw new AppError(400, 'Les heures configurées produisent une période invalide.');
 

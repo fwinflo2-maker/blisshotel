@@ -231,6 +231,8 @@ export async function POST(request: Request) {
     }
     const checkInDate = parseDateOnly(input.checkInDate);
     const today = hotelDateKey(new Date(), configuration.timezone);
+    // Le réceptionniste peut enregistrer une arrivée jusqu'à 7 jours dans le passé.
+    const earliestCheckIn = new Date(Date.parse(`${today}T00:00:00.000Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
     let checkOutDate: Date;
     let plannedCheckInAt: Date;
     let plannedCheckOutAt: Date;
@@ -245,7 +247,7 @@ export async function POST(request: Request) {
       nights = countNights(checkInDate, checkOutDate);
       plannedCheckInAt = parseHotelDateTime(`${input.checkInDate}T${configuration.checkOutTime}`, configuration.timezone);
       plannedCheckOutAt = parseHotelDateTime(`${input.checkOutDate}T${configuration.checkOutTime}`, configuration.timezone);
-      if (!nights || nights > 365 || input.checkInDate < today || plannedCheckOutAt <= plannedCheckInAt) {
+      if (!nights || nights > 365 || input.checkInDate < earliestCheckIn || plannedCheckOutAt <= plannedCheckInAt) {
         return NextResponse.json({ error: 'La période doit durer de 1 à 365 nuits et ses horaires doivent être valides.' }, { status: 400 });
       }
     } else {

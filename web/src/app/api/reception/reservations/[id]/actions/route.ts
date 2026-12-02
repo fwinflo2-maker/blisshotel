@@ -124,7 +124,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         }
 
         const recordedAt = new Date();
-        const actualCheckInAt = correctedArrival ? new Date(correctedArrival) : recordedAt;
+        // Arrivée enregistrée avec du retard (date dans les 7 derniers jours) :
+        // l'heure réelle déclarée est l'heure d'arrivée planifiée, dans le passé.
+        const backdated = checkInDate < today;
+        const actualCheckInAt = correctedArrival
+          ? new Date(correctedArrival)
+          : backdated && reservation.plannedCheckInAt
+            ? reservation.plannedCheckInAt
+            : recordedAt;
         const actualDate = hotelDateKey(actualCheckInAt, configuration.timezone);
         if (actualCheckInAt > recordedAt || actualDate !== checkInDate) {
           throw new AppError(400, 'L’heure réelle d’arrivée doit être passée et correspondre à la date prévue.');

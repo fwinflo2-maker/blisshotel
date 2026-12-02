@@ -9,9 +9,10 @@ import { isSqliteProvider } from '@/server/sql-compat';
 
 /**
  * Archive complète des données métier au format ZIP (un JSON par table +
- * manifeste). Les comptes, rôles, permissions et la configuration de base ne
- * sont jamais effacés par la zone danger : ils restent nécessaires pour utiliser
- * l'application et sont de toute façon présents dans l'archive exportée.
+ * manifeste). Les comptes, rôles, permissions, configuration de base et chambres
+ * (catégories et prix) ne sont jamais effacés par la zone danger : ils restent
+ * nécessaires pour utiliser l'application. Seules les données métier figurent
+ * dans l'archive exportée.
  */
 
 const ARCHIVE_DIR = path.join(process.cwd(), 'data', 'archives');
@@ -19,7 +20,7 @@ const ARCHIVE_FORMAT = 1;
 
 const BUSINESS_MODELS = [
   'auditLog', 'notification', 'chatConversation', 'chatParticipant', 'chatMessage',
-  'rateLimit', 'roomCategory', 'room', 'client', 'reservation', 'stay', 'folio',
+  'rateLimit', 'client', 'reservation', 'stay', 'folio',
   'folioLine', 'restaurantMenuItem', 'restaurantStockCount', 'restaurantStockMovement',
   'restaurantRecipeLine', 'restaurantTable', 'restaurantOrder', 'restaurantOrderLine',
   'invoice', 'restaurantPayment', 'cashSession', 'receptionShiftReport',
@@ -27,17 +28,26 @@ const BUSINESS_MODELS = [
   'roomStatusHistory', 'roomIncident',
 ] as const;
 
+/**
+ * Chambres et catégories : configuration de l'hôtel (numéros, prix de nuitée),
+ * au même titre que les comptes. Jamais exportées ni effacées par la zone danger.
+ * Une archive produite avant cette exclusion peut néanmoins les restaurer si les
+ * tables correspondantes sont vides (effacement antérieur).
+ */
+const CONFIG_MODELS = ['roomCategory', 'room'] as const;
+
 type BusinessModel = (typeof BUSINESS_MODELS)[number];
+type ConfigModel = (typeof CONFIG_MODELS)[number];
 
 type ReadDelegate = { findMany: () => Promise<Record<string, unknown>[]> };
 type WriteDelegate = { deleteMany: () => Promise<unknown>; createMany: (args: { data: Record<string, unknown>[] }) => Promise<unknown> };
 
-function readDelegate(model: BusinessModel): ReadDelegate {
-  return (db as unknown as Record<BusinessModel, ReadDelegate>)[model];
+function readDelegate(model: string): ReadDelegate {
+  return (db as unknown as Record<string, ReadDelegate>)[model];
 }
 
-function writeDelegate(tx: Prisma.TransactionClient, model: BusinessModel): WriteDelegate {
-  return (tx as unknown as Record<BusinessModel, WriteDelegate>)[model];
+function writeDelegate(tx: Prisma.TransactionClient, model: string): WriteDelegate {
+  return (tx as unknown as Record<string, WriteDelegate>)[model];
 }
 
 function serialize(value: unknown): unknown {
@@ -148,6 +158,19 @@ export async function restoreArchive(buffer: Buffer): Promise<{ restored: Record
       await delegate.deleteMany();
       if (rows.length) await delegate.createMany({ data: rows });
       restored[model] = rows.length;
+    }
+    // Chambres et catégories : configuration préservée. Restaurées depuis une
+    // archive seulement si la table est vide (effacement antérieur à l'exclusion).
+    for (const model of CONFIG_MODELS) {
+      const file = zip.file(`tables/${model}.json`);
+      if (!file) continue;
+      const counter = (tx as unknown as Record<ConfigModel, { count: () => Promise<number> }>)[model];
+      if (await counter.count() > 0) continue;
+      const rows = deserialize(JSON.parse(await file.async('string'))) as Record<string, unknown>[];
+      if (rows.length) {
+        await writeDelegate(tx, model).createMany({ data: rows });
+        restored[model] = rows.length;
+      }
     }
     if (isSqliteProvider()) await tx.$executeRawUnsafe('PRAGMA foreign_keys = ON');
     else await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 1');

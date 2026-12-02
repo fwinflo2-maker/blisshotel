@@ -7,7 +7,7 @@ import OwnerClientRecords from '../proprietaire/owner-client-records';
 import {
   Activity, BedDouble, Building2, CircleHelp, ClipboardList, CreditCard, Database, Eye, FileText,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Plus, Search, Settings2, Shield,
-  ShieldAlert, Users, X,
+  ShieldAlert, TrendingUp, Users, X,
 } from 'lucide-react';
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import ShiftReportsWorkspace from '@/features/shift-reports/shift-reports-workspace';
@@ -18,13 +18,14 @@ import HotelAdminPermissions from '@/features/rooms/hotel-admin-permissions';
 import { hotelCurrencies, hotelCurrencyLabels, type HotelCurrency } from '@/features/hotel/currency';
 import HistoricalReservationForm from '@/features/super-admin/historical-reservation-form';
 import DangerZoneSection from '@/features/danger-zone/danger-zone';
+import HotelStatsPanel from '@/features/stats/hotel-stats';
 import UserAvatar from '@/components/user-avatar';
 import ReceptionHistory from '@/features/reception-history/reception-history';
 import RestaurantHistory from '@/features/restaurant/restaurant-history';
 import { useRouter } from 'next/navigation';
 import './super-admin.css';
 
-type Section = 'overview' | 'clients' | 'users' | 'inventory' | 'room-assignments' | 'admin-permissions' | 'my-rooms' | 'roles' | 'settings' | 'audit' | 'reception-cancellations' | 'shift-reports' | 'diagnostics' | 'security' | 'danger' | 'historical-reservations' | 'reception-history' | 'restaurant-history';
+type Section = 'overview' | 'stats' | 'clients' | 'users' | 'inventory' | 'room-assignments' | 'admin-permissions' | 'my-rooms' | 'roles' | 'settings' | 'audit' | 'reception-cancellations' | 'shift-reports' | 'diagnostics' | 'security' | 'danger' | 'historical-reservations' | 'reception-history' | 'restaurant-history';
 type Audience = 'platform' | 'owner' | 'hotel-admin';
 type User = { id: string; email: string; name: string; active: boolean; platformAdmin: boolean; lastLoginAt: string | null; createdAt: string; role: { code: string; name: string } | null };
 type StaffActivity = {
@@ -63,6 +64,7 @@ type Overview = {
 
 const menu: { id: Section; label: string; icon: typeof LayoutDashboard; group: string }[] = [
   { id: 'overview', label: 'Vue globale', icon: LayoutDashboard, group: 'Plateforme' },
+  { id: 'stats', label: 'Statistiques', icon: TrendingUp, group: 'Plateforme' },
   { id: 'clients', label: 'Clients et séjours', icon: Users, group: 'Gestion' },
   { id: 'historical-reservations', label: 'Saisie rétroactive des séjours', icon: Database, group: 'Gestion' },
   { id: 'reception-history', label: 'Historique réception', icon: CreditCard, group: 'Gestion' },
@@ -79,7 +81,7 @@ const menu: { id: Section; label: string; icon: typeof LayoutDashboard; group: s
   { id: 'reception-cancellations', label: 'Annulations Réception', icon: ClipboardList, group: 'Sécurité' },
   { id: 'shift-reports', label: 'Rapports de service', icon: FileText, group: 'Sécurité' },
   { id: 'diagnostics', label: 'Diagnostic', icon: Activity, group: 'Sécurité' },
-  { id: 'danger', label: 'Zone danger', icon: ShieldAlert, group: 'Sécurité' }
+  { id: 'danger', label: 'Zone danger & archives', icon: ShieldAlert, group: 'Sécurité' }
 ];
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -432,7 +434,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform', showA
 
         <section className="sa-content">
           <div className="sa-page-heading">
-            <div><p className="sa-eyebrow">{isOwnerWorkspace || isHotelAdminWorkspace ? 'Gestion de l’hôtel' : 'SUPER ADMIN · Contrôle global du logiciel'}</p><h1>{title}</h1><p className="sa-subtitle">{isHotelAdminWorkspace ? section === 'my-rooms' ? 'Suivi des chambres qui vous sont confiées dans BLISS HOTEL.' : 'Consultation des rapports de fin de service de la réception.' : section === 'overview' ? isOwnerWorkspace ? 'Vue d’ensemble de l’activité et des indicateurs de BLISS HOTEL.' : 'Pilotage hôtelier et indicateurs plateforme, regroupés sans mélanger leurs périodes ni leurs périmètres.' : section === 'historical-reservations' ? 'Enregistrement rétroactif des séjours terminés et attribution à un réceptionniste.' : section === 'reception-history' ? 'Consultation des recettes, clients, séjours et opérations par réceptionniste.' : section === 'restaurant-history' ? 'Historique des commandes, encaissements, caisses, stocks et opérations du personnel Bar-Restaurant.' : isOwnerWorkspace ? 'Gestion des utilisateurs, de l’inventaire, des affectations et des accès de BLISS HOTEL.' : 'Contrôle technique et configuration de BLISS HÔTEL.'}</p></div>
+            <div><p className="sa-eyebrow">{isOwnerWorkspace || isHotelAdminWorkspace ? 'Gestion de l’hôtel' : 'SUPER ADMIN · Contrôle global du logiciel'}</p><h1>{title}</h1><p className="sa-subtitle">{isHotelAdminWorkspace ? section === 'my-rooms' ? 'Suivi des chambres qui vous sont confiées dans BLISS HOTEL.' : 'Consultation des rapports de fin de service de la réception.' : section === 'overview' ? isOwnerWorkspace ? 'Vue d’ensemble de l’activité et des indicateurs de BLISS HOTEL.' : 'Pilotage hôtelier et indicateurs plateforme, regroupés sans mélanger leurs périodes ni leurs périmètres.' : section === 'historical-reservations' ? 'Enregistrement rétroactif des séjours terminés et attribution à un réceptionniste.' : section === 'reception-history' ? 'Consultation des recettes, clients, séjours et opérations par réceptionniste.' : section === 'restaurant-history' ? 'Historique des commandes, encaissements, caisses, stocks et opérations du personnel Bar-Restaurant.' : section === 'stats' ? 'Indicateurs hôteliers : occupation, tarifs moyens, encaissements, créances et mix des paiements.' : isOwnerWorkspace ? 'Gestion des utilisateurs, de l’inventaire, des affectations et des accès de BLISS HOTEL.' : 'Contrôle technique et configuration de BLISS HÔTEL.'}</p></div>
             {!isOwnerWorkspace && !isHotelAdminWorkspace && <span className="sa-environment"><i />{overview?.environment ?? '…'}</span>}
           </div>
           {error && <div className="sa-alert is-error" role="alert"><ShieldAlert size={17} />{error}</div>}
@@ -441,6 +443,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform', showA
           {showAgentCreation && <AgentAccountForm />}
 
           {section === 'overview' && <OwnerOverview name={name} theme={theme} />}
+          {section === 'stats' && !isHotelAdminWorkspace && <HotelStatsPanel />}
           {section === 'clients' && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords canDelete={audience === 'platform'} />}
           {section === 'historical-reservations' && (isOwnerWorkspace || audience === 'platform') && <HistoricalReservationForm />}
           {section === 'reception-history' && (isOwnerWorkspace || audience === 'platform') && <ReceptionHistory />}
