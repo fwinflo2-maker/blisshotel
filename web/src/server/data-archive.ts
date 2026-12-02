@@ -50,10 +50,14 @@ function writeDelegate(tx: Prisma.TransactionClient, model: string): WriteDelega
   return (tx as unknown as Record<string, WriteDelegate>)[model];
 }
 
+function isDecimal(value: unknown): value is Prisma.Decimal {
+  return Boolean(Prisma.Decimal.isDecimal?.(value)) || value instanceof Prisma.Decimal;
+}
+
 function serialize(value: unknown): unknown {
   if (value instanceof Uint8Array) return { $bytes: Buffer.from(value).toString('base64') };
   if (value instanceof Date) return value.toISOString();
-  if (Prisma.Decimal.isDecimal?.(value)) return (value as Prisma.Decimal).toFixed(4);
+  if (isDecimal(value)) return value.toFixed(4);
   if (Array.isArray(value)) return value.map(serialize);
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, serialize(item)]));

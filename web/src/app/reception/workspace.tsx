@@ -1536,7 +1536,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         form={reservationEditForm}
         setForm={setReservationEditForm}
         clients={clients}
-        rooms={rooms.filter((room) => !room.hasOpenHousekeepingTask && room.status !== 'OUT_OF_SERVICE' && !room.reservations.some((item) => item.id !== editingReservation.reservation.id && dateRangesOverlap(item.checkInDate, item.checkOutDate, reservationEditForm.checkInDate || editingReservation.reservation.checkInDate, reservationEditForm.checkOutDate || editingReservation.reservation.checkOutDate)))}
+        rooms={rooms}
         currency={configuration.currency}
         close={() => setEditingReservation(null)}
         submit={saveReservationEdit}
@@ -2020,6 +2020,14 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
   };
   const selectedRoom = rooms.find((room) => room.id === form.roomId) ?? null;
   const roomAvailable = Boolean(selectedRoom) || Boolean(form.roomId && reservation.room?.id === form.roomId);
+  const periodFrom = form.checkInDate || reservation.checkInDate;
+  const periodTo = form.checkOutDate || reservation.checkOutDate;
+  const unavailableRoomIds = new Set(rooms.filter((room) =>
+    room.hasOpenHousekeepingTask
+    || room.status === 'OUT_OF_SERVICE'
+    || room.reservations.some((item) => item.id !== reservation.id && dateRangesOverlap(item.checkInDate, item.checkOutDate, periodFrom, periodTo)),
+  ).map((room) => room.id));
+  const roomOptionState = (room: Room) => unavailableRoomIds.has(room.id) && room.id !== reservation.room?.id ? ' · indisponible' : '';
   const outsideRateRange = Boolean(
     (mode === 'update' || mode === 'assign-room')
     && reservation.stayType === 'OVERNIGHT'
@@ -2034,13 +2042,13 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
       <label><span>Chambre disponible sur la période</span><select value={form.roomId} onChange={(event) => {
         const room = rooms.find((item) => item.id === event.target.value);
         setForm({ ...form, roomId: event.target.value, agreedRate: room && reservation.stayType === 'OVERNIGHT' ? room.nightlyRateMin : form.agreedRate, rateReason: '' });
-      }} required><option value="">Choisir une chambre</option>{reservation.room && !rooms.some((room) => room.id === reservation.room!.id) && <option value={reservation.room.id}>Chambre {reservation.room.number} · sélection actuelle</option>}{rooms.map((room) => <option value={room.id} key={room.id}>{room.number} · {room.category}</option>)}</select>{!roomAvailable && <small>La chambre actuelle n’est pas validée comme disponible pour les nouvelles dates.</small>}</label>
+      }} required><option value="">Choisir une chambre</option>{reservation.room && !rooms.some((room) => room.id === reservation.room!.id) && <option value={reservation.room.id}>Chambre {reservation.room.number} · sélection actuelle</option>}{rooms.map((room) => <option value={room.id} key={room.id} disabled={unavailableRoomIds.has(room.id) && room.id !== reservation.room?.id}>{room.number} · {room.category}{roomOptionState(room)}</option>)}</select>{!roomAvailable && <small>La chambre actuelle n’est pas validée comme disponible pour les nouvelles dates.</small>}</label>
     </>}
     {mode === 'assign-room' && <>
       <label><span>Chambre disponible</span><select value={form.roomId} onChange={(event) => {
         const room = rooms.find((item) => item.id === event.target.value);
         setForm({ ...form, roomId: event.target.value, agreedRate: room && reservation.stayType === 'OVERNIGHT' ? room.nightlyRateMin : '', rateReason: '' });
-      }} required><option value="">Choisir une chambre</option>{rooms.map((room) => <option value={room.id} key={room.id}>{room.number} · {room.category}{reservation.stayType === 'OVERNIGHT' ? ` · ${roomNightlyRateLabel(room, currency)}` : ''}</option>)}</select></label>
+      }} required><option value="">Choisir une chambre</option>{rooms.map((room) => <option value={room.id} key={room.id} disabled={unavailableRoomIds.has(room.id)}>{room.number} · {room.category}{roomOptionState(room)}{reservation.stayType === 'OVERNIGHT' ? ` · ${roomNightlyRateLabel(room, currency)}` : ''}</option>)}</select></label>
       <label><span>{reservation.stayType === 'SIESTA' ? `Prix convenu (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value })} required /><small>{reservation.stayType === 'SIESTA' ? 'Montant total de la sieste.' : selectedRoom ? `Tarif chambre : ${roomNightlyRateLabel(selectedRoom, currency)}${selectedRoom.optionalMeal ? `. ${selectedRoom.optionalMeal.name} en option : ${formatInputMoney(selectedRoom.optionalMeal.price, currency)}.` : ''}` : 'Le tarif sera appliqué au folio.'}</small></label>
     </>}
     {(mode === 'update' || mode === 'assign-room') && reservation.stayType === 'OVERNIGHT' && <label><span>Justification du tarif spécial</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required={outsideRateRange} placeholder="À renseigner si le tarif sort de la fourchette" /></label>}
