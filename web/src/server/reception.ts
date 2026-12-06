@@ -2,7 +2,6 @@ import 'server-only';
 import { Prisma } from '@prisma/client';
 import { dateRangesOverlap, localDateTimeToUtc, nightsBetween, periodStartInTimeZone, timeRangesOverlap, type StatPeriod } from '@/features/reception/domain';
 import { AppError } from './policy';
-import { isRoomAssignableToGuest } from '@/features/housekeeping/domain';
 import { forUpdateClause } from '@/server/sql-compat';
 
 type Transaction = Prisma.TransactionClient;
@@ -61,7 +60,6 @@ export async function lockAndCheckRoom(
   checkOutDate: Date,
   options: {
     excludeReservationId?: string;
-    allowDirtyForFuture?: boolean;
     plannedCheckInAt?: Date;
     plannedCheckOutAt?: Date;
   } = {},
@@ -73,36 +71,12 @@ export async function lockAndCheckRoom(
 
   const room = await tx.room.findFirst({
     where: { id: roomId },
-    include: {
-      category: true,
-      housekeepingTasks: {
-        where: { status: { not: 'COMPLETED' } },
-        select: { id: true },
-        take: 1,
-      },
-    },
+    include: { category: true },
   });
   if (!room || !room.category.active) {
     throw new AppError(409, 'La catégorie de cette chambre n’est pas disponible.');
   }
-  if (room.status === 'OUT_OF_SERVICE') throw new AppError(409, 'Cette chambre est hors service.');
   if (!room.active) throw new AppError(409, 'Cette chambre est désactivée.');
-  if (room.technicalStatus !== 'OPERATIONAL') throw new AppError(409, 'Cette chambre est indisponible pour maintenance ou intervention technique.');
-  if (room.housekeepingTasks.length) throw new AppError(409, 'Cette chambre est indisponible pendant une tâche de nettoyage ou de préparation.');
-  if (!isRoomAssignableToGuest({
-    active: room.active,
-    status: room.status,
-    housekeepingStatus: room.housekeepingStatus,
-    technicalStatus: room.technicalStatus,
-    hasOpenHousekeepingTask: false,
-    allowDirtyForFuture: options.allowDirtyForFuture ?? false,
-  })) throw new AppError(409, 'Cette chambre n’est pas prête pour l’attribution.');
-  if (room.status === 'DIRTY' && !options.allowDirtyForFuture) {
-    throw new AppError(409, 'Cette chambre doit être remise en état avant son attribution.');
-  }
-  if (room.housekeepingStatus !== 'CLEAN' && !options.allowDirtyForFuture) {
-    throw new AppError(409, 'Le housekeeping doit déclarer cette chambre propre avant son attribution.');
-  }
 
   const reservations = await tx.reservation.findMany({
     where: {

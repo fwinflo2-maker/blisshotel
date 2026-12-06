@@ -7,7 +7,7 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { countNights, folioTotals, hotelDateKey, lockAndCheckRoom, parseDateOnly, parseHotelDateTime } from '@/server/reception';
-import { isRateOutsideRange, nightlyRatePolicy, siestaEndAt } from '@/features/reception/domain';
+import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy, siestaEndAt } from '@/features/reception/domain';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
 import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
 
@@ -200,6 +200,13 @@ export async function POST(request: Request) {
     }
     const input = parsed.data;
     const scope = await authorizedScope('reservations.create');
+    if (scope.roleCode === 'RECEPTIONIST') {
+      const openCashSession = await db.cashSession.findFirst({
+        where: { userId: scope.userId, status: 'OPEN' },
+        select: { id: true },
+      });
+      if (!openCashSession) throw new AppError(409, 'Ouvrez votre caisse avant de créer une réservation.');
+    }
     const visibility = { canViewClientContact: scope.permissions.includes('clients.view'), canViewFinancial: scope.roleCode !== 'HOTEL_ADMIN' || scope.permissions.includes('reports.financial.view'), canViewRates: scope.roleCode !== 'HOTEL_ADMIN' || scope.permissions.includes('rooms.rates.view') };
     if (scope.roleCode === 'HOTEL_ADMIN' && !input.roomId) throw new AppError(400, 'Une réservation Administrateur Hôtel doit concerner une chambre attribuée.');
     if (input.roomId) await assertAssignedRoom(scope, input.roomId);
@@ -309,7 +316,6 @@ export async function POST(request: Request) {
         tx.client.findFirst({ where: { id: input.clientId }, select: { id: true, name: true } }),
         input.roomId
           ? lockAndCheckRoom(tx, input.roomId, checkInDate, checkOutDate, {
-            allowDirtyForFuture: input.checkInDate > today,
             plannedCheckInAt,
             plannedCheckOutAt,
           })
@@ -345,17 +351,20 @@ export async function POST(request: Request) {
       const breakfastItem = input.includeBreakfast
         ? await tx.restaurantMenuItem.findUnique({ where: { code: 'BREAKFAST_ROOM_NIGHT' } })
         : null;
-      if (input.includeBreakfast && (!breakfastItem?.active || !room)) {
-        throw new AppError(409, 'Le petit-déjeuner est actuellement indisponible. Contactez le restaurant.');
+      if (input.includeBreakfast && !room) {
+        throw new AppError(409, 'Le petit-déjeuner est disponible uniquement avec une chambre attribuée.');
       }
+      const breakfastUnitPrice = breakfastItem?.active
+        ? breakfastItem.price
+        : new Prisma.Decimal(DEFAULT_BREAKFAST_PRICE_XAF);
       const requestedBreakfastDays = input.includeBreakfast && input.stayType === 'OVERNIGHT'
         ? input.breakfastDays ?? nights
         : 0;
       if (requestedBreakfastDays > nights) {
         throw new AppError(400, 'Le nombre de jours de petit-déjeuner ne peut pas dépasser le nombre de nuits du séjour.');
       }
-      const breakfastPrice = breakfastItem?.active && room && requestedBreakfastDays > 0
-        ? new Prisma.Decimal(breakfastItem.price).mul(requestedBreakfastDays)
+      const breakfastPrice = room && requestedBreakfastDays > 0
+        ? breakfastUnitPrice.mul(requestedBreakfastDays)
         : new Prisma.Decimal(0);
       const commissionAmount = input.includeCommission && room && input.stayType === 'OVERNIGHT'
         ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lt(25000) ? 2500 : 5000)
@@ -454,7 +463,7 @@ export async function POST(request: Request) {
           reference: reservation.reference,
         } });
       }
-      if (input.includeBreakfast && room && breakfastItem?.active) {
+      if (input.includeBreakfast && room) {
         const restaurantUsers = await tx.user.findMany({ where: { active: true, role: { code: { in: ['BAR_SERVER', 'RESTAURANT_MANAGER'] } } }, select: { id: true } });
         if (restaurantUsers.length) {
           await tx.notification.createMany({

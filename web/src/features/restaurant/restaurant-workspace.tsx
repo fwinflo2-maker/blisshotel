@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
 import ShiftReportPrintDialog from '@/features/shift-reports/shift-report-print-dialog';
+import { DEFAULT_BREAKFAST_PRICE_XAF } from '@/features/reception/domain';
 import type { ShiftReport } from '@/features/shift-reports/types';
 import styles from './restaurant-workspace.module.css';
 
@@ -20,7 +21,7 @@ type RestaurantOrder = { id: string; number: string; source: 'ROOM_SERVICE' | 'R
 type PaymentMethod = { id: string; code: string; name: string };
 type StockCountSnapshot = { quantity: string; previousQuantity: string | null; countedBy: string; createdAt: string; note: string | null };
 type StockItem = { id: string; name: string; category: MenuCategory; billingUnit: 'ITEM' | 'ROOM_NIGHT'; active: boolean; stockQuantity: string | null; stockUnit: string | null; stockAlertAt: string | null; lastCount: StockCountSnapshot | null; todayCount: StockCountSnapshot | null };
-type StockMovement = { id: string; type: 'SUPPLY' | 'SALE' | 'LOSS' | 'INTERNAL_USE' | 'ADJUSTMENT' | 'COUNT' | 'REVERSAL'; quantity: string; previousQuantity: string | null; resultingQuantity: string | null; reference: string | null; note: string | null; createdByName: string; createdAt: string; menuItem: { id: string; name: string; stockUnit: string | null } };
+type StockMovement = { id: string; type: 'SUPPLY' | 'SALE' | 'LOSS' | 'INTERNAL_USE' | 'ADJUSTMENT' | 'COUNT' | 'REVERSAL' | 'TRANSFER_OUT' | 'TRANSFER_IN'; quantity: string; previousQuantity: string | null; resultingQuantity: string | null; reference: string | null; note: string | null; createdByName: string; createdAt: string; menuItem: { id: string; name: string; stockUnit: string | null } };
 type StockMovementType = 'SUPPLY' | 'LOSS' | 'INTERNAL_USE';
 type ServerCashSession = { id: string; status: 'OPEN' | 'CLOSED'; openingAmount: string; cashReceived: string; expectedCash: string; countedAmount: string | null; variance: string | null; openedAt: string; closedAt: string | null; shiftType: 'DAY' | 'NIGHT' | null; shiftStartedAt: string | null; shiftEndedAt: string | null; transactions: { id: string; amount: string; method: string; methodCode: string; description: string | null; reference: string | null; createdAt: string }[]; report?: ShiftReport | null };
 type ServerNotification = { id: string; message: string; readAt: string | null; createdAt: string };
@@ -43,7 +44,7 @@ const categoryLabels: Record<MenuItem['category'], string> = { FOOD: 'Plats', DR
 const preparedProductCategories: MenuItem['category'][] = ['FOOD', 'STARTER', 'DESSERT', 'BREAKFAST', 'COCKTAIL'];
 function hasDirectPurchasePrice(category: MenuItem['category']) { return !preparedProductCategories.includes(category); }
 const orderStatusLabels: Record<RestaurantOrder['status'], string> = { PENDING_RECEPTION: 'À confirmer en réception', CONFIRMED: 'Confirmée', PREPARING: 'En préparation', READY: 'Prête', SERVED: 'Servie', REJECTED: 'Refusée' };
-const stockMovementLabels: Record<StockMovement['type'], string> = { SUPPLY: 'Approvisionnement', SALE: 'Vente', LOSS: 'Perte', INTERNAL_USE: 'Consommation interne', ADJUSTMENT: 'Ajustement', COUNT: 'Inventaire physique', REVERSAL: 'Annulation' };
+const stockMovementLabels: Record<StockMovement['type'], string> = { SUPPLY: 'Approvisionnement', SALE: 'Vente', LOSS: 'Perte', INTERNAL_USE: 'Consommation interne', ADJUSTMENT: 'Ajustement', COUNT: 'Inventaire physique', REVERSAL: 'Annulation', TRANSFER_OUT: 'Transfert sortant', TRANSFER_IN: 'Transfert reçu' };
 
 function defaultStockUnit(category: MenuItem['category']) {
   return ['DRINK', 'SOFT_DRINK', 'JUICE', 'WATER', 'BEER', 'WINE', 'WHISKY', 'SPIRIT', 'COCKTAIL'].includes(category) ? 'bouteille(s)' : 'unité(s)';
@@ -502,7 +503,7 @@ export default function RestaurantWorkspace({ name, role }: { name: string; role
           </section>
           <section className={styles.dashboardGrid}>
             <article className={styles.card}><div className={styles.cardHeading}><div><p>À SUIVRE</p><h3>Dernières commandes</h3></div><ClipboardList size={18} /></div>{orders.length ? orders.slice(0, 5).map((order) => <div className={styles.queueOrder} key={order.id}><div><strong>{order.number} · {counterpartLabel(order)}</strong><small>{order.guestName} · {orderStatusLabels[order.status]}</small></div><b>{money(order.totalAmount)}</b></div>) : <EmptyState title="Aucune commande enregistrée" detail="Les demandes du restaurant apparaîtront dans cette liste." />}</article>
-            <article className={styles.card}><div className={styles.cardHeading}><div><p>CARTE DU RESTAURANT</p><h3>Petit-déjeuner</h3></div><ReceiptText size={18} /></div><div className={styles.breakfastOffer}><strong>{configuredBreakfast ? `${money(configuredBreakfast.price)} la portion` : 'Non configuré'}</strong><span>Option associée à la chambre par la réception</span><small>Le client choisit librement le petit-déjeuner ou d&apos;autres plats et boissons. Chaque produit est facturé selon les quantités commandées.</small><button type="button" onClick={() => setPanel('menu')}>Voir la carte</button></div></article>
+            <article className={styles.card}><div className={styles.cardHeading}><div><p>CARTE DU RESTAURANT</p><h3>Petit-déjeuner</h3></div><ReceiptText size={18} /></div><div className={styles.breakfastOffer}><strong>{money(configuredBreakfast?.price ?? DEFAULT_BREAKFAST_PRICE_XAF)} la portion</strong><span>Option associée à la chambre par la réception</span><small>Le client choisit librement le petit-déjeuner ou d&apos;autres plats et boissons. Chaque produit est facturé selon les quantités commandées.</small><button type="button" onClick={() => setPanel('menu')}>Voir la carte</button></div></article>
           </section>
         </>}
 

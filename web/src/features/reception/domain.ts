@@ -1,3 +1,5 @@
+export const DEFAULT_BREAKFAST_PRICE_XAF = '5000.00';
+
 export function nightsBetween(checkIn: string, checkOut: string) {
   const start = Date.parse(`${checkIn}T00:00:00.000Z`);
   const end = Date.parse(`${checkOut}T00:00:00.000Z`);
@@ -65,22 +67,6 @@ export function nightlyRateRangeForRoom(roomNumber: string) {
 }
 
 export function nightlyRatePolicy(minimum: string, maximum: string) {
-  const width = amountInCents(maximum) - amountInCents(minimum);
-  if (width === 500_000) {
-    return {
-      minimum,
-      maximum: minimum,
-      optionalMeal: { code: 'BREAKFAST' as const, name: 'Petit-déjeuner', price: '5000.00' },
-    };
-  }
-  if (width === 1_000_000) {
-    const roomMaximum = amountInCents(minimum) + 500_000;
-    return {
-      minimum,
-      maximum: `${Math.floor(roomMaximum / 100)}.${String(roomMaximum % 100).padStart(2, '0')}`,
-      optionalMeal: { code: 'LUNCH' as const, name: 'Déjeuner', price: '5000.00' },
-    };
-  }
   return { minimum, maximum, optionalMeal: null };
 }
 

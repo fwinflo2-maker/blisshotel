@@ -316,6 +316,7 @@ CREATE TABLE "RestaurantMenuItem" (
     "stockQuantity" DECIMAL,
     "stockUnit" TEXT,
     "stockAlertAt" DECIMAL,
+    "mainStockQuantity" DECIMAL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL
 );
@@ -338,9 +339,11 @@ CREATE TABLE "RestaurantStockMovement" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "menuItemId" TEXT NOT NULL,
     "type" TEXT NOT NULL,
+    "depot" TEXT NOT NULL DEFAULT 'SALES',
     "quantity" DECIMAL NOT NULL,
     "previousQuantity" DECIMAL,
     "resultingQuantity" DECIMAL,
+    "unitCost" DECIMAL,
     "reference" TEXT,
     "note" TEXT,
     "createdBy" TEXT NOT NULL,
@@ -739,6 +742,9 @@ CREATE INDEX "RestaurantStockMovement_menuItemId_createdAt_idx" ON "RestaurantSt
 
 -- CreateIndex
 CREATE INDEX "RestaurantStockMovement_type_createdAt_idx" ON "RestaurantStockMovement"("type", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "RestaurantStockMovement_depot_createdAt_idx" ON "RestaurantStockMovement"("depot", "createdAt");
 
 -- CreateIndex
 CREATE INDEX "RestaurantRecipeLine_ingredientId_idx" ON "RestaurantRecipeLine"("ingredientId");

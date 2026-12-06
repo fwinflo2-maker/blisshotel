@@ -47,7 +47,6 @@ export async function GET(request: Request) {
       recentStayEvents,
       activeStays,
       roomGroups,
-      housekeepingGroups,
       allFolios,
       cashSession,
       paymentMethods,
@@ -95,22 +94,7 @@ export async function GET(request: Request) {
           checkedInAt: true,
           checkedOutAt: true,
           reservation: { select: { reference: true, client: { select: { name: true } } } },
-          room: {
-            select: {
-              number: true,
-              housekeepingStatus: true,
-              housekeepingTasks: {
-                orderBy: { createdAt: 'desc' },
-                take: 1,
-                select: {
-                  status: true,
-                  assignee: { select: { name: true } },
-                  assignments: { select: { agent: { select: { name: true } } } },
-                  inspector: { select: { name: true } },
-                },
-              },
-            },
-          },
+          room: { select: { number: true } },
         },
       }),
       db.reservation.findMany({
@@ -128,8 +112,7 @@ export async function GET(request: Request) {
           stay: { select: { roomId: true, checkedInAt: true, expectedCheckOutAt: true } },
         },
       }),
-      db.room.findMany({ select: { id: true, number: true, floor: true, status: true, active: true, housekeepingStatus: true, technicalStatus: true, nightlyRateMin: true, nightlyRateMax: true, category: { select: { nightlyRate: true } } } }),
-      db.room.groupBy({ by: ['housekeepingStatus'], _count: { _all: true } }),
+      db.room.findMany({ select: { id: true, number: true, floor: true, status: true, active: true, nightlyRateMin: true, nightlyRateMax: true, category: { select: { nightlyRate: true } } } }),
       db.folio.findMany({
         select: {
           id: true,
@@ -194,19 +177,10 @@ export async function GET(request: Request) {
         rooms.occupied += 1;
         continue;
       }
-      const effectiveStatus = room.status === 'OCCUPIED'
-        ? (room.housekeepingStatus === 'CLEAN' && room.technicalStatus === 'OPERATIONAL' ? 'AVAILABLE' : 'DIRTY')
-        : room.status;
+      const effectiveStatus = room.status === 'OCCUPIED' ? 'AVAILABLE' : room.status;
       if (effectiveStatus === 'AVAILABLE') rooms.available += 1;
       if (effectiveStatus === 'DIRTY') rooms.dirty += 1;
       if (effectiveStatus === 'OUT_OF_SERVICE') rooms.outOfService += 1;
-    }
-    const housekeeping = { toClean: 0, inProgress: 0, toInspect: 0, maintenance: 0 };
-    for (const group of housekeepingGroups) {
-      if (group.housekeepingStatus === 'TO_CLEAN') housekeeping.toClean = group._count._all;
-      if (group.housekeepingStatus === 'IN_PROGRESS') housekeeping.inProgress = group._count._all;
-      if (group.housekeepingStatus === 'TO_INSPECT') housekeeping.toInspect = group._count._all;
-      if (group.housekeepingStatus === 'OUT_OF_SERVICE') housekeeping.maintenance = group._count._all;
     }
     const unsettledFolios = allFolios.map((folio) => ({ folio, ...folioTotals(folio) })).filter(({ balance }) => balance.gt(0));
     const pendingAmount = unsettledFolios.reduce((sum, { balance }) => sum.add(balance), new Prisma.Decimal(0));
@@ -245,15 +219,6 @@ export async function GET(request: Request) {
       room: stay.room.number,
       at: at.toISOString(),
       day: hotelDateKey(at, configuration.timezone) === todayKey ? 'today' as const : 'yesterday' as const,
-      housekeepingStatus: stay.room.housekeepingStatus,
-      housekeepingTask: stay.room.housekeepingTasks[0] ? {
-        status: stay.room.housekeepingTasks[0].status,
-        assignees: [...new Set([
-          ...(stay.room.housekeepingTasks[0].assignee ? [stay.room.housekeepingTasks[0].assignee.name] : []),
-          ...stay.room.housekeepingTasks[0].assignments.map(({ agent }) => agent.name),
-        ])],
-        inspector: stay.room.housekeepingTasks[0].inspector?.name ?? null,
-      } : null,
     });
     const recentCheckIns = recentStayEvents
       .filter((stay) => stay.checkedInAt >= yesterdayStart && stay.checkedInAt < dayEnd)
@@ -287,18 +252,14 @@ export async function GET(request: Request) {
     const occupiedRoomIdsForBoard = new Set(occupiedRooms.map((room) => room.id));
     const vacantRooms = (await Promise.all(roomGroups
       .filter((room) => !occupiedRoomIdsForBoard.has(room.id))
-      .map(async ({ id, number, floor, status, active, housekeepingStatus, technicalStatus, nightlyRateMin, nightlyRateMax, category }) => {
+      .map(async ({ id, number, floor, status, active, nightlyRateMin, nightlyRateMax, category }) => {
         const minimum = await convertFromXaf(nightlyRateMin ?? category.nightlyRate, configuration.currency);
         const maximum = await convertFromXaf(nightlyRateMax ?? category.nightlyRate, configuration.currency);
         return {
           id,
           number,
           floor,
-          state: !active || status === 'OUT_OF_SERVICE' || technicalStatus !== 'OPERATIONAL'
-            ? 'Indisponible'
-            : status === 'AVAILABLE' && housekeepingStatus === 'CLEAN'
-              ? 'Prête'
-              : 'À préparer',
+          state: !active || status === 'OUT_OF_SERVICE' ? 'Indisponible' : 'Prête',
           priceMin: minimum.toFixed(2),
           priceMax: maximum.toFixed(2),
         };
@@ -372,7 +333,7 @@ export async function GET(request: Request) {
         recentCheckOuts,
       },
       inHouse: activeStays.length,
-      rooms: { ...rooms, ...housekeeping, reserved: reservedRoomRows.length },
+      rooms: { ...rooms, reserved: reservedRoomRows.length },
       stays: {
         siestas: activeStays.filter((reservation) => reservation.stayType === 'SIESTA').length,
         overnights: activeStays.filter((reservation) => reservation.stayType === 'OVERNIGHT').length,

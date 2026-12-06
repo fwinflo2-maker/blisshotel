@@ -216,7 +216,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         });
         await tx.reservation.update({ where: { id }, data: { status: 'CHECKED_IN', checkedOutAt: null } });
         await tx.room.update({ where: { id: room.id }, data: { status: 'OCCUPIED' } });
-        await tx.housekeepingTask.deleteMany({ where: { reservationId: id, status: 'PENDING' } });
         if (folio.status === 'CLOSED') {
           await tx.folio.update({ where: { id: folio.id }, data: { status: 'OPEN', closedAt: null } });
         }
@@ -252,23 +251,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       await tx.reservation.update({ where: { id }, data: { status: 'CHECKED_OUT', checkedOutAt: now } });
       await tx.room.update({
         where: { id: reservation.roomId },
-        data: { status: 'DIRTY', housekeepingStatus: 'TO_CLEAN' },
+        data: { status: 'AVAILABLE', housekeepingStatus: 'CLEAN' },
       });
       await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: now } });
-      await tx.housekeepingTask.create({
-        data: {
-          roomId: reservation.roomId,
-          reservationId: id,
-          createdBy: scope.userId,
-        },
-      });
       await tx.auditLog.create({
         data: {
           actorId: scope.userId,
           action: 'RECEPTION_STAY_CHECK_OUT',
           result: 'SUCCESS',
           targetId: id,
-          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2), housekeeping: 'PENDING' },
+          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2) },
         },
       });
       return { status: 'CHECKED_OUT' };

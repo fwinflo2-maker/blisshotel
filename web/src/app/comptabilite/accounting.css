@@ -243,3 +243,33 @@
 .accounting-shell[data-theme="dark"] .accounting-result-compare { border-color:#334657; }
 @media(max-width:900px) { .accounting-result-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:560px) { .accounting-result-grid { grid-template-columns:1fr; } .accounting-result-compare { grid-template-columns:1fr; } }
+
+/* Gestion carte & stocks bar-restaurant */
+.accounting-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; align-items:end; }
+.accounting-field { display:grid; gap:5px; color:#6d7c71; font-size:10px; font-weight:700; }
+.accounting-field-wide { grid-column:1/-1; }
+.accounting-field span { color:#8a978d; font-size:9px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; }
+.accounting-field input,.accounting-field select { width:100%; padding:8px 10px; border:1px solid #e3e8ee; border-radius:8px; background:#fffefa; color:#334960; font:inherit; font-size:11px; }
+.accounting-field input:focus,.accounting-field select:focus { outline:3px solid #9a805c33; border-color:#a99a7d; }
+.accounting-form-actions { display:flex; align-items:center; gap:10px; grid-column:1/-1; }
+.accounting-field-hint { color:#7d8a80; font-size:10px; }
+.accounting-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:6px 11px; border:1px solid #e1e7ed; border-radius:8px; background:#fff; color:#52657b; font:inherit; font-size:10px; font-weight:650; cursor:pointer; white-space:nowrap; }
+.accounting-btn:hover:not(:disabled) { border-color:#bcc8bd; background:#f6f8f4; color:#304c3c; }
+.accounting-btn:disabled { opacity:.55; cursor:default; }
+.accounting-btn-primary { border-color:#3d6a4f; background:#304c3c; color:#f2f6ef; }
+.accounting-btn-primary:hover:not(:disabled) { background:#3d6149; color:#fff; }
+.accounting-btn-danger { border-color:#e5c4bc; color:#9a5a48; }
+.accounting-btn-danger:hover:not(:disabled) { border-color:#d9a895; background:#faf1ee; color:#8a4636; }
+.accounting-row-actions { display:flex; flex-wrap:wrap; gap:5px; }
+.accounting-inline-edit { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.accounting-inline-edit input { width:110px; padding:6px 8px; border:1px solid #e3e8ee; border-radius:7px; background:#fffefa; color:#334960; font:inherit; font-size:10px; }
+.accounting-cell-input { width:100%; min-width:80px; padding:6px 8px; border:1px solid #e3e8ee; border-radius:7px; background:#fffefa; color:#334960; font:inherit; font-size:10px; }
+.accounting-cell-input-sm { min-width:0; width:90px; }
+.accounting-table-wrap tr.is-inactive td { opacity:.55; }
+.accounting-table-wrap td small { display:block; margin-top:2px; color:#8b978e; font-size:9px; }
+.accounting-shell[data-theme="dark"] .accounting-field input,.accounting-shell[data-theme="dark"] .accounting-field select,.accounting-shell[data-theme="dark"] .accounting-cell-input,.accounting-shell[data-theme="dark"] .accounting-inline-edit input { border-color:#394d60; background:#202f3d; color:#d4dee8; }
+.accounting-shell[data-theme="dark"] .accounting-field span { color:#93a6b6; }
+.accounting-shell[data-theme="dark"] .accounting-btn { border-color:#394d60; background:#202f3d; color:#c5d4e2; }
+.accounting-shell[data-theme="dark"] .accounting-btn-primary { border-color:#4a7a5e; background:#2c5a42; color:#eef5ee; }
+.accounting-shell[data-theme="dark"] .accounting-btn-danger { border-color:#5c3a30; color:#e0a48f; }
+@media(max-width:760px) { .accounting-form-grid { grid-template-columns:1fr; } .accounting-form-actions { grid-column:auto; } }

@@ -1,21 +1,20 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, AlertTriangle, BedDouble, Bell, CalendarDays, ChevronRight, ClipboardList, FileText, Home, LogOut, Menu, ShieldCheck, Wrench, X } from 'lucide-react';
+import { Activity, AlertTriangle, BedDouble, Bell, CalendarDays, ChevronRight, FileText, Home, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
-import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
+import { CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
 import { useRouter } from 'next/navigation';
 import './workspace.css';
 
 const styles = new Proxy({} as Record<string, string>, { get: (_target, key) => `ah-${String(key)}` });
 
-type Section = 'dashboard' | 'operations' | 'rooms' | 'reservations' | 'rates' | 'housekeeping' | 'maintenance' | 'reports' | 'activity' | 'notifications' | 'profile';
+type Section = 'dashboard' | 'operations' | 'rooms' | 'reservations' | 'rates' | 'reports' | 'activity' | 'notifications' | 'profile';
 type Overview = { period: string; from: string; to: string; currency: string; counts: Record<string, number>; financial: { collected: string | null } | null; upcoming: { id: string; reference: string; status: string; checkInDate: string; checkOutDate: string; roomNumber: string; client: string | null }[] };
 type Room = { id: string; number: string; floor: string | null; capacity: number | null; bedType: string | null; area: string | null; description: string | null; observations: string | null; equipment: unknown; photos: unknown; status: string; currentGuest: { name: string; expectedCheckOutAt: string | null } | null; housekeepingStatus: string; technicalStatus: string; category: string; categoryCapacity: number | null; nightlyRateMin: string | null; nightlyRateMax: string | null; reservations: { id: string; reference: string; status: string; stayType: string; checkInDate: string; checkOutDate: string; client: string | null }[]; housekeepingTasks: { id: string; title: string; status: string; createdAt: string; updatedAt: string; inspectionNote: string | null }[]; incidents: { id: string; title: string; description: string | null; status: string; createdAt: string; updatedAt: string; reportedBy: string }[]; history: { id: string; dimension: string; previousStatus: string | null; nextStatus: string; reason: string | null; source: string; actorId: string | null; createdAt: string }[] };
 type Reservation = { id: string; reference: string; status: string; stayType: string; client: { id: string; name: string; phone?: string | null; email?: string | null }; room: { id: string; number: string; category: string } | null; checkInDate: string; checkOutDate: string; createdAt: string; totalAmount: string; rateReason: string | null };
-type Task = { id: string; title: string; status: string; taskType: string; priority: string; dueAt: string | null; createdAt: string; updatedAt: string; inspectionNote: string | null; room: { id: string; number: string }; assignee: string | null; agents: string[]; inspector: string | null };
 type Notification = { id: string; message: string; readAt: string | null; createdAt: string };
 type ActivityItem = { id: string; action: string; result: string; targetId: string | null; details: unknown; createdAt: string };
 
@@ -43,8 +42,7 @@ const dateTime = (value: string | null | undefined) => value ? new Intl.DateTime
 const oldestDashboardDate = () => { const date = new Date(); date.setFullYear(date.getFullYear() - 99); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
 const permissionNames: Record<string, string> = {
   'rooms.view': 'Consulter ses chambres', 'rooms.manage': 'Modifier les informations des chambres', 'rooms.rates.view': 'Consulter les tarifs',
-  'reservations.view': 'Consulter les réservations', 'stays.view': 'Consulter les séjours', 'housekeeping.tasks.view': 'Consulter l’entretien',
-  'maintenance.view': 'Consulter la maintenance', 'maintenance.incidents.report': 'Signaler un incident', 'reports.financial.view': 'Consulter les montants encaissés',
+  'reservations.view': 'Consulter les réservations', 'stays.view': 'Consulter les séjours', 'reports.financial.view': 'Consulter les montants encaissés',
 };
 
 export default function AdminHotelWorkspace({ name, permissions }: { name: string; permissions: string[] }) {
@@ -59,15 +57,12 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
   const [rooms, setRooms] = useState<Room[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [rates, setRates] = useState<{ id: string; number: string; floor: string | null; category: string; stayMinimum: string | null; stayMaximum: string | null; siestaReference: string | null }[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [maintenance, setMaintenance] = useState<{ id: string; number: string; status: string; technicalStatus: string; incidents: Room['incidents']; statusHistory: Room['history'] }[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
-  const [incidentForm, setIncidentForm] = useState({ roomId: '', title: '', description: '' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
 
   const menu = useMemo(() => [
@@ -76,8 +71,6 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
     { id: 'rooms' as const, title: 'Mes chambres', icon: BedDouble, show: can('rooms.view') },
     { id: 'reservations' as const, title: 'Réservations et séjours', icon: CalendarDays, show: can('reservations.view') || can('stays.view') },
     { id: 'rates' as const, title: 'Tarifs de mes chambres', icon: FileText, show: can('rooms.rates.view') },
-    { id: 'housekeeping' as const, title: 'Service d’entretien', icon: ClipboardList, show: can('housekeeping.tasks.view') },
-    { id: 'maintenance' as const, title: 'Maintenance et incidents', icon: Wrench, show: can('maintenance.view') || can('maintenance.incidents.report') },
     { id: 'reports' as const, title: 'Rapports et statistiques', icon: Activity, show: can('dashboard.view') },
     { id: 'activity' as const, title: 'Historique de mes opérations', icon: ShieldCheck, show: true },
     { id: 'notifications' as const, title: 'Notifications', icon: Bell, show: can('dashboard.view') },
@@ -95,9 +88,6 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
       if (next === 'rooms') await loadRooms();
       if (next === 'reservations') setReservations((await request<{ reservations: Reservation[] }>('/api/reception/reservations')).reservations);
       if (next === 'rates') setRates((await request<{ rooms: typeof rates }>('/api/admin-hotel/rates')).rooms);
-      if (next === 'housekeeping') setTasks((await request<{ tasks: Task[] }>('/api/admin-hotel/housekeeping')).tasks);
-      if (next === 'maintenance' && can('maintenance.view')) setMaintenance((await request<{ rooms: typeof maintenance }>('/api/admin-hotel/maintenance')).rooms);
-      if (next === 'maintenance' && !can('maintenance.view')) await loadRooms();
       if (next === 'activity') setActivity((await request<{ events: ActivityItem[] }>('/api/admin-hotel/activity')).events);
       if (next === 'notifications') setNotifications((await request<{ notifications: Notification[] }>('/api/reception/notifications')).notifications);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Impossible de charger cette rubrique.'); }
@@ -117,16 +107,6 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
       await request('/api/reception/notifications', { method: 'POST', body: JSON.stringify(id ? { id } : { all: true }) });
       setNotifications((items) => items.map((item) => !id || item.id === id ? { ...item, readAt: new Date().toISOString() } : item));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Impossible de modifier la notification.'); }
-  }
-
-  async function reportIncident(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setNotice('');
-    try {
-      await request('/api/admin-hotel/incidents', { method: 'POST', body: JSON.stringify(incidentForm) });
-      setNotice('Le signalement a été enregistré. La remise en service reste réservée au personnel habilité.');
-      setIncidentForm({ roomId: '', title: '', description: '' });
-      if (can('maintenance.view')) setMaintenance((await request<{ rooms: typeof maintenance }>('/api/admin-hotel/maintenance')).rooms);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Le signalement a échoué.'); }
   }
 
   async function saveRoom(event: FormEvent<HTMLFormElement>) {
@@ -175,8 +155,6 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
         {section === 'rooms' && <RoomsSection rooms={rooms} canEdit={can('rooms.manage')} canRates={can('rooms.rates.view')} selectRoom={setSelectedRoom} />}
         {section === 'reservations' && <ReservationsSection reservations={reservations} canSeeClients={can('clients.view')} />}
         {section === 'rates' && <RatesSection rates={rates} />}
-        {section === 'housekeeping' && <HousekeepingSection tasks={tasks} />}
-        {section === 'maintenance' && <MaintenanceSection rooms={maintenance} allRooms={rooms} canView={can('maintenance.view')} canReport={can('maintenance.incidents.report')} form={incidentForm} setForm={setIncidentForm} submit={reportIncident} />}
         {section === 'activity' && <ActivitySection events={activity} />}
         {section === 'notifications' && <NotificationsSection items={notifications} mark={markNotification} />}
         {section === 'profile' && <ProfileSection name={name} permissions={permissions} form={passwordForm} setForm={setPasswordForm} submit={changePassword} />}
@@ -192,8 +170,7 @@ function DashboardSection({ data, section, canFinancial, canExport, openRooms }:
   const occupancy = counts.rooms ? Math.round((counts.occupied / counts.rooms) * 100) : 0;
   const metrics = [
     ['Chambres attribuées', counts.rooms, 'périmètre'], ['Libres', counts.available, 'état actuel'], ['Réservées', counts.reserved, 'sur la période'], ['Occupées', counts.occupied, 'état actuel'],
-    ['À nettoyer', counts.toClean, 'entretien'], ['En cours', counts.inProgress, 'entretien'], ['À inspecter', counts.toInspect, 'entretien'], ['En maintenance', counts.maintenance, 'technique'],
-    ['Arrivées prévues', counts.arrivals, 'période choisie'], ['Départs prévus', counts.departures, 'période choisie'], ['Séjours en cours', counts.inHouse, 'actuellement'], ['Réservations futures', counts.futureReservations, 'à venir'], ['Incidents ouverts', counts.incidents, 'chambres attribuées'],
+    ['Arrivées prévues', counts.arrivals, 'période choisie'], ['Départs prévus', counts.departures, 'période choisie'], ['Séjours en cours', counts.inHouse, 'actuellement'], ['Réservations futures', counts.futureReservations, 'à venir'],
   ] as [string, number, string][];
   if (section === 'dashboard') return <div className={styles.stack}>
     <section className={styles.dashboardHero}>
@@ -205,7 +182,7 @@ function DashboardSection({ data, section, canFinancial, canExport, openRooms }:
         ['Chambres attribuées', counts.rooms, 'votre inventaire'],
         ['Taux d’occupation', `${occupancy}%`, `${counts.occupied} chambre(s) occupée(s)`],
         ['Arrivées · départs', counts.arrivals + counts.departures, `${counts.arrivals} arrivée(s) · ${counts.departures} départ(s)`],
-        ['Incidents actifs', counts.incidents, `${counts.maintenance} chambre(s) en maintenance`],
+        ['Réservations à venir', counts.futureReservations, 'sur la période'],
       ].map(([title, value, hint]) => <article className={styles.metric} key={String(title)}><span>{title}</span><strong>{value}</strong><small>{hint}</small></article>)}
       {canFinancial && data.financial && <article className={`${styles.metric} ${styles.metricAccent}`}><span>Encaissements liés</span><strong>{data.financial.collected ?? '0.00'} {currencyLabel(data.currency)}</strong><small>uniquement vos chambres</small></article>}
     </div>
@@ -218,14 +195,8 @@ function DashboardSection({ data, section, canFinancial, canExport, openRooms }:
           { label: 'À préparer / bloquées', value: Math.max(0, counts.rooms - counts.occupied - counts.available - counts.reserved), color: '#B7C1CC' },
         ]} onSelect={openRooms} />
       </section>
-      <section className={styles.panel}><div className={styles.panelTitle}><div><p>Entretien · votre périmètre</p><h2>Charge opérationnelle</h2></div><ClipboardList size={18} /></div>
-        <CockpitBars rows={[
-          { label: 'À nettoyer', value: counts.toClean, color: '#5896D0' },
-          { label: 'En cours', value: counts.inProgress, color: '#C6A878' },
-          { label: 'À inspecter', value: counts.toInspect, color: '#59A98A' },
-          { label: 'Maintenance', value: counts.maintenance, color: '#D97868' },
-        ]} />
-        <div className={styles.cockpitFootnote}>{counts.incidents} incident(s) ouvert(s) · {counts.futureReservations} réservation(s) à venir</div>
+      <section className={styles.panel}><div className={styles.panelTitle}><div><p>Réservations · votre périmètre</p><h2>Activité à venir</h2></div><CalendarDays size={18} /></div>
+        <div className={styles.cockpitFootnote}>{counts.futureReservations} réservation(s) à venir</div>
       </section>
     </div>
     <section className={styles.panel}><div className={styles.panelTitle}><div><p>Suivi de période · {dateText(data.from)} – {dateText(data.to)}</p><h2>Arrivées et départs à venir</h2></div><CalendarDays size={18} /></div>
@@ -249,7 +220,7 @@ function exportReport(data: Overview, rows: [string, number, string][]) {
 }
 
 function RoomsSection({ rooms, canEdit, canRates, selectRoom }: { rooms: Room[]; canEdit: boolean; canRates: boolean; selectRoom: (room: Room) => void }) {
-  return <section className={styles.panel}><div className={styles.panelTitle}><div><p>Inventaire central de BLISS HOTEL</p><h2>{rooms.length} chambre{rooms.length === 1 ? '' : 's'} attribuée{rooms.length === 1 ? '' : 's'}</h2></div><BedDouble size={18} /></div>{rooms.length ? <div className={styles.roomGrid}>{rooms.map((room) => <button className={styles.roomCard} key={room.id} onClick={() => selectRoom(room)}><div><span className={styles.roomNumber}>Ch. {room.number}</span><span className={`${styles.badge} ${room.status === 'OUT_OF_SERVICE' ? styles.badgeWarn : ''}`}>{label(room.status)}</span></div><b>{room.category}</b>{room.currentGuest && <small><strong>Client en séjour :</strong> {room.currentGuest.name}{room.currentGuest.expectedCheckOutAt ? ` · départ prévu ${dateTime(room.currentGuest.expectedCheckOutAt)}` : ''}</small>}<small>{room.floor ? `Étage ${room.floor}` : 'Étage non renseigné'} · Propreté : {label(room.housekeepingStatus)}</small><small>Technique : {label(room.technicalStatus)}</small>{canRates && <small>Tarif séjour : {room.nightlyRateMin ?? '—'} – {room.nightlyRateMax ?? '—'}</small>}<span className={styles.cardLink}>{canEdit ? 'Voir / modifier les détails' : 'Voir la fiche'} <ChevronRight size={14} /></span></button>)}</div> : <Empty text="Aucune chambre ne vous est attribuée pour le moment." />}</section>;
+  return <section className={styles.panel}><div className={styles.panelTitle}><div><p>Inventaire central de BLISS HOTEL</p><h2>{rooms.length} chambre{rooms.length === 1 ? '' : 's'} attribuée{rooms.length === 1 ? '' : 's'}</h2></div><BedDouble size={18} /></div>{rooms.length ? <div className={styles.roomGrid}>{rooms.map((room) => <button className={styles.roomCard} key={room.id} onClick={() => selectRoom(room)}><div><span className={styles.roomNumber}>Ch. {room.number}</span><span className={`${styles.badge} ${room.status === 'OUT_OF_SERVICE' ? styles.badgeWarn : ''}`}>{label(room.status)}</span></div><b>{room.category}</b>{room.currentGuest && <small><strong>Client en séjour :</strong> {room.currentGuest.name}{room.currentGuest.expectedCheckOutAt ? ` · départ prévu ${dateTime(room.currentGuest.expectedCheckOutAt)}` : ''}</small>}<small>{room.floor ? `Étage ${room.floor}` : 'Étage non renseigné'}</small>{canRates && <small>Tarif séjour : {room.nightlyRateMin ?? '—'} – {room.nightlyRateMax ?? '—'}</small>}<span className={styles.cardLink}>{canEdit ? 'Voir / modifier les détails' : 'Voir la fiche'} <ChevronRight size={14} /></span></button>)}</div> : <Empty text="Aucune chambre ne vous est attribuée pour le moment." />}</section>;
 }
 
 function ReservationsSection({ reservations, canSeeClients }: { reservations: Reservation[]; canSeeClients: boolean }) {
@@ -260,14 +231,6 @@ function RatesSection({ rates }: { rates: { id: string; number: string; floor: s
   return <section className={styles.panel}><div className={styles.panelTitle}><div><p>Lecture seule · module tarifaire central</p><h2>Tarifs de mes chambres</h2></div><FileText size={18} /></div>{rates.length ? <div className={styles.tableWrap}><table><thead><tr><th>Chambre</th><th>Catégorie</th><th>Séjour · min.</th><th>Séjour · max.</th><th>Repère sieste</th></tr></thead><tbody>{rates.map((room) => <tr key={room.id}><td>Ch. {room.number}{room.floor && <small>Étage {room.floor}</small>}</td><td>{room.category}</td><td>{room.stayMinimum ?? 'Non configuré'}</td><td>{room.stayMaximum ?? 'Non configuré'}</td><td>{room.siestaReference ?? 'Tarif libre selon les règles de réservation'}</td></tr>)}</tbody></table></div> : <Empty text="Aucun tarif à afficher." />}<p className={styles.muted}>Aucune modification tarifaire ni décision de dérogation n’est disponible sans délégation et workflow central dédié.</p></section>;
 }
 
-function HousekeepingSection({ tasks }: { tasks: Task[] }) {
-  const summary = ['PENDING', 'IN_PROGRESS', 'READY_FOR_INSPECTION', 'COMPLETED'].map((status) => [status, tasks.filter((task) => task.status === status).length] as const);
-  return <div className={styles.stack}><div className={styles.metricGrid}>{summary.map(([status, count]) => <article className={styles.metric} key={status}><span>{label(status)}</span><strong>{count}</strong><small>tâches du périmètre</small></article>)}</div><section className={styles.panel}><div className={styles.panelTitle}><div><p>Lecture seule · supervision gouvernante</p><h2>Tâches d’entretien</h2></div><ClipboardList size={18} /></div>{tasks.length ? <div className={styles.tableWrap}><table><thead><tr><th>Chambre</th><th>Tâche</th><th>Agents</th><th>Échéance</th><th>Inspection</th><th>Statut</th></tr></thead><tbody>{tasks.map((task) => <tr key={task.id}><td>Ch. {task.room.number}</td><td>{task.title}<small>{task.taskType} · priorité {label(task.priority)}</small></td><td>{task.agents.join(', ') || task.assignee || 'Non affectée'}</td><td>{dateTime(task.dueAt)}</td><td>{task.inspector ?? 'En attente'}</td><td><span className={styles.badge}>{label(task.status)}</span></td></tr>)}</tbody></table></div> : <Empty text="Aucune tâche liée à vos chambres." />}<p className={styles.muted}>L’affectation des agents et la validation finale des inspections restent réservées à la Gouvernante.</p></section></div>;
-}
-
-function MaintenanceSection({ rooms, allRooms, canView, canReport, form, setForm, submit }: { rooms: { id: string; number: string; status: string; technicalStatus: string; incidents: Room['incidents']; statusHistory: Room['history'] }[]; allRooms: Room[]; canView: boolean; canReport: boolean; form: { roomId: string; title: string; description: string }; setForm: (form: { roomId: string; title: string; description: string }) => void; submit: (event: FormEvent<HTMLFormElement>) => void }) {
-  return <div className={styles.stack}>{canReport && <section className={styles.panel}><div className={styles.panelTitle}><div><p>Signalement</p><h2>Déclarer un incident</h2></div><AlertTriangle size={18} /></div><form className={styles.incidentForm} onSubmit={submit}><label>Chambre<select required value={form.roomId} onChange={(event) => setForm({ ...form, roomId: event.target.value })}><option value="">Sélectionner une chambre attribuée</option>{allRooms.map((room) => <option key={room.id} value={room.id}>Ch. {room.number}</option>)}</select></label><label>Problème<input required minLength={3} maxLength={160} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Ex. fuite sous le lavabo" /></label><label>Description<textarea maxLength={1000} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label><button className={styles.primaryButton}>Envoyer le signalement</button></form></section>}{canView && <section className={styles.panel}><div className={styles.panelTitle}><div><p>Statut technique & historique central</p><h2>Maintenance de mes chambres</h2></div><Wrench size={18} /></div>{rooms.length ? rooms.map((room) => <article className={styles.incidentRoom} key={room.id}><header><b>Ch. {room.number}</b><span className={styles.badge}>{label(room.technicalStatus)}</span><span className={styles.badge}>{label(room.status)}</span></header>{room.incidents.map((incident) => <p key={incident.id}><strong>{incident.title}</strong> · {label(incident.status)}{incident.description && <small>{incident.description}</small>}</p>)}{room.statusHistory.map((event) => <p className={styles.muted} key={event.id}>{dateTime(event.createdAt)} · {label(event.previousStatus ?? '—')} → {label(event.nextStatus)}{event.reason ? ` · ${event.reason}` : ''}</p>)}</article>) : <Empty text="Aucun incident ou statut technique à signaler dans vos chambres." />}<p className={styles.muted}>Le signalement ne remet pas une chambre en service. La validation de remise à disposition reste réservée aux rôles habilités.</p></section>}</div>;
-}
 
 function ActivitySection({ events }: { events: ActivityItem[] }) {
   return <section className={styles.panel}><div className={styles.panelTitle}><div><p>Journal personnel</p><h2>Mes opérations récentes</h2></div><ShieldCheck size={18} /></div>{events.length ? <div className={styles.tableWrap}><table><thead><tr><th>Date</th><th>Opération</th><th>Cible</th><th>Résultat</th></tr></thead><tbody>{events.map((event) => <tr key={event.id}><td>{dateTime(event.createdAt)}</td><td>{event.action}</td><td>{event.targetId ?? '—'}</td><td>{label(event.result)}</td></tr>)}</tbody></table></div> : <Empty text="Aucune opération enregistrée pour votre compte." />}</section>;
@@ -284,7 +247,7 @@ function ProfileSection({ name, permissions, form, setForm, submit }: { name: st
 function RoomDialog({ room, canEdit, close, save }: { room: Room; canEdit: boolean; close: () => void; save: (event: FormEvent<HTMLFormElement>) => void }) {
   const equipment = Array.isArray(room.equipment) ? room.equipment.map(String) : [];
   const photos = Array.isArray(room.photos) ? room.photos.filter((item): item is string => typeof item === 'string') : [];
-  return <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}><section className={styles.roomDialog} role="dialog" aria-modal="true" aria-labelledby="room-dialog-title"><header><div><p>Fiche de chambre</p><h2 id="room-dialog-title">Chambre {room.number}</h2></div><button onClick={close} aria-label="Fermer"><X size={20} /></button></header>{room.currentGuest && <section className={styles.detailBlock}><h3>Client actuellement hébergé</h3><p>{room.currentGuest.name}{room.currentGuest.expectedCheckOutAt ? ` · départ prévu ${dateTime(room.currentGuest.expectedCheckOutAt)}` : ''}</p></section>}<div className={styles.roomFacts}><span><small>Catégorie</small><b>{room.category}</b></span><span><small>Étage</small><b>{room.floor ?? '—'}</b></span><span><small>Occupation</small><b>{label(room.status)}</b></span><span><small>Propreté</small><b>{label(room.housekeepingStatus)}</b></span><span><small>Technique</small><b>{label(room.technicalStatus)}</b></span><span><small>Surface</small><b>{room.area ? `${room.area} m²` : '—'}</b></span></div>{room.description && <p className={styles.detailText}>{room.description}</p>}{equipment.length > 0 && <div className={styles.chipList}>{equipment.map((item) => <span key={item}>{item}</span>)}</div>}{photos.length > 0 && <div className={styles.photoGrid}>{photos.map((src) => <a href={src} target="_blank" rel="noreferrer" key={src}><img src={src} alt={`Chambre ${room.number}`} /></a>)}</div>}{room.housekeepingTasks.length > 0 && <section className={styles.detailBlock}><h3>Dernière intervention d’entretien</h3>{room.housekeepingTasks.slice(0, 3).map((task) => <p key={task.id}>{task.title} · {label(task.status)} · {dateTime(task.updatedAt)}{task.inspectionNote ? ` · ${task.inspectionNote}` : ''}</p>)}</section>}{room.reservations.length > 0 && <section className={styles.detailBlock}><h3>Réservations associées</h3>{room.reservations.map((reservation) => <p key={reservation.id}>{reservation.reference} · {reservation.client ?? 'Client masqué'} · {dateText(reservation.checkInDate)} – {dateText(reservation.checkOutDate)} · {label(reservation.status)}</p>)}</section>}{room.incidents.length > 0 && <section className={styles.detailBlock}><h3>Incidents</h3>{room.incidents.map((incident) => <p key={incident.id}>{incident.title} · {label(incident.status)} · {dateTime(incident.createdAt)}</p>)}</section>}<section className={styles.detailBlock}><h3>Historique des changements</h3>{room.history.length ? room.history.map((event) => <p key={event.id}>{dateTime(event.createdAt)} · {event.dimension} · {label(event.previousStatus ?? '—')} → {label(event.nextStatus)}{event.reason ? ` · ${event.reason}` : ''}</p>) : <span>Aucun changement historisé.</span>}</section>{canEdit && <form className={styles.passwordForm} onSubmit={save}><h3>Modifier les informations autorisées</h3><label>Étage<input name="floor" maxLength={30} defaultValue={room.floor ?? ''} /></label><label>Description<textarea name="description" maxLength={2000} rows={3} defaultValue={room.description ?? ''} /></label><label>Observations<textarea name="observations" maxLength={2000} rows={3} defaultValue={room.observations ?? ''} /></label><button className={styles.primaryButton}>Enregistrer les détails</button></form>}</section></div>;
+  return <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}><section className={styles.roomDialog} role="dialog" aria-modal="true" aria-labelledby="room-dialog-title"><header><div><p>Fiche de chambre</p><h2 id="room-dialog-title">Chambre {room.number}</h2></div><button onClick={close} aria-label="Fermer"><X size={20} /></button></header>{room.currentGuest && <section className={styles.detailBlock}><h3>Client actuellement hébergé</h3><p>{room.currentGuest.name}{room.currentGuest.expectedCheckOutAt ? ` · départ prévu ${dateTime(room.currentGuest.expectedCheckOutAt)}` : ''}</p></section>}<div className={styles.roomFacts}><span><small>Catégorie</small><b>{room.category}</b></span><span><small>Étage</small><b>{room.floor ?? '—'}</b></span><span><small>Occupation</small><b>{label(room.status)}</b></span><span><small>Surface</small><b>{room.area ? `${room.area} m²` : '—'}</b></span></div>{room.description && <p className={styles.detailText}>{room.description}</p>}{equipment.length > 0 && <div className={styles.chipList}>{equipment.map((item) => <span key={item}>{item}</span>)}</div>}{photos.length > 0 && <div className={styles.photoGrid}>{photos.map((src) => <a href={src} target="_blank" rel="noreferrer" key={src}><img src={src} alt={`Chambre ${room.number}`} /></a>)}</div>}{room.reservations.length > 0 && <section className={styles.detailBlock}><h3>Réservations associées</h3>{room.reservations.map((reservation) => <p key={reservation.id}>{reservation.reference} · {reservation.client ?? 'Client masqué'} · {dateText(reservation.checkInDate)} – {dateText(reservation.checkOutDate)} · {label(reservation.status)}</p>)}</section>}{canEdit && <form className={styles.passwordForm} onSubmit={save}><h3>Modifier les informations autorisées</h3><label>Étage<input name="floor" maxLength={30} defaultValue={room.floor ?? ''} /></label><label>Description<textarea name="description" maxLength={2000} rows={3} defaultValue={room.description ?? ''} /></label><label>Observations<textarea name="observations" maxLength={2000} rows={3} defaultValue={room.observations ?? ''} /></label><button className={styles.primaryButton}>Enregistrer les détails</button></form>}</section></div>;
 }
 
 function Empty({ text }: { text: string }) { return <div className={styles.empty}><span><BedDouble size={20} /></span><p>{text}</p></div>; }

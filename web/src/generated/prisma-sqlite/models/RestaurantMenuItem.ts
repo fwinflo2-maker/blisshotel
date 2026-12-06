@@ -31,6 +31,7 @@ export type RestaurantMenuItemAvgAggregateOutputType = {
   purchasePrice: runtime.Decimal | null
   stockQuantity: runtime.Decimal | null
   stockAlertAt: runtime.Decimal | null
+  mainStockQuantity: runtime.Decimal | null
 }
 
 export type RestaurantMenuItemSumAggregateOutputType = {
@@ -38,6 +39,7 @@ export type RestaurantMenuItemSumAggregateOutputType = {
   purchasePrice: runtime.Decimal | null
   stockQuantity: runtime.Decimal | null
   stockAlertAt: runtime.Decimal | null
+  mainStockQuantity: runtime.Decimal | null
 }
 
 export type RestaurantMenuItemMinAggregateOutputType = {
@@ -54,6 +56,7 @@ export type RestaurantMenuItemMinAggregateOutputType = {
   stockQuantity: runtime.Decimal | null
   stockUnit: string | null
   stockAlertAt: runtime.Decimal | null
+  mainStockQuantity: runtime.Decimal | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -72,6 +75,7 @@ export type RestaurantMenuItemMaxAggregateOutputType = {
   stockQuantity: runtime.Decimal | null
   stockUnit: string | null
   stockAlertAt: runtime.Decimal | null
+  mainStockQuantity: runtime.Decimal | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -90,6 +94,7 @@ export type RestaurantMenuItemCountAggregateOutputType = {
   stockQuantity: number
   stockUnit: number
   stockAlertAt: number
+  mainStockQuantity: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -101,6 +106,7 @@ export type RestaurantMenuItemAvgAggregateInputType = {
   purchasePrice?: true
   stockQuantity?: true
   stockAlertAt?: true
+  mainStockQuantity?: true
 }
 
 export type RestaurantMenuItemSumAggregateInputType = {
@@ -108,6 +114,7 @@ export type RestaurantMenuItemSumAggregateInputType = {
   purchasePrice?: true
   stockQuantity?: true
   stockAlertAt?: true
+  mainStockQuantity?: true
 }
 
 export type RestaurantMenuItemMinAggregateInputType = {
@@ -124,6 +131,7 @@ export type RestaurantMenuItemMinAggregateInputType = {
   stockQuantity?: true
   stockUnit?: true
   stockAlertAt?: true
+  mainStockQuantity?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -142,6 +150,7 @@ export type RestaurantMenuItemMaxAggregateInputType = {
   stockQuantity?: true
   stockUnit?: true
   stockAlertAt?: true
+  mainStockQuantity?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -160,6 +169,7 @@ export type RestaurantMenuItemCountAggregateInputType = {
   stockQuantity?: true
   stockUnit?: true
   stockAlertAt?: true
+  mainStockQuantity?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -265,6 +275,7 @@ export type RestaurantMenuItemGroupByOutputType = {
   stockQuantity: runtime.Decimal | null
   stockUnit: string | null
   stockAlertAt: runtime.Decimal | null
+  mainStockQuantity: runtime.Decimal | null
   createdAt: Date
   updatedAt: Date
   _count: RestaurantMenuItemCountAggregateOutputType | null
@@ -306,6 +317,7 @@ export type RestaurantMenuItemWhereInput = {
   stockQuantity?: Prisma.DecimalNullableFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.StringNullableFilter<"RestaurantMenuItem"> | string | null
   stockAlertAt?: Prisma.DecimalNullableFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.DecimalNullableFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"RestaurantMenuItem"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"RestaurantMenuItem"> | Date | string
   orderLines?: Prisma.RestaurantOrderLineListRelationFilter
@@ -329,6 +341,7 @@ export type RestaurantMenuItemOrderByWithRelationInput = {
   stockQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
   stockUnit?: Prisma.SortOrderInput | Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   orderLines?: Prisma.RestaurantOrderLineOrderByRelationAggregateInput
@@ -355,6 +368,7 @@ export type RestaurantMenuItemWhereUniqueInput = Prisma.AtLeast<{
   stockQuantity?: Prisma.DecimalNullableFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.StringNullableFilter<"RestaurantMenuItem"> | string | null
   stockAlertAt?: Prisma.DecimalNullableFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.DecimalNullableFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"RestaurantMenuItem"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"RestaurantMenuItem"> | Date | string
   orderLines?: Prisma.RestaurantOrderLineListRelationFilter
@@ -378,6 +392,7 @@ export type RestaurantMenuItemOrderByWithAggregationInput = {
   stockQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
   stockUnit?: Prisma.SortOrderInput | Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.RestaurantMenuItemCountOrderByAggregateInput
@@ -404,6 +419,7 @@ export type RestaurantMenuItemScalarWhereWithAggregatesInput = {
   stockQuantity?: Prisma.DecimalNullableWithAggregatesFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.StringNullableWithAggregatesFilter<"RestaurantMenuItem"> | string | null
   stockAlertAt?: Prisma.DecimalNullableWithAggregatesFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.DecimalNullableWithAggregatesFilter<"RestaurantMenuItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"RestaurantMenuItem"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"RestaurantMenuItem"> | Date | string
 }
@@ -422,6 +438,7 @@ export type RestaurantMenuItemCreateInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineCreateNestedManyWithoutMenuItemInput
@@ -445,6 +462,7 @@ export type RestaurantMenuItemUncheckedCreateInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedCreateNestedManyWithoutMenuItemInput
@@ -468,6 +486,7 @@ export type RestaurantMenuItemUpdateInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUpdateManyWithoutMenuItemNestedInput
@@ -491,6 +510,7 @@ export type RestaurantMenuItemUncheckedUpdateInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedUpdateManyWithoutMenuItemNestedInput
@@ -514,6 +534,7 @@ export type RestaurantMenuItemCreateManyInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -532,6 +553,7 @@ export type RestaurantMenuItemUpdateManyMutationInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -550,6 +572,7 @@ export type RestaurantMenuItemUncheckedUpdateManyInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -568,6 +591,7 @@ export type RestaurantMenuItemCountOrderByAggregateInput = {
   stockQuantity?: Prisma.SortOrder
   stockUnit?: Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -577,6 +601,7 @@ export type RestaurantMenuItemAvgOrderByAggregateInput = {
   purchasePrice?: Prisma.SortOrder
   stockQuantity?: Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrder
 }
 
 export type RestaurantMenuItemMaxOrderByAggregateInput = {
@@ -593,6 +618,7 @@ export type RestaurantMenuItemMaxOrderByAggregateInput = {
   stockQuantity?: Prisma.SortOrder
   stockUnit?: Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -611,6 +637,7 @@ export type RestaurantMenuItemMinOrderByAggregateInput = {
   stockQuantity?: Prisma.SortOrder
   stockUnit?: Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -620,6 +647,7 @@ export type RestaurantMenuItemSumOrderByAggregateInput = {
   purchasePrice?: Prisma.SortOrder
   stockQuantity?: Prisma.SortOrder
   stockAlertAt?: Prisma.SortOrder
+  mainStockQuantity?: Prisma.SortOrder
 }
 
 export type RestaurantMenuItemScalarRelationFilter = {
@@ -726,6 +754,7 @@ export type RestaurantMenuItemCreateWithoutStockCountsInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineCreateNestedManyWithoutMenuItemInput
@@ -748,6 +777,7 @@ export type RestaurantMenuItemUncheckedCreateWithoutStockCountsInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedCreateNestedManyWithoutMenuItemInput
@@ -786,6 +816,7 @@ export type RestaurantMenuItemUpdateWithoutStockCountsInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUpdateManyWithoutMenuItemNestedInput
@@ -808,6 +839,7 @@ export type RestaurantMenuItemUncheckedUpdateWithoutStockCountsInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedUpdateManyWithoutMenuItemNestedInput
@@ -830,6 +862,7 @@ export type RestaurantMenuItemCreateWithoutStockMovementsInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineCreateNestedManyWithoutMenuItemInput
@@ -852,6 +885,7 @@ export type RestaurantMenuItemUncheckedCreateWithoutStockMovementsInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedCreateNestedManyWithoutMenuItemInput
@@ -890,6 +924,7 @@ export type RestaurantMenuItemUpdateWithoutStockMovementsInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUpdateManyWithoutMenuItemNestedInput
@@ -912,6 +947,7 @@ export type RestaurantMenuItemUncheckedUpdateWithoutStockMovementsInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedUpdateManyWithoutMenuItemNestedInput
@@ -934,6 +970,7 @@ export type RestaurantMenuItemCreateWithoutRecipeInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineCreateNestedManyWithoutMenuItemInput
@@ -956,6 +993,7 @@ export type RestaurantMenuItemUncheckedCreateWithoutRecipeInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedCreateNestedManyWithoutMenuItemInput
@@ -983,6 +1021,7 @@ export type RestaurantMenuItemCreateWithoutRecipeUsagesInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineCreateNestedManyWithoutMenuItemInput
@@ -1005,6 +1044,7 @@ export type RestaurantMenuItemUncheckedCreateWithoutRecipeUsagesInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedCreateNestedManyWithoutMenuItemInput
@@ -1043,6 +1083,7 @@ export type RestaurantMenuItemUpdateWithoutRecipeInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUpdateManyWithoutMenuItemNestedInput
@@ -1065,6 +1106,7 @@ export type RestaurantMenuItemUncheckedUpdateWithoutRecipeInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedUpdateManyWithoutMenuItemNestedInput
@@ -1098,6 +1140,7 @@ export type RestaurantMenuItemUpdateWithoutRecipeUsagesInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUpdateManyWithoutMenuItemNestedInput
@@ -1120,6 +1163,7 @@ export type RestaurantMenuItemUncheckedUpdateWithoutRecipeUsagesInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderLines?: Prisma.RestaurantOrderLineUncheckedUpdateManyWithoutMenuItemNestedInput
@@ -1142,6 +1186,7 @@ export type RestaurantMenuItemCreateWithoutOrderLinesInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   stockCounts?: Prisma.RestaurantStockCountCreateNestedManyWithoutMenuItemInput
@@ -1164,6 +1209,7 @@ export type RestaurantMenuItemUncheckedCreateWithoutOrderLinesInput = {
   stockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: string | null
   stockAlertAt?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   stockCounts?: Prisma.RestaurantStockCountUncheckedCreateNestedManyWithoutMenuItemInput
@@ -1202,6 +1248,7 @@ export type RestaurantMenuItemUpdateWithoutOrderLinesInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   stockCounts?: Prisma.RestaurantStockCountUpdateManyWithoutMenuItemNestedInput
@@ -1224,6 +1271,7 @@ export type RestaurantMenuItemUncheckedUpdateWithoutOrderLinesInput = {
   stockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   stockUnit?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   stockAlertAt?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  mainStockQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   stockCounts?: Prisma.RestaurantStockCountUncheckedUpdateManyWithoutMenuItemNestedInput
@@ -1313,6 +1361,7 @@ export type RestaurantMenuItemSelect<ExtArgs extends runtime.Types.Extensions.In
   stockQuantity?: boolean
   stockUnit?: boolean
   stockAlertAt?: boolean
+  mainStockQuantity?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   orderLines?: boolean | Prisma.RestaurantMenuItem$orderLinesArgs<ExtArgs>
@@ -1337,6 +1386,7 @@ export type RestaurantMenuItemSelectCreateManyAndReturn<ExtArgs extends runtime.
   stockQuantity?: boolean
   stockUnit?: boolean
   stockAlertAt?: boolean
+  mainStockQuantity?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["restaurantMenuItem"]>
@@ -1355,6 +1405,7 @@ export type RestaurantMenuItemSelectUpdateManyAndReturn<ExtArgs extends runtime.
   stockQuantity?: boolean
   stockUnit?: boolean
   stockAlertAt?: boolean
+  mainStockQuantity?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["restaurantMenuItem"]>
@@ -1373,11 +1424,12 @@ export type RestaurantMenuItemSelectScalar = {
   stockQuantity?: boolean
   stockUnit?: boolean
   stockAlertAt?: boolean
+  mainStockQuantity?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type RestaurantMenuItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "description" | "category" | "billingUnit" | "price" | "purchasePrice" | "active" | "deletedAt" | "stockQuantity" | "stockUnit" | "stockAlertAt" | "createdAt" | "updatedAt", ExtArgs["result"]["restaurantMenuItem"]>
+export type RestaurantMenuItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "description" | "category" | "billingUnit" | "price" | "purchasePrice" | "active" | "deletedAt" | "stockQuantity" | "stockUnit" | "stockAlertAt" | "mainStockQuantity" | "createdAt" | "updatedAt", ExtArgs["result"]["restaurantMenuItem"]>
 export type RestaurantMenuItemInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orderLines?: boolean | Prisma.RestaurantMenuItem$orderLinesArgs<ExtArgs>
   stockCounts?: boolean | Prisma.RestaurantMenuItem$stockCountsArgs<ExtArgs>
@@ -1412,6 +1464,7 @@ export type $RestaurantMenuItemPayload<ExtArgs extends runtime.Types.Extensions.
     stockQuantity: runtime.Decimal | null
     stockUnit: string | null
     stockAlertAt: runtime.Decimal | null
+    mainStockQuantity: runtime.Decimal | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["restaurantMenuItem"]>
@@ -1855,6 +1908,7 @@ export interface RestaurantMenuItemFieldRefs {
   readonly stockQuantity: Prisma.FieldRef<"RestaurantMenuItem", 'Decimal'>
   readonly stockUnit: Prisma.FieldRef<"RestaurantMenuItem", 'String'>
   readonly stockAlertAt: Prisma.FieldRef<"RestaurantMenuItem", 'Decimal'>
+  readonly mainStockQuantity: Prisma.FieldRef<"RestaurantMenuItem", 'Decimal'>
   readonly createdAt: Prisma.FieldRef<"RestaurantMenuItem", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"RestaurantMenuItem", 'DateTime'>
 }

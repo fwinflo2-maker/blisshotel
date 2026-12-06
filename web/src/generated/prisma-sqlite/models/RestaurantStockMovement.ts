@@ -30,21 +30,25 @@ export type RestaurantStockMovementAvgAggregateOutputType = {
   quantity: runtime.Decimal | null
   previousQuantity: runtime.Decimal | null
   resultingQuantity: runtime.Decimal | null
+  unitCost: runtime.Decimal | null
 }
 
 export type RestaurantStockMovementSumAggregateOutputType = {
   quantity: runtime.Decimal | null
   previousQuantity: runtime.Decimal | null
   resultingQuantity: runtime.Decimal | null
+  unitCost: runtime.Decimal | null
 }
 
 export type RestaurantStockMovementMinAggregateOutputType = {
   id: string | null
   menuItemId: string | null
   type: $Enums.RestaurantStockMovementType | null
+  depot: $Enums.RestaurantStockDepot | null
   quantity: runtime.Decimal | null
   previousQuantity: runtime.Decimal | null
   resultingQuantity: runtime.Decimal | null
+  unitCost: runtime.Decimal | null
   reference: string | null
   note: string | null
   createdBy: string | null
@@ -56,9 +60,11 @@ export type RestaurantStockMovementMaxAggregateOutputType = {
   id: string | null
   menuItemId: string | null
   type: $Enums.RestaurantStockMovementType | null
+  depot: $Enums.RestaurantStockDepot | null
   quantity: runtime.Decimal | null
   previousQuantity: runtime.Decimal | null
   resultingQuantity: runtime.Decimal | null
+  unitCost: runtime.Decimal | null
   reference: string | null
   note: string | null
   createdBy: string | null
@@ -70,9 +76,11 @@ export type RestaurantStockMovementCountAggregateOutputType = {
   id: number
   menuItemId: number
   type: number
+  depot: number
   quantity: number
   previousQuantity: number
   resultingQuantity: number
+  unitCost: number
   reference: number
   note: number
   createdBy: number
@@ -86,21 +94,25 @@ export type RestaurantStockMovementAvgAggregateInputType = {
   quantity?: true
   previousQuantity?: true
   resultingQuantity?: true
+  unitCost?: true
 }
 
 export type RestaurantStockMovementSumAggregateInputType = {
   quantity?: true
   previousQuantity?: true
   resultingQuantity?: true
+  unitCost?: true
 }
 
 export type RestaurantStockMovementMinAggregateInputType = {
   id?: true
   menuItemId?: true
   type?: true
+  depot?: true
   quantity?: true
   previousQuantity?: true
   resultingQuantity?: true
+  unitCost?: true
   reference?: true
   note?: true
   createdBy?: true
@@ -112,9 +124,11 @@ export type RestaurantStockMovementMaxAggregateInputType = {
   id?: true
   menuItemId?: true
   type?: true
+  depot?: true
   quantity?: true
   previousQuantity?: true
   resultingQuantity?: true
+  unitCost?: true
   reference?: true
   note?: true
   createdBy?: true
@@ -126,9 +140,11 @@ export type RestaurantStockMovementCountAggregateInputType = {
   id?: true
   menuItemId?: true
   type?: true
+  depot?: true
   quantity?: true
   previousQuantity?: true
   resultingQuantity?: true
+  unitCost?: true
   reference?: true
   note?: true
   createdBy?: true
@@ -227,9 +243,11 @@ export type RestaurantStockMovementGroupByOutputType = {
   id: string
   menuItemId: string
   type: $Enums.RestaurantStockMovementType
+  depot: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal
   previousQuantity: runtime.Decimal | null
   resultingQuantity: runtime.Decimal | null
+  unitCost: runtime.Decimal | null
   reference: string | null
   note: string | null
   createdBy: string
@@ -264,9 +282,11 @@ export type RestaurantStockMovementWhereInput = {
   id?: Prisma.StringFilter<"RestaurantStockMovement"> | string
   menuItemId?: Prisma.StringFilter<"RestaurantStockMovement"> | string
   type?: Prisma.EnumRestaurantStockMovementTypeFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.StringNullableFilter<"RestaurantStockMovement"> | string | null
   note?: Prisma.StringNullableFilter<"RestaurantStockMovement"> | string | null
   createdBy?: Prisma.StringFilter<"RestaurantStockMovement"> | string
@@ -279,9 +299,11 @@ export type RestaurantStockMovementOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   menuItemId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  depot?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
+  unitCost?: Prisma.SortOrderInput | Prisma.SortOrder
   reference?: Prisma.SortOrderInput | Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   createdBy?: Prisma.SortOrder
@@ -297,9 +319,11 @@ export type RestaurantStockMovementWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.RestaurantStockMovementWhereInput | Prisma.RestaurantStockMovementWhereInput[]
   menuItemId?: Prisma.StringFilter<"RestaurantStockMovement"> | string
   type?: Prisma.EnumRestaurantStockMovementTypeFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.StringNullableFilter<"RestaurantStockMovement"> | string | null
   note?: Prisma.StringNullableFilter<"RestaurantStockMovement"> | string | null
   createdBy?: Prisma.StringFilter<"RestaurantStockMovement"> | string
@@ -312,9 +336,11 @@ export type RestaurantStockMovementOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   menuItemId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  depot?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrderInput | Prisma.SortOrder
+  unitCost?: Prisma.SortOrderInput | Prisma.SortOrder
   reference?: Prisma.SortOrderInput | Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   createdBy?: Prisma.SortOrder
@@ -334,9 +360,11 @@ export type RestaurantStockMovementScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"RestaurantStockMovement"> | string
   menuItemId?: Prisma.StringWithAggregatesFilter<"RestaurantStockMovement"> | string
   type?: Prisma.EnumRestaurantStockMovementTypeWithAggregatesFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotWithAggregatesFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalWithAggregatesFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.DecimalNullableWithAggregatesFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.DecimalNullableWithAggregatesFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.DecimalNullableWithAggregatesFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.StringNullableWithAggregatesFilter<"RestaurantStockMovement"> | string | null
   note?: Prisma.StringNullableWithAggregatesFilter<"RestaurantStockMovement"> | string | null
   createdBy?: Prisma.StringWithAggregatesFilter<"RestaurantStockMovement"> | string
@@ -347,9 +375,11 @@ export type RestaurantStockMovementScalarWhereWithAggregatesInput = {
 export type RestaurantStockMovementCreateInput = {
   id?: string
   type: $Enums.RestaurantStockMovementType
+  depot?: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: string | null
   note?: string | null
   createdBy: string
@@ -362,9 +392,11 @@ export type RestaurantStockMovementUncheckedCreateInput = {
   id?: string
   menuItemId: string
   type: $Enums.RestaurantStockMovementType
+  depot?: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: string | null
   note?: string | null
   createdBy: string
@@ -375,9 +407,11 @@ export type RestaurantStockMovementUncheckedCreateInput = {
 export type RestaurantStockMovementUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -390,9 +424,11 @@ export type RestaurantStockMovementUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   menuItemId?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -404,9 +440,11 @@ export type RestaurantStockMovementCreateManyInput = {
   id?: string
   menuItemId: string
   type: $Enums.RestaurantStockMovementType
+  depot?: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: string | null
   note?: string | null
   createdBy: string
@@ -417,9 +455,11 @@ export type RestaurantStockMovementCreateManyInput = {
 export type RestaurantStockMovementUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -431,9 +471,11 @@ export type RestaurantStockMovementUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   menuItemId?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -455,9 +497,11 @@ export type RestaurantStockMovementCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   menuItemId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  depot?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrder
+  unitCost?: Prisma.SortOrder
   reference?: Prisma.SortOrder
   note?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
@@ -469,15 +513,18 @@ export type RestaurantStockMovementAvgOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrder
+  unitCost?: Prisma.SortOrder
 }
 
 export type RestaurantStockMovementMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   menuItemId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  depot?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrder
+  unitCost?: Prisma.SortOrder
   reference?: Prisma.SortOrder
   note?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
@@ -489,9 +536,11 @@ export type RestaurantStockMovementMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   menuItemId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  depot?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrder
+  unitCost?: Prisma.SortOrder
   reference?: Prisma.SortOrder
   note?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
@@ -503,6 +552,7 @@ export type RestaurantStockMovementSumOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
   previousQuantity?: Prisma.SortOrder
   resultingQuantity?: Prisma.SortOrder
+  unitCost?: Prisma.SortOrder
 }
 
 export type RestaurantStockMovementCreateNestedManyWithoutMenuItemInput = {
@@ -551,12 +601,18 @@ export type EnumRestaurantStockMovementTypeFieldUpdateOperationsInput = {
   set?: $Enums.RestaurantStockMovementType
 }
 
+export type EnumRestaurantStockDepotFieldUpdateOperationsInput = {
+  set?: $Enums.RestaurantStockDepot
+}
+
 export type RestaurantStockMovementCreateWithoutMenuItemInput = {
   id?: string
   type: $Enums.RestaurantStockMovementType
+  depot?: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: string | null
   note?: string | null
   createdBy: string
@@ -567,9 +623,11 @@ export type RestaurantStockMovementCreateWithoutMenuItemInput = {
 export type RestaurantStockMovementUncheckedCreateWithoutMenuItemInput = {
   id?: string
   type: $Enums.RestaurantStockMovementType
+  depot?: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: string | null
   note?: string | null
   createdBy: string
@@ -609,9 +667,11 @@ export type RestaurantStockMovementScalarWhereInput = {
   id?: Prisma.StringFilter<"RestaurantStockMovement"> | string
   menuItemId?: Prisma.StringFilter<"RestaurantStockMovement"> | string
   type?: Prisma.EnumRestaurantStockMovementTypeFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFilter<"RestaurantStockMovement"> | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.DecimalNullableFilter<"RestaurantStockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.StringNullableFilter<"RestaurantStockMovement"> | string | null
   note?: Prisma.StringNullableFilter<"RestaurantStockMovement"> | string | null
   createdBy?: Prisma.StringFilter<"RestaurantStockMovement"> | string
@@ -622,9 +682,11 @@ export type RestaurantStockMovementScalarWhereInput = {
 export type RestaurantStockMovementCreateManyMenuItemInput = {
   id?: string
   type: $Enums.RestaurantStockMovementType
+  depot?: $Enums.RestaurantStockDepot
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: string | null
   note?: string | null
   createdBy: string
@@ -635,9 +697,11 @@ export type RestaurantStockMovementCreateManyMenuItemInput = {
 export type RestaurantStockMovementUpdateWithoutMenuItemInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -648,9 +712,11 @@ export type RestaurantStockMovementUpdateWithoutMenuItemInput = {
 export type RestaurantStockMovementUncheckedUpdateWithoutMenuItemInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -661,9 +727,11 @@ export type RestaurantStockMovementUncheckedUpdateWithoutMenuItemInput = {
 export type RestaurantStockMovementUncheckedUpdateManyWithoutMenuItemInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   type?: Prisma.EnumRestaurantStockMovementTypeFieldUpdateOperationsInput | $Enums.RestaurantStockMovementType
+  depot?: Prisma.EnumRestaurantStockDepotFieldUpdateOperationsInput | $Enums.RestaurantStockDepot
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   previousQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   resultingQuantity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
@@ -677,9 +745,11 @@ export type RestaurantStockMovementSelect<ExtArgs extends runtime.Types.Extensio
   id?: boolean
   menuItemId?: boolean
   type?: boolean
+  depot?: boolean
   quantity?: boolean
   previousQuantity?: boolean
   resultingQuantity?: boolean
+  unitCost?: boolean
   reference?: boolean
   note?: boolean
   createdBy?: boolean
@@ -692,9 +762,11 @@ export type RestaurantStockMovementSelectCreateManyAndReturn<ExtArgs extends run
   id?: boolean
   menuItemId?: boolean
   type?: boolean
+  depot?: boolean
   quantity?: boolean
   previousQuantity?: boolean
   resultingQuantity?: boolean
+  unitCost?: boolean
   reference?: boolean
   note?: boolean
   createdBy?: boolean
@@ -707,9 +779,11 @@ export type RestaurantStockMovementSelectUpdateManyAndReturn<ExtArgs extends run
   id?: boolean
   menuItemId?: boolean
   type?: boolean
+  depot?: boolean
   quantity?: boolean
   previousQuantity?: boolean
   resultingQuantity?: boolean
+  unitCost?: boolean
   reference?: boolean
   note?: boolean
   createdBy?: boolean
@@ -722,9 +796,11 @@ export type RestaurantStockMovementSelectScalar = {
   id?: boolean
   menuItemId?: boolean
   type?: boolean
+  depot?: boolean
   quantity?: boolean
   previousQuantity?: boolean
   resultingQuantity?: boolean
+  unitCost?: boolean
   reference?: boolean
   note?: boolean
   createdBy?: boolean
@@ -732,7 +808,7 @@ export type RestaurantStockMovementSelectScalar = {
   createdAt?: boolean
 }
 
-export type RestaurantStockMovementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "menuItemId" | "type" | "quantity" | "previousQuantity" | "resultingQuantity" | "reference" | "note" | "createdBy" | "createdByName" | "createdAt", ExtArgs["result"]["restaurantStockMovement"]>
+export type RestaurantStockMovementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "menuItemId" | "type" | "depot" | "quantity" | "previousQuantity" | "resultingQuantity" | "unitCost" | "reference" | "note" | "createdBy" | "createdByName" | "createdAt", ExtArgs["result"]["restaurantStockMovement"]>
 export type RestaurantStockMovementInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   menuItem?: boolean | Prisma.RestaurantMenuItemDefaultArgs<ExtArgs>
 }
@@ -752,9 +828,11 @@ export type $RestaurantStockMovementPayload<ExtArgs extends runtime.Types.Extens
     id: string
     menuItemId: string
     type: $Enums.RestaurantStockMovementType
+    depot: $Enums.RestaurantStockDepot
     quantity: runtime.Decimal
     previousQuantity: runtime.Decimal | null
     resultingQuantity: runtime.Decimal | null
+    unitCost: runtime.Decimal | null
     reference: string | null
     note: string | null
     createdBy: string
@@ -1187,9 +1265,11 @@ export interface RestaurantStockMovementFieldRefs {
   readonly id: Prisma.FieldRef<"RestaurantStockMovement", 'String'>
   readonly menuItemId: Prisma.FieldRef<"RestaurantStockMovement", 'String'>
   readonly type: Prisma.FieldRef<"RestaurantStockMovement", 'RestaurantStockMovementType'>
+  readonly depot: Prisma.FieldRef<"RestaurantStockMovement", 'RestaurantStockDepot'>
   readonly quantity: Prisma.FieldRef<"RestaurantStockMovement", 'Decimal'>
   readonly previousQuantity: Prisma.FieldRef<"RestaurantStockMovement", 'Decimal'>
   readonly resultingQuantity: Prisma.FieldRef<"RestaurantStockMovement", 'Decimal'>
+  readonly unitCost: Prisma.FieldRef<"RestaurantStockMovement", 'Decimal'>
   readonly reference: Prisma.FieldRef<"RestaurantStockMovement", 'String'>
   readonly note: Prisma.FieldRef<"RestaurantStockMovement", 'String'>
   readonly createdBy: Prisma.FieldRef<"RestaurantStockMovement", 'String'>

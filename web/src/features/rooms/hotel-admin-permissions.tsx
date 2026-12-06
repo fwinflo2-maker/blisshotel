@@ -20,9 +20,6 @@ const labels: Record<string, [string, string]> = {
   'stays.checkin': ['Effectuer un check-in', 'Réservations et séjours'],
   'stays.checkout': ['Effectuer un check-out', 'Réservations et séjours'],
   'stays.extend': ['Prolonger un séjour', 'Réservations et séjours'],
-  'housekeeping.tasks.view': ['Consulter les tâches d’entretien de ses chambres', 'Entretien'],
-  'maintenance.view': ['Consulter les incidents et états techniques', 'Maintenance'],
-  'maintenance.incidents.report': ['Signaler un incident', 'Maintenance'],
   'reports.financial.view': ['Consulter les indicateurs financiers de ses chambres', 'Rapports'],
   'reports.export': ['Exporter les rapports autorisés', 'Rapports'],
 };

@@ -126,7 +126,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
         await lockAndCheckRoom(tx, before.roomId, previousCheckOut, checkOutDate, {
           excludeReservationId: id,
-          allowDirtyForFuture: true,
           ...(before.stay?.checkedInAt ? {
             plannedCheckInAt: before.stay.checkedInAt,
             plannedCheckOutAt,
@@ -199,12 +198,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           plannedCheckInAt: now,
           plannedCheckOutAt: remainingEnd,
         });
-        if (newRoom.status !== 'AVAILABLE') throw new AppError(409, 'La chambre de destination doit être disponible et propre.');
-        await tx.room.update({ where: { id: before.roomId }, data: { status: 'DIRTY', housekeepingStatus: 'TO_CLEAN' } });
+        await tx.room.update({ where: { id: before.roomId }, data: { status: 'AVAILABLE', housekeepingStatus: 'CLEAN' } });
         await tx.room.update({ where: { id: newRoom.id }, data: { status: 'OCCUPIED' } });
-        await tx.housekeepingTask.create({
-          data: { roomId: before.roomId, reservationId: id, createdBy: scope.userId },
-        });
         const updated = await tx.reservation.update({ where: { id }, data: { roomId: newRoom.id } });
         await tx.stay.update({ where: { id: before.stay.id }, data: { roomId: newRoom.id } });
         await notifyReceptionStaff(
@@ -277,7 +272,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       const room = await lockAndCheckRoom(tx, roomId, checkInDate, checkOutDate, {
         excludeReservationId: id,
-        allowDirtyForFuture: checkInDate.toISOString().slice(0, 10) > hotelDateKey(new Date(), configuration.timezone),
         plannedCheckInAt,
         plannedCheckOutAt,
       });

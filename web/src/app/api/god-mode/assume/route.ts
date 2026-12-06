@@ -14,9 +14,7 @@ const workspacePath = (user: { platformAdmin: boolean; role: { code: string } | 
   : user.role?.code === 'HOTEL_ADMIN' ? '/admin-hotel'
   : user.role?.code === 'ACCOUNTANT' ? '/comptabilite'
   : user.role?.code === 'RESTAURANT_MANAGER' ? '/restauration'
-  : user.role?.code === 'BAR_SERVER' ? '/bar-service'
-  : ['HOUSEKEEPER', 'GOUVERNANTE'].includes(user.role?.code ?? '') ? '/housekeeping'
-  : user.role?.code === 'MAINTENANCE_MANAGER' ? '/maintenance' : '/acces-refuse';
+  : user.role?.code === 'BAR_SERVER' ? '/bar-service' : '/acces-refuse';
 
 export async function POST(request: Request) {
   try {

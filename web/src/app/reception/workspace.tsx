@@ -30,8 +30,6 @@ type RecentStayEvent = {
   room: string;
   at: string;
   day: 'today' | 'yesterday';
-  housekeepingStatus: string;
-  housekeepingTask: { status: string; assignees: string[]; inspector: string | null } | null;
 };
 type Overview = {
   today: string;
@@ -51,7 +49,7 @@ type Overview = {
     recentCheckOuts: RecentStayEvent[];
   };
   inHouse: number;
-  rooms: { total: number; available: number; occupied: number; dirty: number; outOfService: number; reserved: number; toClean: number; inProgress: number; toInspect: number; maintenance: number };
+  rooms: { total: number; available: number; occupied: number; dirty: number; outOfService: number; reserved: number };
   stays: {
     siestas: number;
     overnights: number;
@@ -82,19 +80,6 @@ const restaurantOrderStatusLabels: Record<string, string> = {
   READY: 'Prête',
   SERVED: 'Servie',
   REJECTED: 'Refusée',
-};
-const housekeepingStatusLabels: Record<string, string> = {
-  CLEAN: 'Propre',
-  TO_CLEAN: 'À nettoyer',
-  IN_PROGRESS: 'Nettoyage en cours',
-  TO_INSPECT: 'À inspecter',
-  OUT_OF_SERVICE: 'Hors service',
-};
-const housekeepingTaskStatusLabels: Record<string, string> = {
-  PENDING: 'À faire',
-  IN_PROGRESS: 'En cours',
-  READY_FOR_INSPECTION: 'À inspecter',
-  COMPLETED: 'Terminée',
 };
 type Reservation = {
   id: string;
@@ -227,8 +212,6 @@ const permissionLabels: Record<string, string> = {
   'reservations.update': 'Modifier les réservations',
   'reservations.view': 'Consulter les réservations',
   'restaurant.folio.transfer': 'Transférer les commandes restaurant aux folios',
-  'rooms.block': 'Bloquer des chambres',
-  'rooms.release': 'Remettre les chambres en service',
   'rooms.view': 'Consulter les chambres',
   'shift_reports.view': 'Consulter les rapports de service',
   'stays.checkin': 'Enregistrer les arrivées',
@@ -325,17 +308,10 @@ function statusLabel(status: string) {
   return labels[status] ?? status;
 }
 
-function roomAvailabilityLabel(room: Pick<Room, 'status' | 'housekeepingStatus' | 'technicalStatus' | 'hasOpenHousekeepingTask' | 'unavailableReason' | 'currentGuest'>) {
+function roomAvailabilityLabel(room: Pick<Room, 'status' | 'unavailableReason' | 'currentGuest'>) {
   const reason = room.unavailableReason ? ` · Motif : ${room.unavailableReason}` : '';
-  if (room.hasOpenHousekeepingTask) {
-    return room.housekeepingStatus === 'IN_PROGRESS'
-      ? `Nettoyage en cours · indisponible${reason}`
-      : `Entretien en attente · indisponible${reason}`;
-  }
   if (room.status === 'OUT_OF_SERVICE') return `Hors service · indisponible${reason}`;
   if (room.status === 'OCCUPIED') return `Occupée${room.currentGuest ? ` par ${room.currentGuest}` : ''} · indisponible`;
-  if (room.technicalStatus !== 'OPERATIONAL') return `Intervention technique · indisponible${reason}`;
-  if (room.status === 'DIRTY' || room.housekeepingStatus !== 'CLEAN') return `À préparer · indisponible${reason}`;
   return statusLabel(room.status);
 }
 
@@ -784,29 +760,6 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }
   }
 
-  async function updateRoomAvailability(room: Room) {
-    const action = room.status === 'OUT_OF_SERVICE' ? 'RELEASE' : 'BLOCK';
-    const reason = window.prompt(
-      action === 'BLOCK' ? `Motif d’indisponibilité de la chambre ${room.number} :` : `Motif de remise à disposition de la chambre ${room.number} :`,
-      action === 'RELEASE' ? 'Vérification effectuée par la Réception' : '',
-    );
-    if (reason === null) return;
-    if (reason.trim().length < 3) {
-      setError('Indiquez un motif d’au moins 3 caractères.');
-      return;
-    }
-    const confirmation = action === 'BLOCK'
-      ? `Confirmez-vous la mise en indisponibilité de la chambre ${room.number} ?\nMotif : ${reason.trim()}`
-      : `Confirmez-vous la remise à disposition de la chambre ${room.number} ?\nMotif : ${reason.trim()}`;
-    if (!window.confirm(confirmation)) return;
-    await runAction(async () => {
-      await api('/api/reception/rooms', {
-        method: 'PATCH',
-        body: JSON.stringify({ roomId: room.id, action, reason: reason.trim() }),
-      });
-    }, action === 'BLOCK' ? 'Chambre rendue indisponible et motif enregistré.' : 'Chambre remise à disposition et opération enregistrée.');
-  }
-
   async function uploadIdDocument(clientId: string, file: File) {
     const body = new FormData();
     body.append('file', file);
@@ -924,7 +877,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         body: JSON.stringify({ action: 'move', roomId: moveRoomId }),
       });
       setMoveTarget(null);
-    }, 'Changement de chambre enregistré ; ancienne chambre transmise au housekeeping.');
+    }, 'Changement de chambre enregistré ; l’ancienne chambre est de nouveau disponible.');
   }
 
   async function markNotifications() {
@@ -1010,7 +963,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         method: 'POST',
         body: JSON.stringify({ action }),
       });
-    }, action === 'check-out' ? 'Départ enregistré ; chambre transmise au housekeeping.' : 'Statut de la réservation mis à jour.');
+    }, action === 'check-out' ? 'Départ enregistré ; la chambre est de nouveau disponible.' : 'Statut de la réservation mis à jour.');
   }
 
   async function reactivateStay(reservationId: string, label: string) {
@@ -1474,11 +1427,9 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
           {section === 'planning' && <PlanningSection
             data={rooms}
             currency={configuration.currency}
-            permissions={overview?.permissions ?? []}
             from={planner.from}
             to={planner.to}
             setPlanner={setPlanner}
-            updateRoomAvailability={(room) => void updateRoomAvailability(room)}
             search={() => void runAction(() => loadRooms(planner.from, planner.to), 'Planning actualisé.')}
           />}
           {section === 'cash' && <CashSection
@@ -1592,10 +1543,6 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
     ['Disponibles', data.rooms.available, 'available'],
     ['Occupées', data.rooms.occupied, 'occupied'],
     ['Réservées aujourd’hui', data.rooms.reserved, 'reserved'],
-    ['À nettoyer', data.rooms.toClean, 'dirty'],
-    ['Nettoyage en cours', data.rooms.inProgress, 'cleaning'],
-    ['À inspecter', data.rooms.toInspect, 'inspect'],
-    ['En maintenance / hors service', data.rooms.maintenance, 'out-of-service'],
   ] as const;
   const periodLabels: Record<StatPeriod, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', year: 'Année' };
   return <>
@@ -1609,9 +1556,7 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
       <article className="reception-panel reception-chart-panel"><div className="reception-panel-heading"><div><p>INVENTAIRE · ÉTAT ACTUEL</p><h2>Répartition des chambres</h2></div><BedDouble size={18} /></div><CockpitDonut total={data.rooms.total} centerValue={`${data.rooms.occupied}/${data.rooms.total}`} centerLabel="occupées" segments={[
         { label: 'Occupées', value: data.rooms.occupied, color: '#5896d0' },
         { label: 'Disponibles', value: data.rooms.available, color: '#56a986' },
-        { label: 'À préparer', value: data.rooms.dirty, color: '#c6a878' },
-        { label: 'Hors service', value: data.rooms.outOfService, color: '#d97868' },
-        { label: 'Autres états', value: Math.max(0, data.rooms.total - data.rooms.available - data.rooms.occupied - data.rooms.dirty - data.rooms.outOfService), color: '#aab5c1' },
+        { label: 'Autres états', value: Math.max(0, data.rooms.total - data.rooms.available - data.rooms.occupied), color: '#aab5c1' },
       ]} onSelect={() => navigate('planning')} /><p className="reception-chart-note">Sélectionnez une catégorie pour ouvrir le planning des chambres.</p></article>
       <article className="reception-panel reception-chart-panel"><div className="reception-panel-heading"><div><p>FLUX DU JOUR</p><h2>Arrivées & départs</h2></div><Activity size={18} /></div><CockpitBars rows={[{ label: 'Arrivées', value: data.arrivals, color: '#5896d0' }, { label: 'Départs', value: data.departures, color: '#c6a878' }]} /><p className="reception-chart-note">Comptage selon les dates d’arrivée et de départ prévues aujourd’hui.</p><button className="reception-link-button" onClick={() => navigate('stays')}>Ouvrir les opérations de séjour →</button></article>
     </div>
@@ -1657,10 +1602,10 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
 function RoomStatusSection({ board, currency, timezone, canReactivate, onReactivate }: { board: Overview['roomBoard'] | null; currency: string; timezone: string; canReactivate: boolean; onReactivate: (reservationId: string, label: string) => void }) {
   if (!board) return <div className="reception-panel reception-room-board"><p className="reception-note">Chargement de l’état des chambres…</p></div>;
   const renderRecentEvents = (events: RecentStayEvent[], eventType: 'check-in' | 'check-out') => events.length
-    ? <ul>{events.map((event) => <li key={event.id}><span><b>Ch. {event.room} · {event.client}</b><small>{event.reference} · {event.day === 'today' ? 'Aujourd’hui' : 'Hier'} à {new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: timezone }).format(new Date(event.at))}</small><small>Entretien actuel : {housekeepingStatusLabels[event.housekeepingStatus] ?? event.housekeepingStatus}</small>{event.housekeepingTask && <small>Tâche ménage : {housekeepingTaskStatusLabels[event.housekeepingTask.status] ?? event.housekeepingTask.status}{event.housekeepingTask.assignees.length ? ` · ${event.housekeepingTask.assignees.join(', ')}` : ''}{event.housekeepingTask.inspector ? ` · Inspectée par ${event.housekeepingTask.inspector}` : ''}</small>}</span>{eventType === 'check-out' && canReactivate && <button type="button" className="reception-button" onClick={() => onReactivate(event.reservationId, `Ch. ${event.room} · ${event.client}`)}>Réactiver le séjour</button>}</li>)}</ul>
+    ? <ul>{events.map((event) => <li key={event.id}><span><b>Ch. {event.room} · {event.client}</b><small>{event.reference} · {event.day === 'today' ? 'Aujourd’hui' : 'Hier'} à {new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: timezone }).format(new Date(event.at))}</small></span>{eventType === 'check-out' && canReactivate && <button type="button" className="reception-button" onClick={() => onReactivate(event.reservationId, `Ch. ${event.room} · ${event.client}`)}>Réactiver le séjour</button>}</li>)}</ul>
     : <p>Aucun {eventType} enregistré hier ou aujourd’hui.</p>;
   return <article className="reception-panel reception-room-board">
-    <div className="reception-panel-heading"><div><p>ÉTAT DES CHAMBRES · HIER ET AUJOURD’HUI · SUIVI GOUVERNANTE</p><h2>Chambres libres, occupées et mouvements récents</h2></div><BedDouble size={18} /></div>
+    <div className="reception-panel-heading"><div><p>ÉTAT DES CHAMBRES · HIER ET AUJOURD’HUI</p><h2>Chambres libres, occupées et mouvements récents</h2></div><BedDouble size={18} /></div>
     <div className="reception-room-board-grid">
       <section><strong className="is-vacant">Chambres vides · {board.vacant.length}</strong>{board.vacant.length ? <ul>{board.vacant.map((room) => <li key={room.id}><span><b>Ch. {room.number}</b><small>{room.state}{room.floor ? ` · Étage ${room.floor}` : ''}</small><small>Tarif : {room.priceMin === room.priceMax ? formatMoney(room.priceMin, currency) : `${formatMoney(room.priceMin, currency)} – ${formatMoney(room.priceMax, currency)}`}</small></span></li>)}</ul> : <p>Aucune chambre vide.</p>}</section>
       <section><strong className="is-occupied">Chambres Occupées · {board.occupied.length}</strong>{board.occupied.length ? <ul>{board.occupied.map((room) => <li key={room.id}><span><b>Ch. {room.number}</b><small>{room.occupant}</small><small>Départ prévu : {formatDate(room.departureDate)}</small><small>Tarif du séjour : {formatMoney(room.price, currency)}</small></span>{room.departureToday && <em>Départ aujourd’hui</em>}</li>)}</ul> : <p>Aucune chambre occupée.</p>}</section>
@@ -1805,7 +1750,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
           {room.number} · {room.category} · {form.stayType === 'SIESTA' ? 'prix convenu' : roomNightlyRateLabel(room, currency)}{available ? '' : unavailableLabel}
         </option>;
       })}</select><small>{selectedRoom ? 'Tarif exigé dès maintenant.' : 'Sans chambre : le tarif sera saisi lors de l’attribution. Les chambres indisponibles sont désactivées.'}</small>{availabilityReady && availableRoomIds.size === 0 && <small>Aucune chambre n’est disponible sur cette période.</small>}</label>
-      {selectedRoom && <div className="reception-field"><span>{form.stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required />{form.stayType === 'OVERNIGHT' && <><small>{selectedRoom.nightlyRateMin === selectedRoom.nightlyRateMax ? `Tarif chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} par nuit.` : `Fourchette chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} – ${formatInputMoney(selectedRoom.nightlyRateMax, currency)} par nuit.`}</small>{selectedRoom.breakfastPriceInput != null ? <><span className="reception-checkbox"><input id="include-breakfast" type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1) : form.breakfastDays })} /><label htmlFor="include-breakfast">Associer le petit-déjeuner à la chambre (+{formatInputMoney(breakfastUnitPrice, currency)}/jour)</label></span>{form.includeBreakfast && <><label>Nombre de jours de petit-déjeuner<select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(stayNights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatInputMoney(breakfastUnitPrice * day, currency)}</option>)}</select></label><label>Nom du petit-déjeuner<input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required maxLength={160} /></label></>}</> : <small>Le petit-déjeuner doit être configuré dans la carte du restaurant.</small>}<span className="reception-checkbox"><input id="include-commission" type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><label htmlFor="include-commission">Verser la commission de cette réservation depuis la caisse ({formatInputMoney(commission, currency)})</label></span>{form.includeCommission && <><label>Nom de la personne qui a apporté le client<input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de cette personne<input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}<small>Commission apporteur : 0 XAF jusqu’à 20 000, 2 500 XAF de 20 001 à 24 999, puis 5 000 XAF dès 25 000. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 XAF.</small></>}{form.stayType === 'SIESTA' && (selectedRoom.siestaRateMin && selectedRoom.siestaRateMax ? <small>{selectedRoom.siestaRateMin === selectedRoom.siestaRateMax ? `Tarif sieste fixe : ${formatInputMoney(selectedRoom.siestaRateMin, currency)}.` : `Tarif sieste autorisé : ${formatInputMoney(selectedRoom.siestaRateMin, currency)} – ${formatInputMoney(selectedRoom.siestaRateMax, currency)}.`}</small> : <small>Aucun tarif de sieste configuré pour cette chambre.</small>)}</div>}
+      {selectedRoom && <div className="reception-field"><span>{form.stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required />{form.stayType === 'OVERNIGHT' && <><small>{selectedRoom.nightlyRateMin === selectedRoom.nightlyRateMax ? `Tarif chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} par nuit.` : `Fourchette chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} – ${formatInputMoney(selectedRoom.nightlyRateMax, currency)} par nuit.`}</small>{<><span className="reception-checkbox"><input id="include-breakfast" type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1) : form.breakfastDays })} /><label htmlFor="include-breakfast">Associer le petit-déjeuner à la chambre (+{formatInputMoney(breakfastUnitPrice, currency)}/jour)</label></span>{form.includeBreakfast && <><label>Nombre de jours de petit-déjeuner<select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(stayNights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatInputMoney(breakfastUnitPrice * day, currency)}</option>)}</select></label><label>Nom du petit-déjeuner<input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required maxLength={160} /></label></>}</>}<span className="reception-checkbox"><input id="include-commission" type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><label htmlFor="include-commission">Verser la commission de cette réservation depuis la caisse ({formatInputMoney(commission, currency)})</label></span>{form.includeCommission && <><label>Nom de la personne qui a apporté le client<input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de cette personne<input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}<small>Commission apporteur : 0 XAF jusqu’à 20 000, 2 500 XAF de 20 001 à 24 999, puis 5 000 XAF dès 25 000. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 XAF.</small></>}{form.stayType === 'SIESTA' && (selectedRoom.siestaRateMin && selectedRoom.siestaRateMax ? <small>{selectedRoom.siestaRateMin === selectedRoom.siestaRateMax ? `Tarif sieste fixe : ${formatInputMoney(selectedRoom.siestaRateMin, currency)}.` : `Tarif sieste autorisé : ${formatInputMoney(selectedRoom.siestaRateMin, currency)} – ${formatInputMoney(selectedRoom.siestaRateMax, currency)}.`}</small> : <small>Aucun tarif de sieste configuré pour cette chambre.</small>)}</div>}
       <label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label>
       <label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label>
       <div className="reception-estimate"><span>{selectedRoom ? `Total estimé (${currency}) ${form.stayType === 'SIESTA' ? '· prix convenu' : `· ${nightsBetween(form.checkInDate, form.checkOutDate)} nuit(s)${form.includeBreakfast ? ` · petit déjeuner × ${breakfastDays} j` : ''}`}` : 'Hébergement · à définir à l’attribution'}</span><strong>{selectedRoom ? formatInputMoney(estimatedTotal, currency) : '—'}</strong></div>
@@ -1962,10 +1907,8 @@ function FolioSection({ data, payerName, setPayerName, currency, timezone, metho
   </>;
 }
 
-function PlanningSection({ data, permissions, currency, from, to, setPlanner, updateRoomAvailability, search }: { data: Room[]; permissions: string[]; currency: string; from: string; to: string; setPlanner: (value: { from: string; to: string }) => void; updateRoomAvailability: (room: Room) => void; search: () => void }) {
+function PlanningSection({ data, currency, from, to, setPlanner, search }: { data: Room[]; currency: string; from: string; to: string; setPlanner: (value: { from: string; to: string }) => void; search: () => void }) {
   const days = daysBetween(from, to);
-  const canBlockRooms = permissions.includes('rooms.block');
-  const canReleaseRooms = permissions.includes('rooms.release');
   return <>
     <form className="reception-search-row" onSubmit={(event) => { event.preventDefault(); search(); }}>
       <label><span>Du</span><input type="date" value={from} onChange={(event) => setPlanner({ from: event.target.value, to })} required /></label>
@@ -1975,19 +1918,10 @@ function PlanningSection({ data, permissions, currency, from, to, setPlanner, up
     </form>
     <div className="reception-panel reception-table-panel">
       <div className="reception-panel-heading"><div><p>Inventaire de l’établissement</p><h2>Planning des chambres <small>{data.length}</small></h2></div></div>
-      {data.some((room) => room.hasOpenHousekeepingTask || room.status === 'OUT_OF_SERVICE' || room.technicalStatus !== 'OPERATIONAL') && (
-        <div className="reception-note" role="status">
-          <strong>Chambres indisponibles et motifs :</strong>{' '}
-          {data.filter((room) => room.hasOpenHousekeepingTask || room.status === 'OUT_OF_SERVICE' || room.technicalStatus !== 'OPERATIONAL').map((room) => `${room.number} (${roomAvailabilityLabel(room)})`).join(' · ')}
-        </div>
-      )}
       {data.length && days.length ? <div className="reception-planner-wrap"><table className="reception-planner-table">
         <thead><tr><th>Chambre</th>{days.map((day) => <th key={day}><span>{new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(new Date(`${day}T12:00:00`))}</span><strong>{day.slice(8, 10)}/{day.slice(5, 7)}</strong></th>)}</tr></thead>
         <tbody>{data.map((room) => <tr key={room.id}>
           <th scope="row"><strong>{room.number}</strong><small>{room.category} · {roomAvailabilityLabel(room)}</small>{room.currentGuest && <><small>Client en séjour : {room.currentGuest}</small><span className={`reception-room-debt${room.restaurantBilled > 0 ? ' has-debt' : ''}`}><b>Consommations restaurant</b><small>Imputées : {formatMoney(room.restaurantBilled, currency)}</small><small>Solde du séjour : {formatMoney(room.folioBalance, currency)}</small></span></>}
-            {room.receptionistBlocked
-              ? canReleaseRooms && <button className="reception-button" onClick={() => updateRoomAvailability(room)}>Remettre à disposition</button>
-              : room.status !== 'OUT_OF_SERVICE' && room.technicalStatus === 'OPERATIONAL' && canBlockRooms && <button className="reception-button danger" disabled={room.status === 'OCCUPIED'} onClick={() => updateRoomAvailability(room)}>Rendre indisponible</button>}
           </th>
           {days.map((day) => {
             const reservation = room.reservations.find((item) => item.checkInDate <= day && item.checkOutDate > day);
@@ -2490,8 +2424,8 @@ function MoveRoomDialog({ reservation, rooms, value, setValue, close, submit }: 
 }) {
   return <div className="reception-modal-backdrop" role="presentation"><form className="reception-modal reception-edit-modal" role="dialog" aria-modal="true" aria-labelledby="reception-move-title" onSubmit={submit}>
     <div className="reception-modal-head"><div><p>{reservation.reference} · chambre actuelle {reservation.room?.number ?? '—'}</p><h2 id="reception-move-title"><ArrowLeftRight size={16} /> Changer de chambre</h2></div><button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div>
-    <label><span>Chambre propre et disponible pour la fin du séjour</span><select value={value} onChange={(event) => setValue(event.target.value)} required><option value="">Choisir une chambre</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.number} · {room.category}</option>)}</select>{!rooms.length && <small>Aucune chambre disponible propre. Planifiez le housekeeping ou choisissez une autre période.</small>}</label>
-    <p className="reception-note">L’ancienne chambre sera automatiquement transmise au housekeeping. L’opération est journalisée à votre nom.</p>
+    <label><span>Chambre disponible pour la fin du séjour</span><select value={value} onChange={(event) => setValue(event.target.value)} required><option value="">Choisir une chambre</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.number} · {room.category}</option>)}</select>{!rooms.length && <small>Aucune chambre disponible. Choisissez une autre période.</small>}</label>
+    <p className="reception-note">L’ancienne chambre sera automatiquement libérée. L’opération est journalisée à votre nom.</p>
     <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={!value}>Confirmer le transfert</button></div>
   </form></div>;
 }

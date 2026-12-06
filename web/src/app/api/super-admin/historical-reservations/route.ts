@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isRateOutsideRange, nightlyRatePolicy } from '@/features/reception/domain';
+import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy } from '@/features/reception/domain';
 import { db } from '@/server/db';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
 import { hotelConfiguration } from '@/server/hotel';
@@ -96,9 +96,7 @@ export async function GET(request: Request) {
             nightlyRateMax: maximum.toFixed(2),
           };
         })(),
-        breakfastPriceInput: breakfast?.active
-          ? (await convertFromXaf(breakfast.price, configuration.currency)).toFixed(2)
-          : null,
+        breakfastPriceInput: (await convertFromXaf(breakfast?.active ? breakfast.price : DEFAULT_BREAKFAST_PRICE_XAF, configuration.currency)).toFixed(2),
       }))),
       clients,
     });
@@ -261,15 +259,15 @@ export async function POST(request: Request) {
         const breakfastItem = input.includeBreakfast
           ? await tx.restaurantMenuItem.findUnique({ where: { code: 'BREAKFAST_ROOM_NIGHT' } })
           : null;
-        if (input.includeBreakfast && !breakfastItem?.active) {
-          throw new AppError(409, 'Le petit-déjeuner est actuellement indisponible. Contactez le restaurant.');
-        }
+        const breakfastUnitPrice = breakfastItem?.active
+          ? breakfastItem.price
+          : new Prisma.Decimal(DEFAULT_BREAKFAST_PRICE_XAF);
         const requestedBreakfastDays = input.includeBreakfast ? input.breakfastDays ?? nights : 0;
         if (requestedBreakfastDays > nights) {
           throw new AppError(400, 'Le nombre de jours de petit-déjeuner ne peut pas dépasser le nombre de nuits du séjour.');
         }
-        const breakfastPrice = breakfastItem?.active && requestedBreakfastDays > 0
-          ? new Prisma.Decimal(breakfastItem.price).mul(requestedBreakfastDays)
+        const breakfastPrice = requestedBreakfastDays > 0
+          ? breakfastUnitPrice.mul(requestedBreakfastDays)
           : new Prisma.Decimal(0);
         const totalAmount = accommodationAmount.add(breakfastPrice).toDecimalPlaces(2);
         if (totalAmount.gt('99999999.99')) throw new AppError(400, 'Le montant total dépasse la limite comptable autorisée.');

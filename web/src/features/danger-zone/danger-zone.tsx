@@ -110,7 +110,7 @@ export default function DangerZoneSection() {
 
     <div className={`${styles.block} ${styles.danger}`}>
       <h3>Effacer toutes les données</h3>
-      <p className={styles.hint}>Supprime <strong>définitivement</strong> toutes les données métier (réservations, clients, séjours, factures, paiements, caisse, restaurant, housekeeping, rapports, journal). Une archive ZIP de sauvegarde est créée automatiquement avant l’effacement et peut être restaurée ensuite.</p>
+      <p className={styles.hint}>Supprime <strong>définitivement</strong> toutes les données métier (réservations, clients, séjours, factures, paiements, caisse, restaurant, rapports, journal). Une archive ZIP de sauvegarde est créée automatiquement avant l’effacement et peut être restaurée ensuite.</p>
       <p className={styles.hint}><strong>Conservés :</strong> les comptes utilisateurs et profils, les rôles, permissions, moyens de paiement et la configuration de l’hôtel.</p>
       <label className={styles.confirm}>Tapez <code>EFFACER</code> pour activer le bouton
         <input type="text" value={confirmText} onChange={(event) => setConfirmText(event.target.value)} placeholder="EFFACER" autoComplete="off" />

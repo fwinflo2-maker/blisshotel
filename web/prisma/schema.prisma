@@ -61,6 +61,16 @@ enum RestaurantStockMovementType {
   ADJUSTMENT
   COUNT
   REVERSAL
+  TRANSFER_OUT
+  TRANSFER_IN
+}
+
+// Dépôts de stock du bar-restaurant :
+// MAIN  = dépôt principal (réserve, réception des achats)
+// SALES = dépôt ventes Blisshotel (stock du bar, d'où partent les ventes)
+enum RestaurantStockDepot {
+  MAIN
+  SALES
 }
 
 enum RestaurantTableStatus {
@@ -530,6 +540,8 @@ model RestaurantMenuItem {
   stockQuantity Decimal?             @db.Decimal(10, 2)
   stockUnit    String?               @db.VarChar(30)
   stockAlertAt Decimal?              @db.Decimal(10, 2)
+  // Stock du dépôt principal. stockQuantity reste le stock du dépôt ventes.
+  mainStockQuantity Decimal?         @db.Decimal(10, 2)
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
   orderLines  RestaurantOrderLine[]
@@ -560,9 +572,11 @@ model RestaurantStockMovement {
   id          String   @id @default(cuid())
   menuItemId  String
   type        RestaurantStockMovementType
+  depot       RestaurantStockDepot @default(SALES)
   quantity    Decimal  @db.Decimal(10, 2)
   previousQuantity Decimal? @db.Decimal(10, 2)
   resultingQuantity Decimal? @db.Decimal(10, 2)
+  unitCost    Decimal? @db.Decimal(10, 2)
   reference   String?  @db.VarChar(100)
   note        String?  @db.VarChar(500)
   createdBy   String
@@ -572,6 +586,7 @@ model RestaurantStockMovement {
 
   @@index([menuItemId, createdAt])
   @@index([type, createdAt])
+  @@index([depot, createdAt])
 }
 
 model RestaurantRecipeLine {

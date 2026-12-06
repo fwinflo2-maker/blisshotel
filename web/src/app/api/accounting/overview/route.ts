@@ -7,6 +7,7 @@ import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/
 import { hotelConfiguration } from '@/server/hotel';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { prefixEquals } from '@/server/sql-compat';
+import { convertFromXaf } from '@/server/currency';
 
 export const instant = false;
 
@@ -118,6 +119,134 @@ export async function GET(request: Request) {
     const bonusSummary = await receptionistBonusSummary(from, until);
     const bonusBalances = await receptionistBonusSummary();
     const frontDeskActivity = await db.auditLog.findMany({ where: { action: { in: ['RECEPTION_STAY_CHECK_IN', 'RECEPTION_STAY_CHECK_OUT'] }, result: 'SUCCESS', createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, take: 50, select: { action: true, actorId: true, targetId: true, createdAt: true } });
+    const stayMovements = await db.stay.findMany({
+      where: {
+        OR: [
+          { checkedInAt: { gte: from, lt: until } },
+          { checkedOutAt: { gte: from, lt: until } },
+        ],
+      },
+      orderBy: { checkedInAt: 'desc' },
+      take: 300,
+      select: {
+        id: true,
+        checkedInAt: true,
+        checkedOutAt: true,
+        checkedInBy: true,
+        checkedOutBy: true,
+        reservation: { select: { reference: true, stayType: true, client: { select: { name: true } } } },
+        room: { select: { number: true } },
+      },
+    });
+    const movementUserIds = [...new Set(stayMovements.flatMap((stay) => [stay.checkedInBy, stay.checkedOutBy]).filter((id): id is string => Boolean(id)))];
+    const movementUsers = movementUserIds.length
+      ? await db.user.findMany({ where: { id: { in: movementUserIds } }, select: { id: true, name: true } })
+      : [];
+    const movementNames = new Map(movementUsers.map((user) => [user.id, user.name]));
+    const stayEvents = stayMovements.flatMap((stay) => {
+      const base = {
+        client: stay.reservation.client.name,
+        room: stay.room.number,
+        reference: stay.reservation.reference,
+        stayType: stay.reservation.stayType,
+      };
+      const events: { kind: 'CHECK_IN' | 'CHECK_OUT'; at: Date; operator: string; client: string; room: string; reference: string; stayType: string }[] = [];
+      if (stay.checkedInAt >= from && stay.checkedInAt < until) {
+        events.push({ kind: 'CHECK_IN', at: stay.checkedInAt, operator: movementNames.get(stay.checkedInBy) ?? 'Inconnu', ...base });
+      }
+      if (stay.checkedOutAt && stay.checkedOutAt >= from && stay.checkedOutAt < until) {
+        events.push({ kind: 'CHECK_OUT', at: stay.checkedOutAt, operator: movementNames.get(stay.checkedOutBy ?? '') ?? 'Inconnu', ...base });
+      }
+      return events;
+    }).sort((a, b) => b.at.getTime() - a.at.getTime());
+    const openStays = await db.stay.findMany({
+      where: { checkedOutAt: null },
+      select: {
+        expectedCheckOutAt: true,
+        reservation: {
+          select: {
+            reference: true,
+            stayType: true,
+            checkOutDate: true,
+            plannedCheckOutAt: true,
+            client: { select: { name: true } },
+          },
+        },
+        room: { select: { number: true } },
+      },
+    });
+    const scheduledDepartures = openStays.flatMap((stay) => {
+      const departureAt = stay.expectedCheckOutAt ?? stay.reservation.plannedCheckOutAt;
+      if (!departureAt || departureAt < from || departureAt >= until) return [];
+      return [{
+        reference: stay.reservation.reference,
+        client: stay.reservation.client.name,
+        room: stay.room.number,
+        stayType: stay.reservation.stayType,
+        departureAt: departureAt.toISOString(),
+      }];
+    }).sort((a, b) => a.departureAt.localeCompare(b.departureAt));
+    const boardRooms = await db.room.findMany({
+      where: { active: true },
+      orderBy: [{ floor: 'asc' }, { number: 'asc' }],
+      select: {
+        id: true, number: true, floor: true, status: true, active: true,
+        nightlyRateMin: true, nightlyRateMax: true,
+        category: { select: { nightlyRate: true } },
+      },
+    });
+    const boardStays = await db.stay.findMany({
+      where: { checkedOutAt: null },
+      select: {
+        roomId: true,
+        expectedCheckOutAt: true,
+        reservation: {
+          select: {
+            stayType: true,
+            checkOutDate: true,
+            nightlyRate: true,
+            client: { select: { name: true } },
+          },
+        },
+        room: { select: { id: true } },
+      },
+    });
+    const stayByRoomId = new Map(boardStays.flatMap((stay) => stay.roomId ? [[stay.roomId, stay] as const] : []));
+    const roomBoard = await Promise.all(boardRooms.map(async (room) => {
+      const stay = stayByRoomId.get(room.id);
+      const base = {
+        id: room.id,
+        number: room.number,
+        floor: room.floor,
+      };
+      if (stay) {
+        const departureDate = stay.expectedCheckOutAt
+          ? hotelDateKey(stay.expectedCheckOutAt, configuration.timezone)
+          : stay.reservation.checkOutDate.toISOString().slice(0, 10);
+        const price = await convertFromXaf(stay.reservation.nightlyRate, configuration.currency);
+        return {
+          ...base,
+          status: 'OCCUPIED' as const,
+          occupant: stay.reservation.client.name,
+          stayType: stay.reservation.stayType,
+          departureDate,
+          departureToday: departureDate === today,
+          rate: price.toFixed(2),
+        };
+      }
+      const minimum = await convertFromXaf(room.nightlyRateMin ?? room.category.nightlyRate, configuration.currency);
+      const maximum = await convertFromXaf(room.nightlyRateMax ?? room.category.nightlyRate, configuration.currency);
+      return {
+        ...base,
+        status: room.status === 'OUT_OF_SERVICE' ? 'OUT_OF_SERVICE' as const : 'AVAILABLE' as const,
+        occupant: null,
+        stayType: null,
+        departureDate: null,
+        departureToday: false,
+        rateMin: minimum.toFixed(2),
+        rateMax: maximum.toFixed(2),
+      };
+    }));
     const frontDeskUserIds = [...new Set(frontDeskActivity.flatMap((event) => event.actorId ? [event.actorId] : []))];
     const frontDeskUsers = await db.user.findMany({ where: { id: { in: frontDeskUserIds } }, select: { id: true, name: true } });
     const frontDeskNames = new Map(frontDeskUsers.map((user) => [user.id, user.name]));
@@ -195,6 +324,9 @@ export async function GET(request: Request) {
         bonusBalances: bonusBalances.byReceptionist,
       },
       frontDeskActivity: frontDeskActivity.map((event) => ({ action: event.action, at: event.createdAt.toISOString(), receptionist: frontDeskNames.get(event.actorId ?? '') ?? 'Inconnu', reservationId: event.targetId })),
+      stayEvents: stayEvents.map((event) => ({ kind: event.kind, at: event.at.toISOString(), operator: event.operator, client: event.client, room: event.room, reference: event.reference, stayType: event.stayType })),
+      scheduledDepartures,
+      roomBoard,
       recentPayments: [...recentPayments.map((payment) => ({
         id: payment.id,
         amount: payment.amount.toFixed(2),

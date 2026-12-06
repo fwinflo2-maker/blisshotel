@@ -4,3 +4,4 @@
 # Dépendances et artefacts éventuels à la racine
 node_modules/
 .next/
+.hostinger/

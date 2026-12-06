@@ -22,9 +22,13 @@ export async function GET(request: Request) {
     if (!scope.permissions.some((permission) => ['restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.menu.manage', 'restaurant.orders.manage', 'restaurant.reports.view'].includes(permission))) {
       throw new AppError(403, 'Vous ne pouvez pas consulter les mouvements de stock.');
     }
-    const menuItemId = new URL(request.url).searchParams.get('menuItemId');
+    const params = new URL(request.url).searchParams;
+    const menuItemId = params.get('menuItemId');
+    // Par défaut : dépôt ventes (stock du bar). ?depot=MAIN pour le dépôt principal, ?depot=ALL pour tout.
+    const depotParam = params.get('depot');
+    const depot = depotParam === 'MAIN' || depotParam === 'ALL' ? depotParam : 'SALES';
     const movements = await db.restaurantStockMovement.findMany({
-      where: menuItemId ? { menuItemId } : {},
+      where: { ...(menuItemId ? { menuItemId } : {}), ...(depot === 'ALL' ? {} : { depot }) },
       include: { menuItem: { select: { id: true, name: true, stockUnit: true } } },
       orderBy: { createdAt: 'desc' },
       take: 200,

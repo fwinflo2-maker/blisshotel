@@ -487,6 +487,13 @@ export type EnumRestaurantStockMovementTypeFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel> | $Enums.RestaurantStockMovementType
 }
 
+export type EnumRestaurantStockDepotFilter<$PrismaModel = never> = {
+  equals?: $Enums.RestaurantStockDepot | Prisma.EnumRestaurantStockDepotFieldRefInput<$PrismaModel>
+  in?: $Enums.RestaurantStockDepot[]
+  notIn?: $Enums.RestaurantStockDepot[]
+  not?: Prisma.NestedEnumRestaurantStockDepotFilter<$PrismaModel> | $Enums.RestaurantStockDepot
+}
+
 export type EnumRestaurantStockMovementTypeWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.RestaurantStockMovementType | Prisma.EnumRestaurantStockMovementTypeFieldRefInput<$PrismaModel>
   in?: $Enums.RestaurantStockMovementType[]
@@ -495,6 +502,16 @@ export type EnumRestaurantStockMovementTypeWithAggregatesFilter<$PrismaModel = n
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel>
   _max?: Prisma.NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel>
+}
+
+export type EnumRestaurantStockDepotWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RestaurantStockDepot | Prisma.EnumRestaurantStockDepotFieldRefInput<$PrismaModel>
+  in?: $Enums.RestaurantStockDepot[]
+  notIn?: $Enums.RestaurantStockDepot[]
+  not?: Prisma.NestedEnumRestaurantStockDepotWithAggregatesFilter<$PrismaModel> | $Enums.RestaurantStockDepot
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRestaurantStockDepotFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRestaurantStockDepotFilter<$PrismaModel>
 }
 
 export type EnumRestaurantTableStatusFilter<$PrismaModel = never> = {
@@ -1159,6 +1176,13 @@ export type NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel = never> = 
   not?: Prisma.NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel> | $Enums.RestaurantStockMovementType
 }
 
+export type NestedEnumRestaurantStockDepotFilter<$PrismaModel = never> = {
+  equals?: $Enums.RestaurantStockDepot | Prisma.EnumRestaurantStockDepotFieldRefInput<$PrismaModel>
+  in?: $Enums.RestaurantStockDepot[]
+  notIn?: $Enums.RestaurantStockDepot[]
+  not?: Prisma.NestedEnumRestaurantStockDepotFilter<$PrismaModel> | $Enums.RestaurantStockDepot
+}
+
 export type NestedEnumRestaurantStockMovementTypeWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.RestaurantStockMovementType | Prisma.EnumRestaurantStockMovementTypeFieldRefInput<$PrismaModel>
   in?: $Enums.RestaurantStockMovementType[]
@@ -1167,6 +1191,16 @@ export type NestedEnumRestaurantStockMovementTypeWithAggregatesFilter<$PrismaMod
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel>
   _max?: Prisma.NestedEnumRestaurantStockMovementTypeFilter<$PrismaModel>
+}
+
+export type NestedEnumRestaurantStockDepotWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RestaurantStockDepot | Prisma.EnumRestaurantStockDepotFieldRefInput<$PrismaModel>
+  in?: $Enums.RestaurantStockDepot[]
+  notIn?: $Enums.RestaurantStockDepot[]
+  not?: Prisma.NestedEnumRestaurantStockDepotWithAggregatesFilter<$PrismaModel> | $Enums.RestaurantStockDepot
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRestaurantStockDepotFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRestaurantStockDepotFilter<$PrismaModel>
 }
 
 export type NestedEnumRestaurantTableStatusFilter<$PrismaModel = never> = {

@@ -81,10 +81,20 @@ export const RestaurantStockMovementType = {
   INTERNAL_USE: 'INTERNAL_USE',
   ADJUSTMENT: 'ADJUSTMENT',
   COUNT: 'COUNT',
-  REVERSAL: 'REVERSAL'
+  REVERSAL: 'REVERSAL',
+  TRANSFER_OUT: 'TRANSFER_OUT',
+  TRANSFER_IN: 'TRANSFER_IN'
 } as const
 
 export type RestaurantStockMovementType = (typeof RestaurantStockMovementType)[keyof typeof RestaurantStockMovementType]
+
+
+export const RestaurantStockDepot = {
+  MAIN: 'MAIN',
+  SALES: 'SALES'
+} as const
+
+export type RestaurantStockDepot = (typeof RestaurantStockDepot)[keyof typeof RestaurantStockDepot]
 
 
 export const RestaurantTableStatus = {

@@ -77,7 +77,7 @@ const experiences = [
     tag: "Mobile",
     title: "Équipes en mouvement",
     text: "Les tâches terrain à portée de pouce, conçues pour le téléphone et non réduites depuis le Web.",
-    points: ["Tâches de ménage", "Incidents de maintenance", "Notifications"],
+    points: ["Planning des chambres", "Notifications", "Rapports de service"],
   },
 ];
 
@@ -405,8 +405,7 @@ export default function Home() {
             <h2>Trois applications. Un seul logiciel.</h2>
             <p className="lp-lede">
               Le même logiciel s’installe sur le navigateur, sur le poste de réception et sur le
-              mobile des équipes. Une réservation prise au comptoir apparaît sur le téléphone du
-              housekeeping ; un encaissement remonte dans les rapports de la direction. Sans
+              mobile des équipes. Une réservation prise au comptoir apparaît dans le planning des chambres ; un encaissement remonte dans les rapports de la direction. Sans
               synchronisation à organiser, sans double saisie.
             </p>
           </div>

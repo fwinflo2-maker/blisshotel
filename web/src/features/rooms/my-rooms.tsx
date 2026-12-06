@@ -24,8 +24,7 @@ export default function MyRooms() {
     <p className="sa-inline-note">Seules les chambres qui vous sont attribuées apparaissent dans cet espace.</p>
     {error && <div className="sa-alert is-error" role="alert">{error}</div>}
     {loading ? <p className="sa-loading">Chargement de vos chambres…</p> : rooms.length ? <div className="sa-inventory-rooms">{rooms.map((room) => <div className="sa-inventory-row" key={room.id}>
-      <span><strong>Ch. {room.number} · {room.category}</strong><small>{room.floor ? `Étage ${room.floor} · ` : ''}{room.status} · Entretien : {room.housekeepingStatus}{room.unavailableReason ? ` · ${room.unavailableReason}` : ''}</small></span>
-      <span className="sa-tag">{room.technicalStatus}</span>
+      <span><strong>Ch. {room.number} · {room.category}</strong><small>{room.floor ? `Étage ${room.floor} · ` : ''}{room.status}{room.unavailableReason ? ` · ${room.unavailableReason}` : ''}</small></span>
     </div>)}</div> : !error ? <p className="sa-inline-note">Aucune chambre ne vous est attribuée pour le moment.</p> : null}
   </section></div>;
 }

@@ -40,9 +40,8 @@ export async function GET(request: Request) {
       where: { active: true, ...adminRoomScope },
       orderBy: [{ floor: 'asc' }, { number: 'asc' }],
       select: {
-        id: true, number: true, floor: true, status: true, housekeepingStatus: true, technicalStatus: true,
+        id: true, number: true, floor: true, status: true,
         reservations: { where: { stay: { is: { checkedOutAt: null } } }, take: 1, select: { client: { select: { name: true } } } },
-        housekeepingTasks: { where: { status: { not: 'COMPLETED' } }, take: 1, select: { id: true, dueAt: true } },
       },
     }) : [];
     const roomIds = roomRows.map((room) => room.id);
@@ -124,22 +123,20 @@ export async function GET(request: Request) {
     const reservedRoomIds = new Set(reservations.filter((item) => ['PENDING', 'CONFIRMED'].includes(item.status) && item.roomId && visibleRoomIds.has(item.roomId)).map((item) => item.roomId as string));
     const effectiveRoomStatus = (room: typeof roomRows[number]) => room.reservations.length
       ? 'OCCUPIED'
-      : room.status === 'OCCUPIED'
-        ? (room.housekeepingStatus === 'CLEAN' && room.technicalStatus === 'OPERATIONAL' ? 'AVAILABLE' : 'DIRTY')
-        : room.status;
-    const readyRooms = roomRows.filter((room) => effectiveRoomStatus(room) === 'AVAILABLE' && room.housekeepingStatus === 'CLEAN' && room.technicalStatus === 'OPERATIONAL' && !room.housekeepingTasks.length && !reservedRoomIds.has(room.id)).length;
+      : room.status === 'OCCUPIED' ? 'AVAILABLE' : room.status;
+    const readyRooms = roomRows.filter((room) => effectiveRoomStatus(room) === 'AVAILABLE' && !reservedRoomIds.has(room.id)).length;
     const occupiedRooms = roomRows.filter((room) => room.reservations.length > 0).length;
     const arrivalRows = reservations.filter((item) => ['PENDING', 'CONFIRMED'].includes(item.status) && item.checkInDate >= fromDate && item.checkInDate < untilDate);
     const departureRows = reservations.filter((item) => item.status === 'CHECKED_IN' && item.checkOutDate >= fromDate && item.checkOutDate < untilDate);
     const todayArrivals = reservations.filter((item) => ['PENDING', 'CONFIRMED'].includes(item.status) && hotelDateKey(item.checkInDate, configuration.timezone) === todayKey);
     const overdueStays = reservations.filter((item) => item.status === 'CHECKED_IN' && item.stay?.expectedCheckOutAt && item.stay.expectedCheckOutAt < now);
     const overdueTasks = tasks.filter((task) => task.dueAt && task.dueAt < now);
-    const unreadyArrivalRooms = new Set(roomRows.filter((room) => effectiveRoomStatus(room) !== 'AVAILABLE' || room.housekeepingStatus !== 'CLEAN' || room.technicalStatus !== 'OPERATIONAL' || room.housekeepingTasks.length).map((room) => room.id));
+    const unreadyArrivalRooms = new Set(roomRows.filter((room) => effectiveRoomStatus(room) !== 'AVAILABLE').map((room) => room.id));
     const alerts = [
       ...overdueStays.map((item) => ({ id: `stay-${item.id}`, priority: 'high', type: 'departure_overdue', title: `Départ dépassé · chambre ${item.room?.number ?? '—'}`, detail: `${item.client.name} · ${item.reference}`, href: '/reception' })),
       ...overdueTasks.map((task) => ({ id: `task-${task.id}`, priority: task.priority === 'URGENT' ? 'high' : 'medium', type: 'task_overdue', title: `Tâche en retard · chambre ${task.room.number}`, detail: task.title, href: '/housekeeping' })),
       ...todayArrivals.filter((item) => item.roomId && unreadyArrivalRooms.has(item.roomId)).map((item) => ({ id: `arrival-${item.id}`, priority: 'high', type: 'arrival_unready', title: `Arrivée avec chambre · préparer · ${item.room?.number ?? '—'}`, detail: `${item.client.name} · ${item.reference}`, href: '/reception' })),
-      ...incidents.map((incident) => ({ id: `incident-${incident.id}`, priority: 'medium', type: 'incident_open', title: `${incident.title} · chambre ${incident.room.number}`, detail: incident.status === 'IN_PROGRESS' ? 'Intervention en cours' : 'Incident · traiter', href: roleCode === 'HOTEL_ADMIN' ? '/admin-hotel' : '/maintenance' })),
+      ...incidents.map((incident) => ({ id: `incident-${incident.id}`, priority: 'medium', type: 'incident_open', title: `${incident.title} · chambre ${incident.room.number}`, detail: incident.status === 'IN_PROGRESS' ? 'Intervention en cours' : 'Incident · traiter', href: '/admin-hotel' })),
     ].sort((a, b) => (a.priority === 'high' ? 0 : 1) - (b.priority === 'high' ? 0 : 1));
     const activityActorIds = [...new Set(activity.flatMap((item) => item.actorId ? [item.actorId] : []))];
     const activityActors = activityActorIds.length ? await db.user.findMany({ where: { id: { in: activityActorIds } }, select: { id: true, name: true } }) : [];

@@ -3939,6 +3939,7 @@ export const RestaurantMenuItemScalarFieldEnum = {
   stockQuantity: 'stockQuantity',
   stockUnit: 'stockUnit',
   stockAlertAt: 'stockAlertAt',
+  mainStockQuantity: 'mainStockQuantity',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -3964,9 +3965,11 @@ export const RestaurantStockMovementScalarFieldEnum = {
   id: 'id',
   menuItemId: 'menuItemId',
   type: 'type',
+  depot: 'depot',
   quantity: 'quantity',
   previousQuantity: 'previousQuantity',
   resultingQuantity: 'resultingQuantity',
+  unitCost: 'unitCost',
   reference: 'reference',
   note: 'note',
   createdBy: 'createdBy',
@@ -4409,6 +4412,13 @@ export type EnumRestaurantBillingUnitFieldRefInput<$PrismaModel> = FieldRefInput
  * Reference to a field of type 'RestaurantStockMovementType'
  */
 export type EnumRestaurantStockMovementTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RestaurantStockMovementType'>
+    
+
+
+/**
+ * Reference to a field of type 'RestaurantStockDepot'
+ */
+export type EnumRestaurantStockDepotFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RestaurantStockDepot'>
     
 
 

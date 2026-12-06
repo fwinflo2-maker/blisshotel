@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { authorizedScope } from '@/server/auth';
+import { authorizedScope, scopeFor } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 
@@ -18,7 +18,10 @@ const menuItemSchema = z.object({
 
 export async function GET() {
   try {
-    const scope = await authorizedScope('restaurant.orders.manage');
+    const scope = await scopeFor();
+    if (!scope.permissions.includes('restaurant.orders.manage') && !scope.permissions.includes('restaurant.menu.manage')) {
+      throw new AppError(403, 'Vous ne pouvez pas consulter la carte du restaurant.');
+    }
     const canManage = scope.permissions.includes('restaurant.menu.manage');
     const items = await db.restaurantMenuItem.findMany({
       where: canManage ? { deletedAt: null } : { active: true, deletedAt: null },
