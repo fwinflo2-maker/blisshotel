@@ -126,7 +126,7 @@ export async function GET(request: Request) {
       }),
       db.cashSession.findFirst({
         where: { userId: scope.userId, status: 'OPEN' },
-        select: { id: true, openingAmount: true, openedAt: true, payments: { where: { paymentMethod: { code: 'CASH' } }, select: { amount: true } } },
+        select: { id: true, openingAmount: true, openedAt: true },
       }),
       db.paymentMethod.findMany({
         where: { active: true },
@@ -378,9 +378,6 @@ export async function GET(request: Request) {
           id: cashSession.id,
           openingAmount: cashSession.openingAmount.toFixed(2),
           openedAt: cashSession.openedAt,
-          cashBalance: cashSession.openingAmount.add(
-            cashSession.payments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0)),
-          ).toFixed(2),
         }
         : null,
       paymentMethods,

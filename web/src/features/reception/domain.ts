@@ -1,4 +1,5 @@
 export const DEFAULT_BREAKFAST_PRICE_XAF = '5000.00';
+export const REFERRAL_COMMISSION_XAF = '5000.00';
 
 export function nightsBetween(checkIn: string, checkOut: string) {
   const start = Date.parse(`${checkIn}T00:00:00.000Z`);

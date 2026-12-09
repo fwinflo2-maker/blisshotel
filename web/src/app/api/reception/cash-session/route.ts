@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { authorizedScope } from '@/server/auth';
 import { AppError, assertOwnCashSession } from '@/server/policy';
 import { db } from '@/server/db';
+import { categoryFamily } from '@/server/restaurant';
 import { hotelConfiguration } from '@/server/hotel';
 import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '@/server/reception';
 import { shiftReportInclude } from '@/server/shift-reports';
@@ -485,9 +486,9 @@ export async function PATCH(request: Request) {
       const restaurantTotals = restaurantOrders.reduce((totals, order) => {
         totals.total = totals.total.add(order.totalAmount);
         for (const line of order.lines) {
-          if (line.category === 'FOOD') totals.food = totals.food.add(line.lineTotal);
-          if (line.category === 'DRINK') totals.drink = totals.drink.add(line.lineTotal);
-          if (line.category === 'BREAKFAST') totals.breakfast = totals.breakfast.add(line.lineTotal);
+          if (categoryFamily(line.category) === 'FOOD') totals.food = totals.food.add(line.lineTotal);
+          if (categoryFamily(line.category) === 'DRINK') totals.drink = totals.drink.add(line.lineTotal);
+          if (categoryFamily(line.category) === 'BREAKFAST') totals.breakfast = totals.breakfast.add(line.lineTotal);
         }
         return totals;
       }, { total: new Prisma.Decimal(0), food: new Prisma.Decimal(0), drink: new Prisma.Decimal(0), breakfast: new Prisma.Decimal(0) });

@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     const range = { gte: from, lt: until };
 
     const staffUsers = await db.user.findMany({
-      where: { platformAdmin: false, role: { is: { code: { in: ['BAR_SERVER', 'RESTAURANT_MANAGER'] } } } },
+      where: { platformAdmin: false, role: { is: { code: { in: ['BAR_SERVER'] } } } },
       orderBy: [{ active: 'desc' }, { name: 'asc' }],
       select: { id: true, name: true, email: true, active: true, role: { select: { code: true, name: true } } },
     });
@@ -131,7 +131,7 @@ export async function GET(request: Request) {
       name: person.name,
       email: person.email,
       active: person.active,
-      role: person.role?.code === 'RESTAURANT_MANAGER' ? 'Responsable Restaurant & Bar' : 'Caissier(ère) Bar-Restaurant',
+      role: 'Caissier(ère) Bar-Restaurant',
       orders: orderCounts.get(person.id) ?? 0,
       sales: (salesByStaff.get(person.id) ?? new Prisma.Decimal(0)).toFixed(2),
       collections: collectionCounts.get(person.id) ?? 0,

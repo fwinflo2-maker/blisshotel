@@ -29,7 +29,7 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
       const redirectTo = data.redirectTo;
       if (
         typeof redirectTo !== "string" ||
-        !["/super-admin", "/proprietaire", "/admin-hotel", "/reception", "/comptabilite", "/direction", "/restauration", "/bar-service", "/acces-refuse"].some((path) => path === redirectTo)
+        !["/super-admin", "/proprietaire", "/admin-hotel", "/reception", "/comptabilite", "/direction", "/bar-service", "/acces-refuse"].some((path) => path === redirectTo)
       ) {
         setError("Impossible de déterminer l’espace associé à ce compte. Veuillez réessayer.");
         return;

@@ -28,7 +28,7 @@ export default function RoomAssignments() {
     setAssigned(Object.fromEntries(result.rooms.map((room) => [room.id, room.assignedHotelAdminId ?? ''])));
   }, []);
 
-  useEffect(() => { void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }, 0); return () => window.clearTimeout(timer); }, [load]);
 
   async function save() {
     if (!data) return;

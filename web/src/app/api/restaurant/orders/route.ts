@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { authorizedScope, scopeFor } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
-import { presentRestaurantOrder, restaurantOrderInclude } from '@/server/restaurant';
+import { consumeOrderStock, presentRestaurantOrder, restaurantOrderInclude } from '@/server/restaurant';
 import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'Vérifiez le séjour, les produits et les quantités.' }, { status: 400 });
     const { reservationId, roomId, source, notes, items, paymentMethodId, receivedAmount, settleImmediately } = parsed.data;
     if (scope.roleCode === 'BAR_SERVER' && items.some((item) => !('menuItemId' in item))) {
-      throw new AppError(403, 'Choisissez un produit et son prix configurés par la Responsable.');
+      throw new AppError(403, 'Choisissez un produit et son prix configurés par le comptable.');
     }
     // Une consommation de client non logé est toujours servie au bar-restaurant, jamais en chambre.
     const effectiveSource = reservationId ? source : 'RESTAURANT' as const;
@@ -184,6 +184,7 @@ export async function POST(request: Request) {
           number,
           source: effectiveSource,
           status: reservation ? (settleImmediately ? 'SERVED' : 'PENDING_RECEPTION') : 'SERVED',
+          ...(!reservation || settleImmediately ? { servedAt: new Date() } : {}),
           reservationId: reservation?.id ?? null,
           roomId: reservation?.room?.id ?? roomId ?? null,
           guestName: reservation?.client.name ?? parsed.data.guestName!,
@@ -195,6 +196,8 @@ export async function POST(request: Request) {
         },
         include: restaurantOrderInclude,
       });
+      // La consommation est enregistrée au moment du service : le dépôt ventes est débité tout de suite.
+      await consumeOrderStock(tx, created, { userId: scope.userId, name: scope.name });
       if (directPaymentMethod) {
         const confirmedAt = new Date();
         await tx.payment.create({ data: {

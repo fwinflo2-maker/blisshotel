@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy } from '@/features/reception/domain';
+import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy, REFERRAL_COMMISSION_XAF } from '@/features/reception/domain';
 import { db } from '@/server/db';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
 import { hotelConfiguration } from '@/server/hotel';
@@ -176,7 +176,7 @@ export async function POST(request: Request) {
     const rate = await convertToXaf(input.nightlyRate, configuration.currency);
     const accommodationAmount = rate.mul(nights).toDecimalPlaces(2);
     const commissionAmount = input.includeCommission
-      ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lt(25000) ? 2500 : 5000)
+      ? new Prisma.Decimal(REFERRAL_COMMISSION_XAF)
       : new Prisma.Decimal(0);
     const bonusRoom = await db.room.findUnique({
       where: { id: input.roomId },
@@ -221,6 +221,15 @@ export async function POST(request: Request) {
         if (!room.active) throw new AppError(409, 'Cette chambre est désactivée.');
         if (room.status === 'OUT_OF_SERVICE' || room.technicalStatus !== 'OPERATIONAL') {
           throw new AppError(409, 'Cette chambre n’est pas disponible.');
+        }
+        if (!input.paymentReceived) {
+          const activeStay = await tx.stay.findFirst({
+            where: { roomId: room.id, checkedOutAt: null },
+            select: { id: true },
+          });
+          if (room.status === 'OCCUPIED' || activeStay) {
+            throw new AppError(409, 'Cette chambre est déjà occupée et ne peut pas être attribuée à un séjour en cours.');
+          }
         }
 
         const capacity = room.capacity ?? room.category.capacity;
@@ -300,7 +309,7 @@ export async function POST(request: Request) {
             roomId: room.id,
             reference,
             idempotencyKey: input.idempotencyKey,
-            status: 'CHECKED_OUT',
+            status: input.paymentReceived ? 'CHECKED_OUT' : 'CHECKED_IN',
             stayType: 'OVERNIGHT',
             checkInDate,
             checkOutDate,
@@ -318,7 +327,7 @@ export async function POST(request: Request) {
             createdBy: receptionist.id,
             createdByName: receptionist.name,
             checkedInAt,
-            checkedOutAt,
+            checkedOutAt: input.paymentReceived ? checkedOutAt : null,
             createdAt: checkedOutAt,
             stay: {
               create: {
@@ -326,10 +335,8 @@ export async function POST(request: Request) {
                 checkedInAt,
                 checkInRecordedAt: recordedAt,
                 expectedCheckOutAt: checkedOutAt,
-                checkedOutAt,
-                checkOutRecordedAt: recordedAt,
+                ...(input.paymentReceived ? { checkedOutAt, checkOutRecordedAt: recordedAt, checkedOutBy: receptionist.id } : {}),
                 checkedInBy: receptionist.id,
-                checkedOutBy: receptionist.id,
               },
             },
             folio: {
@@ -357,6 +364,9 @@ export async function POST(request: Request) {
           },
           select: { id: true, reference: true, folio: { select: { id: true } } },
         });
+        if (!input.paymentReceived) {
+          await tx.room.update({ where: { id: room.id }, data: { status: 'OCCUPIED' } });
+        }
 
         if (commissionAmount.gt(0) || input.paymentReceived) {
           const [cashMethod, openCashSession] = await Promise.all([

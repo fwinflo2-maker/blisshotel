@@ -13,7 +13,7 @@ import IdScanCapture from '@/components/id-scan-capture';
 import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
 import { useRouter } from 'next/navigation';
-import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTimeToUtc, nightsBetween, receptionistBonusEntitlement, siestaEndAt, timeRangesOverlap } from '@/features/reception/domain';
+import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTimeToUtc, nightsBetween, receptionistBonusEntitlement, REFERRAL_COMMISSION_XAF, siestaEndAt, timeRangesOverlap } from '@/features/reception/domain';
 import ShiftReportPrintDialog from '@/features/shift-reports/shift-report-print-dialog';
 import type { ShiftExpenseDraft, ShiftReport, ShiftReportCloseInput } from '@/features/shift-reports/types';
 import './reception.css';
@@ -64,7 +64,7 @@ type Overview = {
   pendingAmount: string;
   unpaidFolios: { id: string; reference: string; clientName: string; roomNumber: string | null; invoiceNumber: string | null; restaurantAmount: string; balance: string }[];
   unpaidStays: { id: string; reference: string; clientName: string; roomNumber: string | null; invoiceNumber: string | null; balance: string }[];
-  cashSession: { id: string; openingAmount: string; openedAt: string; cashBalance: string } | null;
+  cashSession: { id: string; openingAmount: string; openedAt: string } | null;
   paymentMethods: PaymentMethod[];
   permissions: string[];
 };
@@ -103,8 +103,11 @@ type Reservation = {
   checkedInAt: string | null;
   checkedOutAt: string | null;
   stay: { checkedInAt: string; checkInRecordedAt: string | null; expectedCheckOutAt: string | null; checkedOutAt: string | null; checkOutRecordedAt: string | null } | null;
+  lateCheckoutDecisionRecorded?: boolean;
   folio: { id: string; billed: string; paid: string; balance: string; invoiceNumber: string | null } | null;
 };
+type LateCheckoutFormState = { decision: 'next_night' | 'fine_agreement'; amount: string; reason: string };
+type LateCheckoutInput = { decision: 'next_night' } | { decision: 'fine_agreement'; amount: string; reason: string };
 type Room = {
   id: string;
   number: string;
@@ -136,7 +139,7 @@ type Room = {
     checkOutDate: string;
     plannedCheckInAt: string | null;
     plannedCheckOutAt: string | null;
-    stay: { checkedInAt: string; expectedCheckOutAt: string | null } | null;
+    stay: { checkedInAt: string; expectedCheckOutAt: string | null; checkedOutAt: string | null } | null;
     client?: { name: string };
   }[];
 };
@@ -400,6 +403,12 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   });
   const [planner, setPlanner] = useState({ from: '', to: '' });
   const [editingReservation, setEditingReservation] = useState<EditingReservation | null>(null);
+  const [lateCheckoutTarget, setLateCheckoutTarget] = useState<Reservation | null>(null);
+  const [lateCheckoutForm, setLateCheckoutForm] = useState<LateCheckoutFormState>({
+    decision: 'next_night',
+    amount: '',
+    reason: '',
+  });
   const [reservationEditForm, setReservationEditForm] = useState<ReservationEditForm>({
     roomId: '',
     clientId: '',
@@ -946,9 +955,24 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }, hasRoom ? 'Réservation créée et folio initialisé.' : 'Réservation créée sans chambre ; tarif à définir à l’attribution.');
   }
 
-  async function reservationAction(reservation: Reservation, action: 'confirm' | 'cancel' | 'check-in' | 'check-out') {
+  async function reservationAction(
+    reservation: Reservation,
+    action: 'confirm' | 'cancel' | 'check-in' | 'check-out',
+    lateCheckout?: LateCheckoutInput,
+  ) {
     if (action === 'check-in' && !reservation.room) {
       setError('Attribuez une chambre avant le check-in.');
+      return;
+    }
+    const expectedCheckOutAt = reservation.stay?.expectedCheckOutAt ?? reservation.plannedCheckOutAt;
+    if (action === 'check-out'
+      && !lateCheckout
+      && !reservation.lateCheckoutDecisionRecorded
+      && reservation.stayType === 'OVERNIGHT'
+      && expectedCheckOutAt
+      && Date.now() > Date.parse(expectedCheckOutAt)) {
+      setLateCheckoutForm({ decision: 'next_night', amount: '', reason: '' });
+      setLateCheckoutTarget(reservation);
       return;
     }
     const prompts = {
@@ -957,13 +981,38 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       'check-in': `Confirmer le check-in de ${reservation.client.name} en chambre ${reservation.room!.number} ? Vérifiez sa pièce d’identité sur sa fiche client avant de poursuivre.`,
       'check-out': `Confirmer le check-out de ${reservation.client.name} ?`,
     };
-    if (!window.confirm(prompts[action])) return;
+    if (!lateCheckout && !window.confirm(prompts[action])) return;
+    let requiresPayment = false;
+    let requiresInvoice = false;
     await runAction(async () => {
-      await api(`/api/reception/reservations/${reservation.id}/actions`, {
+      const result = await api<{ requiresPayment?: boolean; requiresInvoice?: boolean }>(`/api/reception/reservations/${reservation.id}/actions`, {
         method: 'POST',
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, ...(lateCheckout ? { lateCheckout } : {}) }),
       });
+      requiresPayment = Boolean(result.requiresPayment);
+      requiresInvoice = Boolean(result.requiresInvoice);
     }, action === 'check-out' ? 'Départ enregistré ; la chambre est de nouveau disponible.' : 'Statut de la réservation mis à jour.');
+    if (requiresPayment) {
+      setNotice(requiresInvoice
+        ? 'Décision enregistrée. Émettez la facture puis encaissez le solde avant de terminer le check-out.'
+        : 'Supplément ajouté à la facture. Encaissez le solde avant de terminer le check-out.');
+      if (reservation.folio) await openFolio(reservation);
+    }
+  }
+
+  async function submitLateCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lateCheckoutTarget) return;
+    const lateCheckout: LateCheckoutInput = lateCheckoutForm.decision === 'next_night'
+      ? { decision: 'next_night' }
+      : {
+        decision: 'fine_agreement',
+        amount: lateCheckoutForm.amount,
+        reason: lateCheckoutForm.reason,
+      };
+    const target = lateCheckoutTarget;
+    setLateCheckoutTarget(null);
+    await reservationAction(target, 'check-out', lateCheckout);
   }
 
   async function reactivateStay(reservationId: string, label: string) {
@@ -1482,6 +1531,14 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         </section>
       </main>
 
+      {lateCheckoutTarget && <LateCheckoutDialog
+        reservation={lateCheckoutTarget}
+        form={lateCheckoutForm}
+        setForm={setLateCheckoutForm}
+        currency={configuration.currency}
+        close={() => setLateCheckoutTarget(null)}
+        submit={submitLateCheckout}
+      />}
       {editingReservation && <ReservationEditDialog
         data={editingReservation}
         form={reservationEditForm}
@@ -1573,7 +1630,7 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
       <article className="reception-panel"><div className="reception-panel-heading"><div><p>Liste des chambres</p><h2>Chambres disponibles à l’affichage</h2></div><BedDouble size={18} /></div>{rooms.length ? <div className="reception-room-list">{rooms.slice(0, 12).map((room) => <button key={room.id} type="button" onClick={() => navigate('planning')}><strong>Ch. {room.number}</strong><small>{room.category} · {roomAvailabilityLabel(room)}</small></button>)}</div> : <p className="reception-note">Aucune chambre configurée ou accessible.</p>}<button className="reception-link-button" onClick={() => navigate('planning')}>Voir toutes les chambres</button></article>
       <article className="reception-panel"><div className="reception-panel-heading"><div><p>BAR-RESTAURANT · À ENCAISSER</p><h2>Consommations sur facture chambre</h2></div><Utensils size={18} /></div>{data.unpaidFolios.filter((folio) => Number(folio.restaurantAmount) > 0).length ? <div className="reception-queue-columns"><div>{data.unpaidFolios.filter((folio) => Number(folio.restaurantAmount) > 0).map((folio) => <button key={folio.id} type="button" onClick={() => { setFolioFilter('unpaid'); navigate('folios'); }}><span><strong>{folio.clientName} · ch. {folio.roomNumber ?? '—'}</strong><small>{folio.invoiceNumber ? `Facture ${folio.invoiceNumber}` : `Séjour ${folio.reference} · facture à produire`} · Bar {formatMoney(folio.restaurantAmount, currency)}</small></span><StatusBadge value="UNPAID" /><strong>{formatMoney(folio.balance, currency)}</strong></button>)}</div></div> : <p className="reception-note">Aucune consommation Bar-Restaurant impayée en ce moment.</p>}<button className="reception-link-button" onClick={() => { setFolioFilter('unpaid'); navigate('folios'); }}>Ouvrir les factures et folios à encaisser</button></article>
       <article className="reception-panel"><div className="reception-panel-heading"><div><p>SÉJOURS EN COURS · À ENCAISSER</p><h2>Clients check-in sans paiement</h2></div><Users size={18} /></div>{data.unpaidStays.length ? <div className="reception-queue-columns"><div>{data.unpaidStays.map((folio) => <button key={folio.id} type="button" onClick={() => openFolio(folio.id)}><span><strong>{folio.clientName} · ch. {folio.roomNumber ?? '—'}</strong><small>{folio.invoiceNumber ? `Facture ${folio.invoiceNumber}` : `Séjour ${folio.reference} · facture à produire`} · visible par toute la réception</small></span><StatusBadge value="UNPAID" /><strong>{formatMoney(folio.balance, currency)}</strong></button>)}</div></div> : <p className="reception-note">Aucun client hébergé avec un solde impayé.</p>}<p className="reception-note">Tout réceptionniste peut encaisser le solde de ces clients, quel que soit le compte qui a enregistré le séjour.</p></article>
-      <article className="reception-panel"><div className="reception-panel-heading"><div><p>Ma caisse</p><h2>{data.cashSession ? 'Session ouverte' : 'Aucune session ouverte'}</h2></div><Wallet size={18} /></div>{data.cashSession ? <><div className="reception-cash-summary"><span>Fonds initial</span><strong>{formatMoney(data.cashSession.openingAmount, currency)}</strong></div><div className="reception-cash-summary"><span>Solde espèces en caisse</span><strong>{formatMoney(data.cashSession.cashBalance, currency)}</strong></div><p className="reception-note">Les paiements nécessitent une session personnelle ouverte.</p></> : <p className="reception-note">Ouvrez votre session pour encaisser. Les mouvements resteront rattachés à votre compte.</p>}<button className="reception-button primary" onClick={() => navigate('cash')}>{data.cashSession ? 'Consulter ma caisse' : 'Ouvrir ma caisse'}</button></article>
+      <article className="reception-panel"><div className="reception-panel-heading"><div><p>Ma caisse</p><h2>{data.cashSession ? 'Session ouverte' : 'Aucune session ouverte'}</h2></div><Wallet size={18} /></div>{data.cashSession ? <><div className="reception-cash-summary"><span>Fonds initial</span><strong>{formatMoney(data.cashSession.openingAmount, currency)}</strong></div><p className="reception-note">Les paiements nécessitent une session personnelle ouverte.</p></> : <p className="reception-note">Ouvrez votre session pour encaisser. Les mouvements resteront rattachés à votre compte.</p>}<button className="reception-button primary" onClick={() => navigate('cash')}>{data.cashSession ? 'Consulter ma caisse' : 'Ouvrir ma caisse'}</button></article>
       <article className="reception-panel"><div className="reception-panel-heading"><div><p>File d’arrivée</p><h2>Arrivées et départs du jour</h2></div><CalendarDays size={18} /></div><div className="reception-queue-columns"><div><strong>Arrivées</strong>{data.todayArrivals.length ? data.todayArrivals.map((item) => <button key={item.id} onClick={() => navigate('reservations')}><span>{item.client.name}<small>{item.reference} · {item.room ? `ch. ${item.room.number}` : 'chambre à attribuer'}</small></span><StatusBadge value={item.status} /></button>) : <small>Aucune arrivée prévue.</small>}</div><div><strong>Départs</strong>{data.todayDepartures.length ? data.todayDepartures.map((item) => <button key={item.id} onClick={() => navigate('reservations')}><span>{item.client.name}<small>{item.reference} · {item.room ? `ch. ${item.room.number}` : 'chambre à attribuer'}</small></span><StatusBadge value="CHECKED_IN" /></button>) : <small>Aucun départ prévu.</small>}</div></div></article>
     </div>
     <div className="reception-overview-grid">
@@ -1622,6 +1679,7 @@ function receptionActionLabel(action: string) {
     RECEPTION_RESERVATION_CREATE: 'Réservation créée',
     RECEPTION_STAY_CHECK_IN: 'Check-in effectué',
     RECEPTION_STAY_CHECK_IN_CORRECTED: 'Arrivée corrigée',
+    RECEPTION_STAY_LATE_CHECKOUT: 'Décision de départ tardif enregistrée',
     RECEPTION_STAY_CHECK_OUT: 'Check-out effectué',
     RECEPTION_STAY_REACTIVATE: 'Séjour réactivé après check-out',
     RECEPTION_PAYMENT_COLLECT: 'Paiement enregistré',
@@ -1686,11 +1744,10 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
       ? Number(form.agreedRate || 0)
       : Number(form.agreedRate || 0) * nightsBetween(form.checkInDate, form.checkOutDate)
     : 0;
-  const roomRate = Number(form.agreedRate || 0);
   const breakfastUnitPrice = Number(selectedRoom?.breakfastPriceInput ?? 5000);
   const stayNights = nightsBetween(form.checkInDate, form.checkOutDate);
   const breakfastDays = form.includeBreakfast ? Math.min(Math.max(form.breakfastDays || 1, 1), Math.max(stayNights, 1)) : 0;
-  const commission = roomRate <= 20000 ? 0 : roomRate < 25000 ? 2500 : 5000;
+  const commission = Number(REFERRAL_COMMISSION_XAF);
   const receptionistBonus = form.stayType === 'OVERNIGHT' ? receptionistBonusEntitlement(form.agreedRate, selectedRoom?.nightlyRateMax) : 0;
   const estimatedTotal = estimatedAccommodation + breakfastUnitPrice * breakfastDays;
   const can = (permission: string) => permissions.includes(permission);
@@ -1750,7 +1807,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
           {room.number} · {room.category} · {form.stayType === 'SIESTA' ? 'prix convenu' : roomNightlyRateLabel(room, currency)}{available ? '' : unavailableLabel}
         </option>;
       })}</select><small>{selectedRoom ? 'Tarif exigé dès maintenant.' : 'Sans chambre : le tarif sera saisi lors de l’attribution. Les chambres indisponibles sont désactivées.'}</small>{availabilityReady && availableRoomIds.size === 0 && <small>Aucune chambre n’est disponible sur cette période.</small>}</label>
-      {selectedRoom && <div className="reception-field"><span>{form.stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required />{form.stayType === 'OVERNIGHT' && <><small>{selectedRoom.nightlyRateMin === selectedRoom.nightlyRateMax ? `Tarif chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} par nuit.` : `Fourchette chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} – ${formatInputMoney(selectedRoom.nightlyRateMax, currency)} par nuit.`}</small>{<><span className="reception-checkbox"><input id="include-breakfast" type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1) : form.breakfastDays })} /><label htmlFor="include-breakfast">Associer le petit-déjeuner à la chambre (+{formatInputMoney(breakfastUnitPrice, currency)}/jour)</label></span>{form.includeBreakfast && <><label>Nombre de jours de petit-déjeuner<select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(stayNights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatInputMoney(breakfastUnitPrice * day, currency)}</option>)}</select></label><label>Nom du petit-déjeuner<input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required maxLength={160} /></label></>}</>}<span className="reception-checkbox"><input id="include-commission" type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><label htmlFor="include-commission">Verser la commission de cette réservation depuis la caisse ({formatInputMoney(commission, currency)})</label></span>{form.includeCommission && <><label>Nom de la personne qui a apporté le client<input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de cette personne<input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}<small>Commission apporteur : 0 XAF jusqu’à 20 000, 2 500 XAF de 20 001 à 24 999, puis 5 000 XAF dès 25 000. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 XAF.</small></>}{form.stayType === 'SIESTA' && (selectedRoom.siestaRateMin && selectedRoom.siestaRateMax ? <small>{selectedRoom.siestaRateMin === selectedRoom.siestaRateMax ? `Tarif sieste fixe : ${formatInputMoney(selectedRoom.siestaRateMin, currency)}.` : `Tarif sieste autorisé : ${formatInputMoney(selectedRoom.siestaRateMin, currency)} – ${formatInputMoney(selectedRoom.siestaRateMax, currency)}.`}</small> : <small>Aucun tarif de sieste configuré pour cette chambre.</small>)}</div>}
+      {selectedRoom && <div className="reception-field"><span>{form.stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required />{form.stayType === 'OVERNIGHT' && <><small>{selectedRoom.nightlyRateMin === selectedRoom.nightlyRateMax ? `Tarif chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} par nuit.` : `Fourchette chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} – ${formatInputMoney(selectedRoom.nightlyRateMax, currency)} par nuit.`}</small>{<><span className="reception-checkbox"><input id="include-breakfast" type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1) : form.breakfastDays })} /><label htmlFor="include-breakfast">Associer le petit-déjeuner à la chambre (+{formatInputMoney(breakfastUnitPrice, currency)}/jour)</label></span>{form.includeBreakfast && <><label>Nombre de jours de petit-déjeuner<select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(stayNights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatInputMoney(breakfastUnitPrice * day, currency)}</option>)}</select></label><label>Nom du petit-déjeuner<input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required maxLength={160} /></label></>}</>}<span className="reception-checkbox"><input id="include-commission" type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><label htmlFor="include-commission">Verser la commission de cette réservation depuis la caisse ({formatInputMoney(commission, currency)})</label></span>{form.includeCommission && <><label>Nom de la personne qui a apporté le client<input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de cette personne<input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}<small>Commission apporteur : forfait de 5 000 XAF par réservation en nuitée lorsque la case est cochée. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 XAF.</small></>}{form.stayType === 'SIESTA' && (selectedRoom.siestaRateMin && selectedRoom.siestaRateMax ? <small>{selectedRoom.siestaRateMin === selectedRoom.siestaRateMax ? `Tarif sieste fixe : ${formatInputMoney(selectedRoom.siestaRateMin, currency)}.` : `Tarif sieste autorisé : ${formatInputMoney(selectedRoom.siestaRateMin, currency)} – ${formatInputMoney(selectedRoom.siestaRateMax, currency)}.`}</small> : <small>Aucun tarif de sieste configuré pour cette chambre.</small>)}</div>}
       <label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label>
       <label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label>
       <div className="reception-estimate"><span>{selectedRoom ? `Total estimé (${currency}) ${form.stayType === 'SIESTA' ? '· prix convenu' : `· ${nightsBetween(form.checkInDate, form.checkOutDate)} nuit(s)${form.includeBreakfast ? ` · petit déjeuner × ${breakfastDays} j` : ''}`}` : 'Hébergement · à définir à l’attribution'}</span><strong>{selectedRoom ? formatInputMoney(estimatedTotal, currency) : '—'}</strong></div>
@@ -1924,10 +1981,15 @@ function PlanningSection({ data, currency, from, to, setPlanner, search }: { dat
           <th scope="row"><strong>{room.number}</strong><small>{room.category} · {roomAvailabilityLabel(room)}</small>{room.currentGuest && <><small>Client en séjour : {room.currentGuest}</small><span className={`reception-room-debt${room.restaurantBilled > 0 ? ' has-debt' : ''}`}><b>Consommations restaurant</b><small>Imputées : {formatMoney(room.restaurantBilled, currency)}</small><small>Solde du séjour : {formatMoney(room.folioBalance, currency)}</small></span></>}
           </th>
           {days.map((day) => {
-            const reservation = room.reservations.find((item) => item.checkInDate <= day && item.checkOutDate > day);
+            const reservation = room.reservations.find((item) => item.checkInDate <= day
+              && (item.checkOutDate > day || (item.status === 'CHECKED_IN' && item.stay?.checkedOutAt === null)));
             const starts = reservation?.checkInDate === day;
+            const stayedPastPlannedCheckout = Boolean(reservation
+              && reservation.status === 'CHECKED_IN'
+              && reservation.stay?.checkedOutAt === null
+              && reservation.checkOutDate <= day);
             const cellStatus = reservation ? statusLabel(reservation.status) : roomAvailabilityLabel(room);
-            return <td key={day}><div className={`reception-planner-cell${reservation ? ` is-booked status-${reservation.status.toLowerCase()}` : ''}${starts ? ' is-start' : ''}`} title={reservation ? `${reservation.reference} · ${statusLabel(reservation.status)} · ${reservation.checkInDate} – ${reservation.checkOutDate}` : `${room.number} · ${day} · ${cellStatus}`} aria-label={reservation ? `${room.number}, ${day}, ${reservation.reference}, ${statusLabel(reservation.status)}` : `${room.number}, ${day}, ${cellStatus}`}>{starts ? reservation.reference : reservation && day === reservation.checkInDate ? 'Arrivée' : ''}</div></td>;
+            return <td key={day}><div className={`reception-planner-cell${reservation ? ` is-booked status-${reservation.status.toLowerCase()}` : ''}${starts ? ' is-start' : ''}`} title={reservation ? `${reservation.reference} · ${statusLabel(reservation.status)} · ${reservation.checkInDate} – ${reservation.checkOutDate}${stayedPastPlannedCheckout ? ' · Client toujours présent jusqu’au check-out' : ''}` : `${room.number} · ${day} · ${cellStatus}`} aria-label={reservation ? `${room.number}, ${day}, ${reservation.reference}, ${statusLabel(reservation.status)}${stayedPastPlannedCheckout ? ', client toujours présent' : ''}` : `${room.number}, ${day}, ${cellStatus}`}>{stayedPastPlannedCheckout ? 'Présent' : starts ? reservation.reference : reservation && day === reservation.checkInDate ? 'Arrivée' : ''}</div></td>;
           })}
         </tr>)}</tbody>
       </table></div> : <EmptyState text={!data.length ? 'Aucune chambre n’est configurée pour cet établissement.' : 'Choisissez une période valide pour afficher le planning.'} />}
@@ -1990,6 +2052,41 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
     {mode === 'extend' && <label><span>Nouvelle date de départ</span><input type="date" min={reservation.checkOutDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>L’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.</small></label>}
     <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(mode === 'assign-room' || mode === 'update') && (!form.roomId || (mode === 'assign-room' && Number(form.agreedRate) <= 0))}>{mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
   </form></div>;
+}
+
+function LateCheckoutDialog({ reservation, form, setForm, currency, close, submit }: {
+  reservation: Reservation;
+  form: LateCheckoutFormState;
+  setForm: (value: LateCheckoutFormState) => void;
+  currency: string;
+  close: () => void;
+  submit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  const nightlyRate = reservation.nightlyRateInput ?? reservation.nightlyRate;
+  return <div className="reception-modal-backdrop" role="presentation">
+    <form className="reception-modal reception-edit-modal reception-late-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="late-checkout-title" onSubmit={submit}>
+      <div className="reception-modal-head">
+        <div><p>{reservation.reference} · {reservation.room ? `chambre ${reservation.room.number}` : 'sans chambre'}</p><h2 id="late-checkout-title">Départ après l’heure prévue</h2></div>
+        <button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button>
+      </div>
+      <p>Choisissez comment traiter le dépassement. Tout supplément sera ajouté au folio et devra être encaissé avant de terminer le check-out.</p>
+      <div className="reception-late-checkout-options">
+        <label className={form.decision === 'next_night' ? 'is-selected' : ''}>
+          <input type="radio" name="lateCheckoutDecision" checked={form.decision === 'next_night'} onChange={() => setForm({ ...form, decision: 'next_night' })} />
+          <span>Facturer la nuitée suivante<small>{formatMoney(nightlyRate, currency)}</small></span>
+        </label>
+        <label className={form.decision === 'fine_agreement' ? 'is-selected' : ''}>
+          <input type="radio" name="lateCheckoutDecision" checked={form.decision === 'fine_agreement'} onChange={() => setForm({ ...form, decision: 'fine_agreement' })} />
+          <span>Amende ou entente avec le client<small>Montant libre, justification obligatoire</small></span>
+        </label>
+      </div>
+      {form.decision === 'fine_agreement' && <>
+        <label><span>Montant à ajouter ({currency})</span><input type="number" min="0" max="99999999.99" step="0.01" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} required /><small>Un montant de 0 est autorisé pour une entente sans frais.</small></label>
+        <label><span>Justification de l’amende ou de l’entente</span><textarea rows={3} minLength={8} maxLength={500} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} required /></label>
+      </>}
+      <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button type="submit" className="reception-button primary">Confirmer et poursuivre</button></div>
+    </form>
+  </div>;
 }
 
 function CashSection({

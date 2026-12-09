@@ -52,8 +52,8 @@ export default function HotelAdminPermissions() {
     setPermissions(result.available.map((code) => ({ code, label: labels[code]?.[0] ?? code, group: labels[code]?.[1] ?? 'Autres' })));
   }, []);
 
-  useEffect(() => { void loadUsers().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }, [loadUsers]);
-  useEffect(() => { void loadPermissions(selectedId).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }, [selectedId, loadPermissions]);
+  useEffect(() => { const timer = window.setTimeout(() => { void loadUsers().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }, 0); return () => window.clearTimeout(timer); }, [loadUsers]);
+  useEffect(() => { const timer = window.setTimeout(() => { void loadPermissions(selectedId).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }, 0); return () => window.clearTimeout(timer); }, [selectedId, loadPermissions]);
 
   async function save() {
     if (!selectedId) return;

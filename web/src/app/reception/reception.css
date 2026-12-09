@@ -262,6 +262,13 @@
 .reception-edit-modal input, .reception-edit-modal select { width: 100%; min-width: 0; height: 36px; padding: 0 9px; border: 1px solid #e1e7ed; border-radius: 7px; outline: 0; background: #fff; color: #253b52; font-size: 10px; }
 .reception-edit-modal input:focus, .reception-edit-modal select:focus { border-color: #78a9d2; box-shadow: 0 0 0 3px rgba(88,150,208,.1); }
 .reception-edit-modal small { color: #9a7a4b; font-size: 8px; font-weight: 500; line-height: 1.5; }
+.reception-late-checkout-modal > p { margin: 0; color: #6d7d91; font-size: 10px; line-height: 1.6; }
+.reception-late-checkout-options { display: grid; gap: 8px; }
+.reception-late-checkout-options label { display: flex; flex-direction: row; align-items: flex-start; gap: 9px; padding: 11px; border: 1px solid #e1e7ed; border-radius: 8px; color: #344b61; cursor: pointer; }
+.reception-late-checkout-options label.is-selected { border-color: #78a9d2; background: #f3f8fc; }
+.reception-late-checkout-options input[type="radio"] { width: 16px; height: 16px; flex: 0 0 16px; margin: 1px 0 0; accent-color: #3779b5; }
+.reception-late-checkout-options span { display: grid; gap: 4px; font-size: 10px; font-weight: 750; }
+.reception-late-checkout-options small { color: #8290a1; font-size: 9px; font-weight: 500; }
 .reception-edit-dates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .reception-client-history { display: grid; }
 .reception-client-history > div { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid #edf0f4; color: #66778d; font-size: 9px; }
@@ -466,6 +473,10 @@
 .reception-shell[data-theme="dark"] .reception-close-form input,
 .reception-shell[data-theme="dark"] .reception-edit-modal input,
 .reception-shell[data-theme="dark"] .reception-edit-modal select { background: #111923; border-color: #344657; color: #e4edf5; }
+.reception-shell[data-theme="dark"] .reception-late-checkout-modal > p { color: #a6b5c5; }
+.reception-shell[data-theme="dark"] .reception-late-checkout-options label { background: #16202c; border-color: #344657; color: #d5e0ea; }
+.reception-shell[data-theme="dark"] .reception-late-checkout-options label.is-selected { background: #1b3245; border-color: #5a91ba; }
+.reception-shell[data-theme="dark"] .reception-late-checkout-options small { color: #a6b5c5; }
 .reception-shell[data-theme="dark"] .reception-heading h1,
 .reception-shell[data-theme="dark"] .reception-brand strong,
 .reception-shell[data-theme="dark"] .reception-profile strong,

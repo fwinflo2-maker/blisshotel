@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizedScope } from '@/server/auth';
@@ -7,6 +8,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff } from '@/server/reception';
 import { canCheckout } from '@/features/reception/domain';
 import { siestaEndAt } from '@/features/reception/domain';
+import { convertToXaf } from '@/server/currency';
 import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
@@ -15,9 +17,20 @@ const actionSchema = z.object({
   action: z.enum(['confirm', 'cancel', 'check-in', 'check-out', 'reactivate']),
   actualCheckInAt: z.string().datetime({ offset: true }).optional(),
   correctionReason: z.string().trim().min(8).max(500).optional(),
+  lateCheckout: z.discriminatedUnion('decision', [
+    z.object({ decision: z.literal('next_night') }),
+    z.object({
+      decision: z.literal('fine_agreement'),
+      amount: z.string().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/),
+      reason: z.string().trim().min(8).max(500),
+    }),
+  ]).optional(),
 }).superRefine((value, context) => {
   if (value.action !== 'check-in' && (value.actualCheckInAt || value.correctionReason)) {
     context.addIssue({ code: 'custom', message: 'Une correction d’arrivée ne s’applique qu’au check-in.' });
+  }
+  if (value.action !== 'check-out' && value.lateCheckout) {
+    context.addIssue({ code: 'custom', path: ['lateCheckout'], message: 'Une décision de départ tardif ne s’applique qu’au check-out.' });
   }
   if (value.actualCheckInAt && !value.correctionReason) {
     context.addIssue({ code: 'custom', path: ['correctionReason'], message: 'Justification obligatoire pour corriger l’heure réelle.' });
@@ -39,10 +52,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const parsed = actionSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Action de réservation invalide.' }, { status: 400 });
-    const { action, actualCheckInAt: correctedArrival, correctionReason } = parsed.data;
+    const { action, actualCheckInAt: correctedArrival, correctionReason, lateCheckout } = parsed.data;
     const scope = await authorizedScope(requiredPermission[action]);
     if (correctedArrival) await authorizedScope('stays.checkin.correct');
     const configuration = await hotelConfiguration();
+    const lateAgreementAmount = lateCheckout?.decision === 'fine_agreement'
+      ? await convertToXaf(lateCheckout.amount, configuration.currency)
+      : null;
     const { id } = await params;
     const result = await db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
@@ -116,11 +132,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         }
         const today = hotelDateKey(new Date(), configuration.timezone);
         const checkInDate = reservation.checkInDate.toISOString().slice(0, 10);
-        const checkOutDate = reservation.checkOutDate.toISOString().slice(0, 10);
+        const earliestCheckIn = new Date(Date.parse(`${today}T00:00:00.000Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
         if (reservation.stayType === 'SIESTA'
           ? today !== checkInDate
-          : today < checkInDate || today >= checkOutDate) {
-          throw new AppError(409, 'Le check-in est autorisé uniquement pendant la période du séjour.');
+          : checkInDate > today || checkInDate < earliestCheckIn) {
+          throw new AppError(409, 'Le check-in est autorisé à la date prévue ou jusqu’à 7 jours après l’arrivée.');
         }
 
         const recordedAt = new Date();
@@ -234,13 +250,100 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (reservation.status !== 'CHECKED_IN' || !reservation.roomId || !reservation.stay || !folio) {
         throw new AppError(409, 'Ce séjour ne peut pas être clôturé.');
       }
-      if (!folio.invoice) throw new AppError(409, 'Émettez la facture avant le check-out.');
+      const now = new Date();
+      const expectedCheckOutAt = reservation.stay.expectedCheckOutAt ?? reservation.plannedCheckOutAt;
+      const isLateOvernightCheckOut = reservation.stayType === 'OVERNIGHT'
+        && Boolean(expectedCheckOutAt && now > expectedCheckOutAt);
+      if (lateCheckout && !isLateOvernightCheckOut) {
+        throw new AppError(409, 'Le délai de départ prévu n’est pas encore dépassé.');
+      }
+
+      let lateCheckoutRecorded = false;
+      if (isLateOvernightCheckOut) {
+        const existingDecision = await tx.auditLog.findFirst({
+          where: { action: 'RECEPTION_STAY_LATE_CHECKOUT', result: 'SUCCESS', targetId: id },
+          select: { id: true },
+        });
+        lateCheckoutRecorded = Boolean(existingDecision);
+        if (!existingDecision) {
+          if (!lateCheckout) throw new AppError(409, 'Choisissez une option pour le départ tardif.');
+          const lateFee = lateCheckout.decision === 'next_night'
+            ? reservation.nightlyRate
+            : lateAgreementAmount ?? new Prisma.Decimal(0);
+          const totalsBeforeLateFee = folioTotals(folio);
+          if (totalsBeforeLateFee.billed.add(lateFee).gt('99999999.99')) {
+            throw new AppError(400, 'Le total du folio dépasse la limite autorisée.');
+          }
+          const description = lateCheckout.decision === 'next_night'
+            ? 'Départ tardif · nuitée supplémentaire'
+            : 'Départ tardif · amende / entente';
+          if (lateFee.gt(0)) {
+            await tx.folioLine.create({
+              data: {
+                folioId: folio.id,
+                type: 'ACCOMMODATION',
+                description,
+                amount: lateFee,
+                createdBy: scope.userId,
+              },
+            });
+            if (folio.invoice) {
+              await tx.invoice.update({
+                where: { id: folio.invoice.id },
+                data: { totalAmount: { increment: lateFee } },
+              });
+            }
+          }
+          await tx.auditLog.create({
+            data: {
+              actorId: scope.userId,
+              action: 'RECEPTION_STAY_LATE_CHECKOUT',
+              result: 'SUCCESS',
+              targetId: id,
+              details: {
+                decision: lateCheckout.decision,
+                amount: lateFee.toFixed(2),
+                reason: lateCheckout.decision === 'fine_agreement' ? lateCheckout.reason : null,
+                expectedCheckOutAt: expectedCheckOutAt?.toISOString() ?? null,
+                recordedAt: now.toISOString(),
+              },
+            },
+          });
+          lateCheckoutRecorded = true;
+          const balanceAfterLateFee = Prisma.Decimal.max(
+            totalsBeforeLateFee.billed.add(lateFee).sub(totalsBeforeLateFee.paid),
+            0,
+          );
+          if (!folio.invoice || balanceAfterLateFee.gt(0)) {
+            return {
+              status: before,
+              requiresPayment: true,
+              requiresInvoice: !folio.invoice,
+              balance: balanceAfterLateFee.toFixed(2),
+            };
+          }
+        }
+      }
+
+      if (!folio.invoice) {
+        if (lateCheckoutRecorded) {
+          return { status: before, requiresPayment: true, requiresInvoice: true, balance: folioTotals(folio).balance.toFixed(2) };
+        }
+        throw new AppError(409, 'Émettez la facture avant le check-out.');
+      }
       const totals = folioTotals(folio);
+      if (lateCheckoutRecorded && totals.balance.gt(0)) {
+        return {
+          status: before,
+          requiresPayment: true,
+          requiresInvoice: false,
+          balance: totals.balance.toFixed(2),
+        };
+      }
       if (!canCheckout(totals.balance.mul(100).toNumber(), configuration.allowCheckoutWithBalance)) {
         throw new AppError(409, `Le solde de ${totals.balance.toFixed(2)} reste à encaisser avant le check-out.`);
       }
 
-      const now = new Date();
       await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM Room WHERE id = ${reservation.roomId} ${forUpdateClause()}
       `;

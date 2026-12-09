@@ -28,7 +28,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const scope = await scopeFor();
-    if (!scope.permissions.includes('restaurant.tables.manage') && scope.roleCode !== 'RESTAURANT_MANAGER') throw new AppError(403, 'Vous ne pouvez pas gérer les tables du restaurant.');
+    if (!scope.permissions.includes('restaurant.tables.manage')) throw new AppError(403, 'Vous ne pouvez pas gérer les tables du restaurant.');
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Vérifiez le numéro et la capacité de la table.' }, { status: 400 });
     const table = await db.restaurantTable.create({ data: parsed.data });
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const scope = await scopeFor();
-    if (!scope.permissions.includes('restaurant.tables.manage') && scope.roleCode !== 'RESTAURANT_MANAGER') throw new AppError(403, 'Vous ne pouvez pas gérer les tables du restaurant.');
+    if (!scope.permissions.includes('restaurant.tables.manage')) throw new AppError(403, 'Vous ne pouvez pas gérer les tables du restaurant.');
     const body = await request.json().catch(() => null) as unknown;
     const parsed = updateSchema.safeParse(body && typeof body === 'object' ? body : null);
     const id = body && typeof body === 'object' && 'id' in body && typeof body.id === 'string' ? body.id : '';

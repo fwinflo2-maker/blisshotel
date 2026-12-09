@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Archive, BedDouble, CalendarDays, CheckCircle2, UserRound } from 'lucide-react';
-import { DEFAULT_BREAKFAST_PRICE_XAF, receptionistBonusEntitlement } from '@/features/reception/domain';
+import { DEFAULT_BREAKFAST_PRICE_XAF, receptionistBonusEntitlement, REFERRAL_COMMISSION_XAF } from '@/features/reception/domain';
 
 type Options = {
   currency: string;
@@ -160,13 +160,7 @@ export default function HistoricalReservationForm() {
   }, [form.checkInDate, form.checkOutDate]);
   const breakfastPrice = Number(selectedRoom?.breakfastPriceInput ?? DEFAULT_BREAKFAST_PRICE_XAF);
   const breakfastDays = form.includeBreakfast ? Math.min(Math.max(form.breakfastDays || 1, 1), Math.max(nights, 1)) : 0;
-  const commission = form.includeCommission
-    ? Number(form.nightlyRate) <= 20_000
-      ? 0
-      : Number(form.nightlyRate) < 25_000
-        ? 2_500
-        : 5_000
-    : 0;
+  const commission = Number(REFERRAL_COMMISSION_XAF);
   const bonus = receptionistBonusEntitlement(form.nightlyRate, selectedRoom?.nightlyRateMax);
   const total = Number(form.nightlyRate) * nights + breakfastPrice * breakfastDays;
 
@@ -223,11 +217,11 @@ export default function HistoricalReservationForm() {
   return <div className="sa-history-layout">
     <div className="sa-panel sa-history-intro">
       <div className="sa-panel-heading">
-        <div><p>SAISIE RÉTROACTIVE · ADMINISTRATION</p><h2>Saisir un séjour déjà terminé</h2></div>
+        <div><p>SAISIE RÉTROACTIVE · ADMINISTRATION</p><h2>Enregistrer un séjour rétroactif</h2></div>
         <Archive size={19} />
       </div>
-      <p>Cette saisie est attribuée au réceptionniste sélectionné comme si ce réceptionniste avait enregistré lui-même le séjour. L’hébergement, le solde du folio, l’activité du séjour, la commission éventuelle et le bonus apparaissent dans son historique et dans les tableaux de bord concernés, comme une opération normale de réception.</p>
-      <div className="sa-history-warning"><CalendarDays size={16} /><span>Les dates saisies sont historiques. Le séjour sera enregistré comme terminé et sa date de saisie restera traçable dans le journal d’audit.</span></div>
+      <p>Cette saisie est attribuée au réceptionniste sélectionné comme si ce réceptionniste avait enregistré lui-même le séjour. Si le paiement est déclaré reçu, le séjour est enregistré comme terminé. Sinon, il reste en cours et apparaît dans la liste des clients à encaisser de la réception, qui pourra enregistrer le paiement puis clôturer le séjour.</p>
+      <div className="sa-history-warning"><CalendarDays size={16} /><span>Les dates saisies sont historiques et la saisie reste traçable dans le journal d’audit. Un séjour non réglé reste ouvert et sa chambre occupée jusqu’à son règlement et sa clôture par la réception.</span></div>
     </div>
 
     {error && <div className="sa-alert is-error" role="alert">{error}</div>}
@@ -276,7 +270,7 @@ export default function HistoricalReservationForm() {
             <label><span>Nombre de jours de petit-déjeuner</span><select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(nights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatCurrency(String(breakfastPrice * day), options.currency)}</option>)}</select></label>
             <label><span>Nom du petit-déjeuner *</span><input required minLength={2} maxLength={160} value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} /></label>
           </div>}
-          <label className="sa-history-confirm"><input type="checkbox" checked={form.paymentReceived} onChange={(event) => setForm({ ...form, paymentReceived: event.target.checked })} /><span>Le client a déjà réglé le séjour — enregistrer l’encaissement sur le folio ({form.paymentReceived ? 'soldé' : 'sinon le solde reste à encaisser par la réception'})</span></label>
+          <label className="sa-history-confirm"><input type="checkbox" checked={form.paymentReceived} onChange={(event) => setForm({ ...form, paymentReceived: event.target.checked })} /><span>Le client a déjà réglé le séjour — enregistrer l’encaissement sur le folio ({form.paymentReceived ? 'soldé' : 'sinon le séjour reste ouvert et le solde sera encaissé par la réception'})</span></label>
           <label className="sa-history-confirm"><input type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>Verser la commission de cette réservation depuis la caisse ({formatCurrency(String(commission), options.currency)})</span></label>
           {form.includeCommission && <div className="sa-history-fields">
             <label><span>Nom du bénéficiaire *</span><input required minLength={2} maxLength={70} value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} /></label>
@@ -284,7 +278,7 @@ export default function HistoricalReservationForm() {
           </div>}
           {bonus > 0 && <label className="sa-history-confirm"><input type="checkbox" checked={form.includeReceptionistBonus} onChange={(event) => setForm({ ...form, includeReceptionistBonus: event.target.checked, receptionistBonusReason: event.target.checked ? '' : form.receptionistBonusReason })} /><span>Enregistrer le bonus logement du réceptionniste comme montant à lui verser ({formatCurrency(String(bonus), options.currency)}) — le versement et la déduction de caisse se feront plus tard par la direction</span></label>}
           {!form.includeReceptionistBonus && <label className="sa-history-wide"><span>Motif de la dérogation au bonus {bonus > 0 ? '*' : '(si applicable)'}</span><input required={bonus > 0} maxLength={500} value={form.receptionistBonusReason} onChange={(event) => setForm({ ...form, receptionistBonusReason: event.target.value })} placeholder="Ex. bonus non accordé pour ce séjour" /></label>}
-          <p className="sa-help">Commission apporteur : 0 FCFA jusqu’à 20 000, 2 500 FCFA au-dessus de 20 000 et sous 25 000, puis 5 000 FCFA dès 25 000. Bonus logement réceptionniste : uniquement lorsque le tarif saisi dépasse la fourchette autorisée de la chambre — 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 au-delà de 35 000 FCFA. Montant calculé : {formatCurrency(String(bonus), options.currency)}.</p>
+          <p className="sa-help">Commission apporteur : forfait de 5 000 FCFA par réservation lorsque la case de versement est cochée. Bonus logement réceptionniste : uniquement lorsque le tarif saisi dépasse la fourchette autorisée de la chambre — 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 au-delà de 35 000 FCFA. Montant calculé : {formatCurrency(String(bonus), options.currency)}.</p>
         </div>}
         <div className="sa-history-summary">
           <span>{nights > 0 ? `${nights} nuit${nights > 1 ? 's' : ''}` : 'Vérifiez les dates'}</span>
@@ -294,7 +288,7 @@ export default function HistoricalReservationForm() {
         {selectedRoom?.capacity && <p className="sa-help">Capacité maximale de la chambre : {selectedRoom.capacity} personne(s).</p>}
       </section>
 
-      <label className="sa-history-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>Je confirme que ces données correspondent à un séjour réellement terminé et que le réceptionniste sélectionné est celui à qui l’activité doit être attribuée.</span></label>
+      <label className="sa-history-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>Je confirme que ces données correspondent à un séjour réellement effectué et que le réceptionniste sélectionné est celui à qui l’activité doit être attribuée.</span></label>
       <div className="sa-history-actions"><button className="sa-button primary" disabled={busy || options.receptionists.length === 0 || options.rooms.length === 0}>{busy ? 'Enregistrement…' : 'Enregistrer la réservation historique'}</button></div>
       {options.receptionists.length === 0 && <p className="sa-help">Aucun compte avec le rôle Réceptionniste n’est disponible. Créez ou réactivez un compte avant la saisie.</p>}
     </form>}

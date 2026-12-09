@@ -7,7 +7,7 @@ import { hotelManagementApi } from '@/server/platform-admin';
 import { hotelConfiguration } from '@/server/hotel';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
 import { countNights } from '@/server/reception';
-import { nightlyRatePolicy, receptionistBonusEntitlement } from '@/features/reception/domain';
+import { nightlyRatePolicy, receptionistBonusEntitlement, REFERRAL_COMMISSION_XAF } from '@/features/reception/domain';
 
 export const instant = false;
 
@@ -249,7 +249,7 @@ export async function PATCH(request: Request) {
             }
           };
 
-          const newCommission = newRate.lte(20000) ? new Prisma.Decimal(0) : newRate.lt(25000) ? new Prisma.Decimal(2500) : new Prisma.Decimal(5000);
+          const newCommission = new Prisma.Decimal(REFERRAL_COMMISSION_XAF);
           const hadCommission = await tx.payment.findFirst({
             where: { idempotencyKey: { in: [`COMMISSION-${reservation.id}`, `HIST-COMMISSION-${reservation.id}`] } },
             select: { id: true },

@@ -97,9 +97,11 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
   useEffect(() => {
     if (section !== 'dashboard' && section !== 'reports') return;
     let active = true;
-    setBusy(true);
-    void loadOverview().catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Chargement impossible.'); }).finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
+    const timer = window.setTimeout(() => {
+      setBusy(true);
+      void loadOverview().catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Chargement impossible.'); }).finally(() => { if (active) setBusy(false); });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
   }, [period, selectedDate, section, loadOverview]);
 
   async function markNotification(id?: string) {

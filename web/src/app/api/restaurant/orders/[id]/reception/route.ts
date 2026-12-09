@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
-import { presentRestaurantOrder, restaurantOrderInclude } from '@/server/restaurant';
+import { presentRestaurantOrder, restaurantOrderInclude, restoreOrderStock } from '@/server/restaurant';
 import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
@@ -44,6 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }      if (order.status !== 'PENDING_RECEPTION') throw new AppError(409, 'Cette commande a déjà été traitée par la réception.');
 
       if (parsed.data.action === 'reject') {
+        await restoreOrderStock(tx, order.number, scope, `Commande ${order.number} refusée par la réception`);
         const rejected = await tx.restaurantOrder.update({
           where: { id },
           data: { status: 'REJECTED', rejectedBy: scope.userId, rejectedByName: scope.name, rejectedAt: new Date() },
@@ -129,7 +130,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
       const confirmed = await tx.restaurantOrder.update({
         where: { id },
-        data: { status: 'CONFIRMED', reservationId: reservation.id, roomId: reservation.room.id, guestName: reservation.client.name, confirmedBy: scope.userId, confirmedByName: scope.name, confirmedAt: now },
+        data: { status: 'SERVED', servedAt: order.servedAt ?? now, reservationId: reservation.id, roomId: reservation.room.id, guestName: reservation.client.name, confirmedBy: scope.userId, confirmedByName: scope.name, confirmedAt: now },
         include: restaurantOrderInclude,
       });
       await tx.notification.create({ data: { userId: order.createdBy, message: `La commande ${order.number} est confirmée et ajoutée au folio de la chambre ${reservation.room.number}.` } });

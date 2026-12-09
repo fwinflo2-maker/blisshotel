@@ -28,7 +28,7 @@ export default function DangerZoneSection() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
 
   async function post(body: Record<string, string>) {
     const response = await fetch('/api/super-admin/danger-zone', {

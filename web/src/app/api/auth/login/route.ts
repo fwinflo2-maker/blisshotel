@@ -54,9 +54,7 @@ export async function POST(request: Request) {
           ? '/comptabilite'
           : user.role?.code === 'GENERAL_MANAGER'
             ? '/direction'
-            : user.role?.code === 'RESTAURANT_MANAGER'
-              ? '/restauration'
-              : user.role?.code === 'BAR_SERVER'
+            : user.role?.code === 'BAR_SERVER'
                 ? '/bar-service'
               : '/acces-refuse';
   return NextResponse.json({ ok: true, redirectTo });

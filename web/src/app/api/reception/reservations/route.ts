@@ -7,7 +7,7 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { countNights, folioTotals, hotelDateKey, lockAndCheckRoom, parseDateOnly, parseHotelDateTime } from '@/server/reception';
-import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy, siestaEndAt } from '@/features/reception/domain';
+import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy, REFERRAL_COMMISSION_XAF, siestaEndAt } from '@/features/reception/domain';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
 import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
 
@@ -112,10 +112,23 @@ export async function GET(request: Request) {
       take: 200,
       include: includeReservation,
     });
+    const activeReservationIds = reservations.filter((reservation) => reservation.status === 'CHECKED_IN').map((reservation) => reservation.id);
+    const lateCheckoutDecisions = activeReservationIds.length
+      ? await db.auditLog.findMany({
+        where: {
+          action: 'RECEPTION_STAY_LATE_CHECKOUT',
+          result: 'SUCCESS',
+          targetId: { in: activeReservationIds },
+        },
+        select: { targetId: true },
+      })
+      : [];
+    const lateCheckoutDecisionIds = new Set(lateCheckoutDecisions.flatMap((decision) => decision.targetId ? [decision.targetId] : []));
     const visibility = { canViewClientContact: scope.permissions.includes('clients.view'), canViewFinancial: scope.roleCode !== 'HOTEL_ADMIN' || scope.permissions.includes('reports.financial.view'), canViewRates: scope.roleCode !== 'HOTEL_ADMIN' || scope.permissions.includes('rooms.rates.view') };
     return NextResponse.json({
       reservations: await Promise.all(reservations.map(async (reservation) => ({
         ...presentReservation(reservation, visibility),
+        lateCheckoutDecisionRecorded: lateCheckoutDecisionIds.has(reservation.id),
         nightlyRateInput: visibility.canViewRates || visibility.canViewFinancial
           ? reservation.inputNightlyRate && reservation.inputCurrency === configuration.currency
             ? reservation.inputNightlyRate.toFixed(2)
@@ -367,7 +380,7 @@ export async function POST(request: Request) {
         ? breakfastUnitPrice.mul(requestedBreakfastDays)
         : new Prisma.Decimal(0);
       const commissionAmount = input.includeCommission && room && input.stayType === 'OVERNIGHT'
-        ? new Prisma.Decimal(rate.lte(20000) ? 0 : rate.lt(25000) ? 2500 : 5000)
+        ? new Prisma.Decimal(REFERRAL_COMMISSION_XAF)
         : new Prisma.Decimal(0);
       const bonusEntitlement = room && input.stayType === 'OVERNIGHT' && ratePolicy
         ? receptionistBonusEntitlement(rate, ratePolicy.maximum)
@@ -464,7 +477,7 @@ export async function POST(request: Request) {
         } });
       }
       if (input.includeBreakfast && room) {
-        const restaurantUsers = await tx.user.findMany({ where: { active: true, role: { code: { in: ['BAR_SERVER', 'RESTAURANT_MANAGER'] } } }, select: { id: true } });
+        const restaurantUsers = await tx.user.findMany({ where: { active: true, role: { code: { in: ['BAR_SERVER'] } } }, select: { id: true } });
         if (restaurantUsers.length) {
           await tx.notification.createMany({
             data: restaurantUsers.map(({ id }) => ({ userId: id, message: `${input.breakfastName} × ${requestedBreakfastDays} jour${requestedBreakfastDays > 1 ? 's' : ''} associé à la chambre ${room.number} pour ${client.name} · ${breakfastPrice.toFixed(0)} FCFA.` })),

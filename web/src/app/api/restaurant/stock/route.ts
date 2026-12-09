@@ -45,7 +45,7 @@ const countSchema = z.object({ menuItemId: z.string().min(1), quantity: z.coerce
 export async function POST(request: Request) {
   try {
     const scope = await scopeFor();
-    if (!scope.permissions.some((permission) => ['restaurant.stock.count', 'restaurant.stock.manage'].includes(permission)) && !['BAR_SERVER', 'RESTAURANT_MANAGER'].includes(scope.roleCode ?? '')) {
+    if (!scope.permissions.some((permission) => ['restaurant.stock.count', 'restaurant.stock.manage'].includes(permission)) && !['BAR_SERVER'].includes(scope.roleCode ?? '')) {
       throw new AppError(403, 'Vous ne pouvez pas effectuer un inventaire du restaurant.');
     }
     const parsed = countSchema.safeParse(await request.json().catch(() => null));

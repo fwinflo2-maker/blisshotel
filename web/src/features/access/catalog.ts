@@ -67,7 +67,6 @@ export const roleTemplates: { code: string; name: string; optional?: boolean; pe
   { code: 'GENERAL_MANAGER', name: 'Directeur Général', permissions: [...base, 'clients.view', 'rooms.view', 'reservations.view', 'stays.view', 'shift_reports.view', 'reports.financial.view', 'approvals.view', 'approvals.decide', 'audit.view'] },
   { code: 'HOTEL_ADMIN', name: 'Administrateur Hôtel', permissions: ['dashboard.view', 'rooms.view'] },
   { code: 'RECEPTIONIST', name: 'Réceptionniste', permissions: [...base, ...groups.RESERVATIONS, 'rooms.view', ...groups.FRONT_DESK, ...groups.CASHIER_OPERATIONS, ...groups.SHIFT_REPORTS, 'restaurant.folio.transfer'] },
-  { code: 'ACCOUNTANT', name: 'Comptable', permissions: [...base, 'clients.view', ...groups.ACCOUNTING, 'invoices.view', 'payments.view', 'restaurant.reports.view', 'restaurant.menu.manage', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage'] },
-  { code: 'RESTAURANT_MANAGER', name: 'Responsable Restaurant et Bar', permissions: [...base, ...groups.RESTAURANT] },
+  { code: 'ACCOUNTANT', name: 'Comptable', permissions: [...base, 'clients.view', ...groups.ACCOUNTING, 'invoices.view', 'payments.view', 'restaurant.reports.view', 'restaurant.menu.manage', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.tables.manage'] },
   { code: 'BAR_SERVER', name: 'Caissier(ère) Bar-Restaurant', permissions: [...base, 'restaurant.orders.manage', 'restaurant.stock.view', 'restaurant.stock.count'] },
 ];

@@ -88,7 +88,7 @@ export async function GET() {
         newUsersThisWeek: newUsers, activeSessions,
       },
       restaurantModule: {
-        activeManagers: activeRoleCount('RESTAURANT_MANAGER'),
+        activeManagers: activeRoleCount('ACCOUNTANT'),
         activeBarStaff: activeRoleCount('BAR_SERVER'),
         activeMenuItems: restaurantItems.filter((item) => item.active).length,
         lowStock: restaurantItems.filter((item) => item.stockQuantity && item.stockAlertAt && item.stockQuantity.gt(0) && item.stockQuantity.lte(item.stockAlertAt)).length,

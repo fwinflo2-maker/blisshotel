@@ -88,6 +88,7 @@ export async function lockAndCheckRoom(
           plannedCheckInAt: { lt: options.plannedCheckOutAt },
           plannedCheckOutAt: { gt: options.plannedCheckInAt },
         }] : []),
+        { status: 'CHECKED_IN', stay: { is: { checkedOutAt: null } } },
       ],
       ...(options.excludeReservationId ? { id: { not: options.excludeReservationId } } : {}),
     },
@@ -98,10 +99,12 @@ export async function lockAndCheckRoom(
       plannedCheckInAt: true,
       plannedCheckOutAt: true,
       status: true,
-      stay: { select: { checkedInAt: true, expectedCheckOutAt: true } },
+      stay: { select: { checkedInAt: true, expectedCheckOutAt: true, checkedOutAt: true } },
     },
   });
   const conflict = reservations.some((reservation) => {
+    // A scheduled departure does not release the room; only an explicit check-out does.
+    if (reservation.status === 'CHECKED_IN' && !reservation.stay?.checkedOutAt) return true;
     const actualStart = reservation.status === 'CHECKED_IN' ? reservation.stay?.checkedInAt : null;
     const actualEnd = reservation.status === 'CHECKED_IN' ? reservation.stay?.expectedCheckOutAt : null;
     const existingStart = actualStart ?? reservation.plannedCheckInAt;

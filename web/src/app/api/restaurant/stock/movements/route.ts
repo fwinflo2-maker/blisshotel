@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const scope = await scopeFor();
-    if (scope.roleCode === 'BAR_SERVER' || (!scope.permissions.includes('restaurant.stock.manage') && scope.roleCode !== 'RESTAURANT_MANAGER')) {
+    if (scope.roleCode === 'BAR_SERVER' || (!scope.permissions.includes('restaurant.stock.manage'))) {
       throw new AppError(403, 'Seule la responsable peut enregistrer des mouvements de stock.');
     }
     const parsed = movementSchema.safeParse(await request.json().catch(() => null));

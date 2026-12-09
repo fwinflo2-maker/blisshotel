@@ -20,7 +20,6 @@ export async function GET() {
     const weekStart = parseDateOnly(today);
     weekStart.setUTCDate(weekStart.getUTCDate() - 6);
     const weekFrom = parseHotelDateTime(`${weekStart.toISOString().slice(0, 10)}T00:00`, configuration.timezone);
-    const monthStart = parseDateOnly(`${today.slice(0, 7)}-01`);
     const monthFrom = parseHotelDateTime(`${today.slice(0, 7)}-01T00:00`, configuration.timezone);
     const aggregateSales = (gte: Date, lt: Date) => db.restaurantOrder.aggregate({ where: { createdAt: { gte, lt }, status: 'SERVED' }, _sum: { totalAmount: true }, _count: { id: true } });
 
@@ -35,7 +34,7 @@ export async function GET() {
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED', reservationId: null }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED', reservationId: { not: null } }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, folioLine: { isNot: null } }, _sum: { totalAmount: true }, _count: { id: true } }),
-      db.restaurantMenuItem.findMany({ where: { deletedAt: null, billingUnit: 'ITEM', stockQuantity: { not: null } }, select: { stockQuantity: true, stockAlertAt: true, purchasePrice: true } }),
+      db.restaurantMenuItem.findMany({ where: { deletedAt: null, billingUnit: 'ITEM', OR: [{ stockQuantity: { not: null } }, { mainStockQuantity: { not: null } }] }, select: { stockQuantity: true, mainStockQuantity: true, stockAlertAt: true, purchasePrice: true } }),
       db.restaurantStockMovement.findMany({ where: { type: 'SUPPLY', createdAt: { gte: monthFrom, lt: until } }, include: { menuItem: { select: { name: true, stockUnit: true } } }, orderBy: { createdAt: 'desc' }, take: 8 }),
       db.restaurantOrderLine.findMany({ where: { order: { createdAt: { gte: monthFrom, lt: until }, status: 'SERVED' } }, select: { name: true, quantity: true } }),
       db.restaurantOrder.count({ where: { createdAt: { gte: from, lt: until }, status: 'REJECTED' } }),
@@ -72,9 +71,10 @@ export async function GET() {
       cancelled,
       breakfastAssociations: { count: breakfastAssociations._count.id, amount: breakfastAssociations._sum.amount?.toFixed(2) ?? '0.00' },
       inventory: {
-        tracked: stockItems.length,
+        tracked: stockItems.filter((item) => item.stockQuantity !== null).length,
         outOfStock: stockItems.filter((item) => item.stockQuantity?.lte(0)).length,
         lowStock: stockItems.filter((item) => item.stockQuantity && item.stockAlertAt && item.stockQuantity.gt(0) && item.stockQuantity.lte(item.stockAlertAt)).length,
+        mainValue: stockItems.reduce((sum, item) => sum.add((item.mainStockQuantity ?? new Prisma.Decimal(0)).mul(item.purchasePrice ?? new Prisma.Decimal(0))), new Prisma.Decimal(0)).toFixed(2),
         value: stockItems.reduce((sum, item) => sum.add((item.stockQuantity ?? new Prisma.Decimal(0)).mul(item.purchasePrice ?? new Prisma.Decimal(0))), new Prisma.Decimal(0)).toFixed(2),
       },
       recentSupplies: recentSupplies.map((movement) => ({ item: movement.menuItem.name, quantity: movement.quantity.toFixed(2), unit: movement.menuItem.stockUnit, at: movement.createdAt.toISOString() })),

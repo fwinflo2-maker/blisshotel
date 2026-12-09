@@ -34,8 +34,10 @@ export async function GET(request: Request) {
         reservations: {
           where: {
             status: { in: ['PENDING', 'CONFIRMED', 'CHECKED_IN'] },
-            checkInDate: { lt: end },
-            checkOutDate: { gt: start },
+            OR: [
+              { checkInDate: { lt: end }, checkOutDate: { gt: start } },
+              { status: 'CHECKED_IN', stay: { is: { checkedOutAt: null } } },
+            ],
           },
           orderBy: { checkInDate: 'asc' },
           select: {
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
             checkOutDate: true,
             plannedCheckInAt: true,
             plannedCheckOutAt: true,
-            stay: { select: { checkedInAt: true, expectedCheckOutAt: true } },
+            stay: { select: { checkedInAt: true, expectedCheckOutAt: true, checkedOutAt: true } },
             client: { select: { name: true } },
           },
         },
@@ -122,6 +124,7 @@ export async function GET(request: Request) {
           stay: reservation.stay ? {
             checkedInAt: reservation.stay.checkedInAt.toISOString(),
             expectedCheckOutAt: reservation.stay.expectedCheckOutAt?.toISOString() ?? null,
+            checkedOutAt: reservation.stay.checkedOutAt?.toISOString() ?? null,
           } : null,
           ...(reservation.status === 'CHECKED_IN' ? { client: { name: reservation.client.name } } : {}),
         })),

@@ -13,14 +13,14 @@ const createSchema = z.object({
 });
 
 function assertRestaurantManager(roleCode: string | undefined) {
-  if (roleCode !== 'RESTAURANT_MANAGER') {
-    throw new AppError(403, 'Seule la responsable Bar & Restaurant peut gérer les comptes du personnel.');
+  if (roleCode !== 'ACCOUNTANT' && roleCode !== 'OWNER') {
+    throw new AppError(403, 'Seul le comptable peut gérer les comptes du personnel Bar & Restaurant.');
   }
 }
 
 export async function GET() {
   try {
-    const scope = await authorizedScope('restaurant.orders.manage');
+    const scope = await authorizedScope('restaurant.menu.manage');
     assertRestaurantManager(scope.roleCode);
     const users = await db.user.findMany({
       where: { role: { is: { code: 'BAR_SERVER' } } },
@@ -36,7 +36,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const scope = await authorizedScope('restaurant.orders.manage');
+    const scope = await authorizedScope('restaurant.menu.manage');
     assertRestaurantManager(scope.roleCode);
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -71,6 +71,34 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ user }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
+const updateSchema = z.object({
+  id: z.string().min(1),
+  active: z.boolean().optional(),
+  password: z.string().min(12).max(128).optional(),
+}).refine((value) => value.active !== undefined || value.password !== undefined);
+
+export async function PATCH(request: Request) {
+  try {
+    const scope = await authorizedScope('restaurant.menu.manage');
+    assertRestaurantManager(scope.roleCode);
+    const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: 'Demande invalide : mot de passe de 12 caractères minimum.' }, { status: 400 });
+    const { id, active, password } = parsed.data;
+    const target = await db.user.findFirst({ where: { id, role: { is: { code: 'BAR_SERVER' } } }, select: { id: true, email: true } });
+    if (!target) return NextResponse.json({ error: 'Compte caissier(ère) introuvable.' }, { status: 404 });
+    const passwordHash = password ? await (await import('bcryptjs')).hash(password, 12) : undefined;
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { ...(active !== undefined ? { active } : {}), ...(passwordHash ? { passwordHash } : {}) } });
+      if (active === false || passwordHash) await tx.session.deleteMany({ where: { userId: id } });
+      await tx.auditLog.create({ data: { actorId: scope.userId, action: passwordHash ? 'RESTAURANT_SERVER_PASSWORD_RESET' : active ? 'RESTAURANT_SERVER_ACTIVATE' : 'RESTAURANT_SERVER_DEACTIVATE', result: 'SUCCESS', targetId: id, details: { email: target.email } } });
+    });
+    return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
     throw error;

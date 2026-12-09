@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   try {
     const scope = await scopeFor();
     if (!scope.permissions.includes('dashboard.view')) throw new AppError(403, 'Accès au tableau de bord refusé.');
-    const canSeeOrders = ['OWNER', 'GENERAL_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST', 'RESTAURANT_MANAGER', 'BAR_SERVER', 'HOTEL_ADMIN', 'SUPER_ADMIN'].includes(scope.roleCode ?? '');
+    const canSeeOrders = ['OWNER', 'GENERAL_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST', 'BAR_SERVER', 'HOTEL_ADMIN', 'SUPER_ADMIN'].includes(scope.roleCode ?? '');
     if (!canSeeOrders) throw new AppError(403, 'Recherche non disponible pour ce profil.');
 
     const params = new URL(request.url).searchParams;
