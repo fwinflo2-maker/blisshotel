@@ -28,7 +28,7 @@
     "lucide-react": "^1.75.0",
     "motion": "^14.14.0",
     "next": "16.4.6",
-    "nodemailer": "^10.6.0",
+    "nodemailer": "^10.6.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "^3.11.1",
@@ -49,5 +49,15 @@
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "overrides": {
+    "mysql2": "^3.26.6",
+    "cross-spawn": "^7.1.2",
+    "effect": "^3.22.6",
+    "flatted": "^3.6.1",
+    "js-yaml": "^4.3.3",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.12"
+    }
   }
 }
