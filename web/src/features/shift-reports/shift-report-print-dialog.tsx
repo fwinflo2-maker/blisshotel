@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import styles from './shift-report-print-dialog.module.css';
-import type { ShiftReport } from './types';
+import type { CashCorrection, ShiftReport } from './types';
 
 function formatMoney(value: string, _currency: string) {
   void _currency;
@@ -59,7 +59,43 @@ export default function ShiftReportPrintDialog({
     return () => { delete document.body.dataset.printShiftReport; };
   }, []);
 
-  const summary = report.summary;
+  const [canCorrect, setCanCorrect] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [correctionError, setCorrectionError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [corrected, setCorrected] = useState<{ countedAmount: string; variance: string; correction: CashCorrection } | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/shift-reports/${report.id}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (active) setCanCorrect(Boolean(data?.canCorrect)); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [report.id]);
+
+  async function saveCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!window.confirm(`Remplacer le montant compté par ${amount} FCFA ? L’ancien montant restera dans l’historique.`)) return;
+    setSaving(true);
+    setCorrectionError('');
+    try {
+      const response = await fetch(`/api/shift-reports/${report.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ countedAmount: amount, reason }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { setCorrectionError(data.error ?? 'La correction a échoué.'); return; }
+      setCorrected(data);
+      setCorrecting(false);
+    } catch {
+      setCorrectionError('Le service est temporairement indisponible.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const summary = corrected
+    ? { ...report.summary, cash: { ...report.summary.cash, countedAmount: corrected.countedAmount, variance: corrected.variance }, corrections: [...(report.summary.corrections ?? []), corrected.correction] }
+    : report.summary;
   // Uniquement les dossiers du réceptionniste ; ceux des collègues sont dans la section XOP.
   const stayOperations = {
     checkIns: summary.stayOperations?.checkIns.filter((stay) => stay.ownReservation !== false) ?? [],
@@ -71,8 +107,15 @@ export default function ShiftReportPrintDialog({
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} onClick={close}>Fermer</button>
         <p>Dans la boîte d’impression, choisissez « Enregistrer au format PDF ».</p>
+        {canCorrect && <button type="button" className={styles.secondary} aria-expanded={correcting} onClick={() => setCorrecting((open) => !open)}>Corriger le montant compté</button>}
         <button type="button" className={styles.primary} onClick={() => window.print()}>Générer le PDF</button>
       </div>
+      {correcting && <form className={styles.actions} style={{ position: 'static', flexWrap: 'wrap' }} onSubmit={saveCorrection}>
+        <label>Montant réellement compté (FCFA) <input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required autoFocus /></label>
+        <label>Motif <input type="text" minLength={5} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} required /></label>
+        <button type="submit" className={styles.primary} disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer la correction'}</button>
+        {correctionError && <p role="alert">{correctionError}</p>}
+      </form>}
       <article className={styles.document} data-shift-report-print>
         <header className={styles.header}>
           <div className={styles.brand}>
@@ -179,6 +222,7 @@ export default function ShiftReportPrintDialog({
               {summary.department !== 'BAR_RESTAURANT' && <div><span>Reste dû sur tous les folios</span><strong>{formatMoney(summary.openFolios.balance, hotel.currency)}</strong></div>}
             </div>
           </>}
+          {summary.corrections?.map((item) => <p className={styles.note} key={item.at}>Montant compté corrigé le {formatDateTime(item.at, hotel.timezone)} par {item.by} : {item.before === null ? '—' : formatMoney(item.before, hotel.currency)} → {formatMoney(item.after, hotel.currency)}. Motif : {item.reason}</p>)}
           {summary.payments.byMethod.length > 0 && <div className={styles.methodList}>
             {summary.payments.byMethod.map((method) => <div key={method.code}><span>{method.name}</span><strong>{formatMoney(method.amount, hotel.currency)}</strong></div>)}
           </div>}

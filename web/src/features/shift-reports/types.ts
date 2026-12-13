@@ -50,6 +50,7 @@ export type ShiftReport = {
     };
     commissions?: { count: number; total: string; registeredBy: string; entries?: { reservationReference: string; personName?: string; phone?: string | null; amount: string; createdAt: string }[] };
     bonuses?: { count: number; total: string; registeredBy: string; accrued?: boolean; entries?: { reservationReference: string; recipient: string; amount: string; createdAt: string }[] };
+    corrections?: CashCorrection[];
     cash: {
       openingAmount: string;
       cashReceived: string;
@@ -98,3 +99,5 @@ export type ShiftReportCloseInput = {
   handoverNotes: string;
   expenses: Omit<ShiftExpenseDraft, 'id'>[];
 };
+
+export type CashCorrection = { at: string; by: string; before: string | null; after: string; reason: string };
