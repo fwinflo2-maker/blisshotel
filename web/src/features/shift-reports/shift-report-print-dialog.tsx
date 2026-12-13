@@ -146,7 +146,7 @@ export default function ShiftReportPrintDialog({
           </div>
           {summary.reservations?.clients.length ? <table className={styles.table}>
             <thead><tr><th>Client / réservation</th><th>Chambre(s)</th><th>Client enregistré par</th><th>Règlement à la clôture</th></tr></thead>
-            <tbody>{summary.reservations.clients.map((client) => <tr key={`${client.name}-${client.references.join('-')}`}><td>{client.name}<small>{client.references.join(', ')}</small></td><td>{client.rooms?.join(', ') || 'Non attribuée'}</td><td>{client.registeredBy}</td><td>{client.paymentStatus === 'PAYE' ? 'Payé' : 'Non payé'}</td></tr>)}</tbody>
+            <tbody>{summary.reservations.clients.map((client) => <tr key={`${client.name}-${client.references.join('-')}`}><td>{client.name}<small>{client.references.join(', ')}</small></td><td>{client.rooms?.join(', ') || 'Non attribuée'}</td><td>{client.registeredBy}</td><td>{client.paymentStatus === 'PAYE' ? 'Payé' : 'Non payé'}{client.due && client.paymentStatus === 'NON_PAYE' && <small>Reste dû : {formatMoney(client.due, hotel.currency)}</small>}</td></tr>)}</tbody>
           </table> : <p className={styles.empty}>Aucun client n’a effectué de réservation pendant ce service.</p>}
           {summary.invoicesSettled?.clients.length ? <>
             <h3>Clients ayant soldé une facture pendant le service</h3>
@@ -160,7 +160,7 @@ export default function ShiftReportPrintDialog({
         <section className={styles.section}>
           <div className={styles.sectionHeading}><span>03</span><h2>Encaissements et caisse</h2></div>
           <div className={styles.cashGrid}>
-            <div><span>Paiements enregistrés</span><strong>{summary.payments.count} · {formatMoney(summary.payments.total, hotel.currency)}</strong></div>
+            <div><span>Paiements reçus</span><strong>{summary.payments.count} · {formatMoney(summary.payments.total, hotel.currency)}</strong></div>
             <div><span>Fonds initial</span><strong>{formatMoney(summary.cash.openingAmount, hotel.currency)}</strong></div>
             <div><span>Recettes en espèces</span><strong>{formatMoney(summary.cash.cashReceived, hotel.currency)}</strong></div>
             <div><span>Dépenses en espèces</span><strong>− {formatMoney(summary.cash.cashExpenses, hotel.currency)}</strong></div>
@@ -168,6 +168,13 @@ export default function ShiftReportPrintDialog({
             <div><span>Espèces comptées</span><strong>{formatMoney(summary.cash.countedAmount, hotel.currency)}</strong></div>
             <div className={styles.variance}><span>Écart de caisse</span><strong>{formatMoney(summary.cash.variance, hotel.currency)}</strong></div>
           </div>
+          {(summary.reservations?.unpaidTotal !== undefined || summary.department !== 'BAR_RESTAURANT') && <>
+            <h3>Impayés · montants dus, non comptés en caisse</h3>
+            <div className={styles.cashGrid}>
+              {summary.reservations?.unpaidTotal !== undefined && <div><span>Reste dû sur les réservations du service</span><strong>{formatMoney(summary.reservations.unpaidTotal, hotel.currency)}</strong></div>}
+              {summary.department !== 'BAR_RESTAURANT' && <div><span>Reste dû sur tous les folios ouverts</span><strong>{formatMoney(summary.openFolios.balance, hotel.currency)}</strong></div>}
+            </div>
+          </>}
           {summary.payments.byMethod.length > 0 && <div className={styles.methodList}>
             {summary.payments.byMethod.map((method) => <div key={method.code}><span>{method.name}</span><strong>{formatMoney(method.amount, hotel.currency)}</strong></div>)}
           </div>}

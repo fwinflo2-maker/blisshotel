@@ -90,7 +90,7 @@ export default function ShiftReportsWorkspace() {
         <td><strong>{report.summary.department === 'BAR_RESTAURANT' ? 'Bar & restaurant · 08 h à 08 h le lendemain' : `Réception · ${report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}`}</strong><small>{report.shiftDate}</small><small>Heures réelles : {formatDateTime(report.startedAt, hotel.timezone)} – {formatDateTime(report.endedAt, hotel.timezone)}</small></td>
         <td>{report.user.name}</td>
         <td>{formatMoney(report.summary.cash.expectedCash, hotel.currency)}<small>Compté {formatMoney(report.summary.cash.countedAmount, hotel.currency)}</small></td>
-        <td>{formatMoney(report.summary.payments.total, hotel.currency)}<small>{report.summary.payments.count} règlement(s)</small></td>
+        <td>{formatMoney(report.summary.payments.total, hotel.currency)}<small>{report.summary.payments.count} règlement(s)</small>{Number(report.summary.reservations?.unpaidTotal) > 0 && <small>Impayé (hors caisse) : {formatMoney(report.summary.reservations!.unpaidTotal!, hotel.currency)}</small>}</td>
         <td>{formatMoney(report.summary.cash.totalExpenses, hotel.currency)}<small>{report.expenses.length} dépense(s)</small></td>
         <td>{formatMoney(report.summary.cash.variance, hotel.currency)}</td>
         <td><button className="sa-button subtle" type="button" onClick={() => setSelectedReport(report)}><FileText size={14} /> Voir / PDF</button></td>

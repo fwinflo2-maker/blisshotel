@@ -7,7 +7,7 @@ import { db } from '@/server/db';
 import { categoryFamily } from '@/server/restaurant';
 import { hotelConfiguration } from '@/server/hotel';
 import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '@/server/reception';
-import { shiftReportInclude } from '@/server/shift-reports';
+import { shiftReportInclude, summarizeReservedClients } from '@/server/shift-reports';
 import { calculateCashDrawer } from '@/features/shift-reports/domain';
 import { nightlyRatePolicy } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
@@ -355,6 +355,7 @@ export async function PATCH(request: Request) {
         select: {
           id: true,
           reference: true,
+          status: true,
           totalAmount: true,
           createdAt: true,
           room: { select: { number: true } },
@@ -368,30 +369,12 @@ export async function PATCH(request: Request) {
           },
           folio: {
             select: {
+              lines: { select: { amount: true } },
               payments: { select: { amount: true } },
             },
           },
         },
       });
-      const reservedClients = new Map<string, { name: string; registeredBy: string; references: string[]; rooms: string[]; paid: boolean }>();
-      for (const reservation of reservationsDuringShift) {
-        const paidAmount = reservation.folio?.payments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0)) ?? new Prisma.Decimal(0);
-        const isPaid = paidAmount.gte(reservation.totalAmount);
-        const existing = reservedClients.get(reservation.client.id);
-        if (existing) {
-          existing.references.push(reservation.reference);
-          existing.rooms.push(reservation.room?.number ?? 'Non attribuée');
-          existing.paid &&= isPaid;
-        } else {
-          reservedClients.set(reservation.client.id, {
-            name: reservation.client.name,
-            registeredBy: reservation.client.createdByName ?? reservation.client.creator?.name ?? 'Non renseigné',
-            references: [reservation.reference],
-            rooms: [reservation.room?.number ?? 'Non attribuée'],
-            paid: isPaid,
-          });
-        }
-      }
       const invoicesSettledDuringShift = await tx.payment.findMany({
         where: { cashSessionId: current.id, createdAt: { gte: current.openedAt, lte: closedAt }, folio: { isNot: null } },
         select: {
@@ -502,19 +485,7 @@ export async function PATCH(request: Request) {
           checkOuts: Math.max(checkOutEvents.length, activityCount.get('RECEPTION_STAY_CHECK_OUT') ?? 0),
         },
         stayOperations: { checkIns: checkInEvents, checkOuts: checkOutEvents },
-        reservations: {
-          reservationsCount: reservationsDuringShift.length,
-          clientsCount: reservedClients.size,
-          paidClients: [...reservedClients.values()].filter((client) => client.paid).length,
-          unpaidClients: [...reservedClients.values()].filter((client) => !client.paid).length,
-          clients: [...reservedClients.values()].map((client) => ({
-            name: client.name,
-            registeredBy: client.registeredBy,
-            references: client.references,
-            rooms: [...new Set(client.rooms)],
-            paymentStatus: client.paid ? 'PAYE' : 'NON_PAYE',
-          })),
-        },
+        reservations: summarizeReservedClients(reservationsDuringShift),
         invoicesSettled: {
           count: settledInvoices.size,
           clients: [...settledInvoices.values()].map((item) => ({ ...item, settledAt: item.settledAt.toISOString() })),

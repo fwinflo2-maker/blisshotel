@@ -7,7 +7,7 @@ import { db } from '@/server/db';
 import { categoryFamily } from '@/server/restaurant';
 import { hotelConfiguration } from '@/server/hotel';
 import { hotelDateKey, parseDateOnly } from '@/server/reception';
-import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports';
+import { serializeShiftReport, shiftReportInclude, summarizeReservedClients } from '@/server/shift-reports';
 import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
@@ -114,25 +114,13 @@ export async function PATCH(request: Request) {
         orderBy: { createdAt: 'asc' },
         select: {
           reference: true,
+          status: true,
           totalAmount: true,
           room: { select: { number: true } },
           client: { select: { id: true, name: true, createdByName: true, creator: { select: { name: true } } } },
-          folio: { select: { payments: { select: { amount: true } } } },
+          folio: { select: { lines: { select: { amount: true } }, payments: { select: { amount: true } } } },
         },
       });
-      const guestClients = new Map<string, { name: string; registeredBy: string; references: string[]; rooms: string[]; paid: boolean }>();
-      for (const reservation of shiftReservations) {
-        const paid = (reservation.folio?.payments ?? []).reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0)).gte(reservation.totalAmount);
-        const existing = guestClients.get(reservation.client.id);
-        if (existing) { existing.references.push(reservation.reference); existing.rooms.push(reservation.room?.number ?? 'Non attribuée'); existing.paid &&= paid; }
-        else guestClients.set(reservation.client.id, {
-          name: reservation.client.name,
-          registeredBy: reservation.client.createdByName ?? reservation.client.creator?.name ?? 'Non renseigné',
-          references: [reservation.reference],
-          rooms: [reservation.room?.number ?? 'Non attribuée'],
-          paid,
-        });
-      }
       const orderRows = await tx.restaurantOrder.findMany({
         where: { createdBy: scope.userId, createdAt: { gte: shiftStartedAt, lte: shiftEndedAt } },
         select: { id: true, totalAmount: true, status: true, lines: { select: { category: true, lineTotal: true } } },
@@ -185,13 +173,7 @@ export async function PATCH(request: Request) {
       const reportSummary = {
         department: 'BAR_RESTAURANT',
         operations: { reservationsCreated: shiftReservations.length, reservationsConfirmed: 0, reservationsCancelled: 0, checkIns: 0, checkOuts: 0 },
-        reservations: {
-          reservationsCount: shiftReservations.length,
-          clientsCount: guestClients.size,
-          paidClients: [...guestClients.values()].filter((client) => client.paid).length,
-          unpaidClients: [...guestClients.values()].filter((client) => !client.paid).length,
-          clients: [...guestClients.values()].map((client) => ({ name: client.name, registeredBy: client.registeredBy, references: client.references, rooms: [...new Set(client.rooms)], paymentStatus: client.paid ? 'PAYE' : 'NON_PAYE' })),
-        },
+        reservations: summarizeReservedClients(shiftReservations),
         invoicesSettled: { count: invoicesSettled.size, clients: [...invoicesSettled.values()].map((item) => ({ ...item, settledAt: item.settledAt.toISOString() })) },
         payments: { count: session.payments.length, total: session.payments.reduce((sum, item) => sum.add(item.amount), new Prisma.Decimal(0)).toFixed(2), byMethod: [...paidByMethod].map(([code, item]) => ({ code, name: item.name, amount: item.amount.toFixed(2) })) },
         cash: { openingAmount: session.openingAmount.toFixed(2), cashReceived: cashIn.toFixed(2), cashExpenses: '0.00', totalExpenses: '0.00', expectedCash: expectedCash.toFixed(2), countedAmount: countedAmount.toFixed(2), variance: variance.toFixed(2) },

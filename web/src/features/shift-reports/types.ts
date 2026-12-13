@@ -35,7 +35,9 @@ export type ShiftReport = {
       clientsCount: number;
       paidClients: number;
       unpaidClients: number;
-      clients: { name: string; registeredBy: string; references: string[]; rooms?: string[]; paymentStatus: 'PAYE' | 'NON_PAYE' }[];
+      /** Absent des rapports enregistrés avant l'affichage du reste dû. */
+      unpaidTotal?: string;
+      clients: { name: string; registeredBy: string; references: string[]; rooms?: string[]; paymentStatus: 'PAYE' | 'NON_PAYE'; due?: string }[];
     };
     invoicesSettled?: {
       count: number;
