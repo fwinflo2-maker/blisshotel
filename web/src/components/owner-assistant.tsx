@@ -11,7 +11,7 @@ import { ORB_SIZE, useRoamingPosition, type Point } from './use-roaming-position
 
 type Entry = { role: 'user' | 'assistant'; content: string; error?: boolean };
 
-const suggestions = ['Bilan du mois', 'Qui me doit de l’argent ?', 'Qui est logé ?', 'Mes réceptionnistes', 'Articles les plus vendus', 'Caisses ouvertes'];
+const suggestions = ['Bilan du mois', 'Commissions du mois', 'Qui me doit de l’argent ?', 'Qui est logé ?', 'Mes réceptionnistes', 'Articles les plus vendus', 'Caisses ouvertes'];
 
 /** Rendu minimal : **gras**, [lien](adresse), listes et paragraphes. */
 function inline(text: string, key: string): ReactNode[] {

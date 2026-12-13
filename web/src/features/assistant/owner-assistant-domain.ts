@@ -22,6 +22,7 @@ export type OwnerFigures = {
     previousInvoiced: string; previousCollected: string; estimatedOperatingResult: string | null;
   };
   commissions: { total: string; count: number; byReceptionist: { name: string; amount: string }[] };
+  commissionRecipients?: { beneficiaryName: string; phone: string | null; receptionist: string; amount: string; createdAt: string }[];
   bonuses: { total: string; paid: string };
   bonusBalances: { name: string; balance: string }[];
   rooms: { total: number; occupied: number; available: number; reserved: number; dirty: number; outOfService: number; occupancyRate: number };
@@ -222,7 +223,14 @@ export function answer(topic: Topic, data: OwnerFigures, label: string): string 
       return `${when} : ${money(data.bonuses.total)} de bonus acquis et ${money(data.bonuses.paid)} versés.\nSoldes restant à verser, toutes périodes confondues :\n${list(due.map((row) => `${row.name} : ${money(row.balance)}`), 'Rien à verser.')}`;
     }
     case 'commissions':
-      return `${when} : ${money(data.commissions.total)} de commissions de réservation (${data.commissions.count}).\n${list(data.commissions.byReceptionist.map((row) => `${row.name} : ${money(row.amount)}`), 'Aucune commission.')}`;
+    {
+      const head = `${when} : ${money(data.commissions.total)} de commissions de réservation (${data.commissions.count}).\n${list(data.commissions.byReceptionist.map((row) => `${row.name} : ${money(row.amount)}`), 'Aucune commission.')}`;
+      const entries = data.commissionRecipients ?? [];
+      if (!entries.length) return head;
+      const lines = entries.slice(0, 30).map((row) => `${shortDate(row.createdAt)} · ${row.beneficiaryName}${row.phone ? ` (${row.phone})` : ''} : ${money(row.amount)}, par ${row.receptionist}`);
+      const more = entries.length > 30 ? `\n… et ${entries.length - 30} autre(s), dans « Vue d’ensemble » > « Équipe ».` : '';
+      return `${head}\n\nDétail :\n${list(lines, '')}${more}`;
+    }
     case 'rooms': {
       const { turnover } = data.operations;
       return `En ce moment : ${rooms.occupied}/${rooms.total} chambres occupées (${rooms.occupancyRate} %).\n• Libres : ${rooms.available}\n• Réservées : ${rooms.reserved}\n• À nettoyer : ${rooms.dirty}\n• Hors service : ${rooms.outOfService}\nAujourd’hui : ${turnover.checkInsDone} arrivée(s) faite(s), ${turnover.checkInsPending} attendue(s) ; ${turnover.checkOutsDone} départ(s) fait(s), ${turnover.checkOutsPending} attendu(s).`;

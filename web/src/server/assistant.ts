@@ -19,7 +19,7 @@ import { webSearch } from '@/features/assistant/web-search';
 export type AssistantMessage = { role: 'user' | 'assistant'; content: string };
 
 const examples = [
-  'Bilan du mois', 'Combien ai-je encaissé hier ?', 'Dépenses de cette semaine', 'Qui me doit de l’argent ?',
+  'Bilan du mois', 'Commissions du mois', 'Combien ai-je encaissé hier ?', 'Dépenses de cette semaine', 'Qui me doit de l’argent ?',
   'Quels sont mes réceptionnistes ?', 'Quel est mon meilleur réceptionniste ?', 'Qui est logé ?', 'Chambres libres',
   'Prochaines réservations', 'Articles les plus vendus', 'Stock en alerte', 'Caisses ouvertes', 'Écarts de caisse',
   'Paiements par mode', 'Chambres à nettoyer', 'Incidents en cours', 'Comment créer un compte caissier ?',
