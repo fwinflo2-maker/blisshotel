@@ -60,7 +60,11 @@ export default function ShiftReportPrintDialog({
   }, []);
 
   const summary = report.summary;
-  const stayOperations = summary.stayOperations ?? { checkIns: [], checkOuts: [] };
+  // Uniquement les dossiers du réceptionniste ; ceux des collègues sont dans la section XOP.
+  const stayOperations = {
+    checkIns: summary.stayOperations?.checkIns.filter((stay) => stay.ownReservation !== false) ?? [],
+    checkOuts: summary.stayOperations?.checkOuts.filter((stay) => stay.ownReservation !== false) ?? [],
+  };
   const generatedAt = formatDateTime(report.createdAt, hotel.timezone);
   return <div className={styles.backdrop} data-shift-report-dialog>
     <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="shift-report-title">
@@ -95,9 +99,9 @@ export default function ShiftReportPrintDialog({
             <div><span>Réservations créées</span><strong>{summary.operations.reservationsCreated}</strong></div>
             <div><span>Confirmations</span><strong>{summary.operations.reservationsConfirmed}</strong></div>
             <div><span>Annulations</span><strong>{summary.operations.reservationsCancelled}</strong></div>
-            <div><span>Arrivées enregistrées</span><strong>{summary.operations.checkIns}</strong></div>
-            <div><span>Départs enregistrés</span><strong>{summary.operations.checkOuts}</strong></div>
-            <div><span>Folio(s) ouvert(s)</span><strong>{summary.openFolios.count}</strong><small>Solde ouvert : {formatMoney(summary.openFolios.balance, hotel.currency)}</small></div>
+            <div><span>Arrivées enregistrées</span><strong>{summary.stayOperations ? stayOperations.checkIns.length : summary.operations.checkIns}</strong></div>
+            <div><span>Départs enregistrés</span><strong>{summary.stayOperations ? stayOperations.checkOuts.length : summary.operations.checkOuts}</strong></div>
+            <div><span>Folio(s) ouvert(s) ou impayé(s)</span><strong>{summary.openFolios.count}</strong><small>Solde ouvert : {formatMoney(summary.openFolios.balance, hotel.currency)}</small></div>
           </div>
           {summary.department !== 'BAR_RESTAURANT' && (stayOperations.checkIns.length > 0 || stayOperations.checkOuts.length > 0) && <table className={styles.table}>
             <thead><tr><th>Operation</th><th>Client / reservation</th><th>Chambre</th><th>Date et heure</th></tr></thead>
@@ -172,7 +176,7 @@ export default function ShiftReportPrintDialog({
             <h3>Impayés · montants dus, non comptés en caisse</h3>
             <div className={styles.cashGrid}>
               {summary.reservations?.unpaidTotal !== undefined && <div><span>Reste dû sur les réservations du service</span><strong>{formatMoney(summary.reservations.unpaidTotal, hotel.currency)}</strong></div>}
-              {summary.department !== 'BAR_RESTAURANT' && <div><span>Reste dû sur tous les folios ouverts</span><strong>{formatMoney(summary.openFolios.balance, hotel.currency)}</strong></div>}
+              {summary.department !== 'BAR_RESTAURANT' && <div><span>Reste dû sur tous les folios</span><strong>{formatMoney(summary.openFolios.balance, hotel.currency)}</strong></div>}
             </div>
           </>}
           {summary.payments.byMethod.length > 0 && <div className={styles.methodList}>

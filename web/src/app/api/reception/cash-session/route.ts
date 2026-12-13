@@ -6,6 +6,7 @@ import { AppError, assertOwnCashSession } from '@/server/policy';
 import { db } from '@/server/db';
 import { categoryFamily } from '@/server/restaurant';
 import { hotelConfiguration } from '@/server/hotel';
+import { isReceivable } from '@/server/receivables';
 import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '@/server/reception';
 import { shiftReportInclude, summarizeReservedClients } from '@/server/shift-reports';
 import { calculateCashDrawer } from '@/features/shift-reports/domain';
@@ -282,9 +283,8 @@ export async function PATCH(request: Request) {
         tx.room.groupBy({ by: ['status'], _count: { _all: true } }),
         tx.room.groupBy({ by: ['housekeepingStatus'], _count: { _all: true } }),
         tx.folio.findMany({
-          where: { status: 'OPEN' },
           include: { lines: { select: { amount: true } }, payments: { select: { amount: true } } },
-        }),
+        }).then((folios) => folios.filter(isReceivable)),
       ]);
       const openFolioBalance = openFolios.reduce(
         (sum, folio) => sum.add(folioTotals(folio).balance),

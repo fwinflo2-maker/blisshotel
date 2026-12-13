@@ -5,6 +5,7 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
+import { isReceivable } from '@/server/receivables';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { prefixEquals } from '@/server/sql-compat';
 import { convertFromXaf } from '@/server/currency';
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
     const [invoices, payments, openFolios, cashSessions, recentPayments, expenseAggregate, recentExpenses, restaurantOrders, restaurantStock, restaurantServed, restaurantSalesTotals, paidRestaurantTotals, paidRestaurantOrders, restaurantByServerRows, directCollectedByServer, lodgedRestaurantSales, nonLodgedRestaurantSales, previousInvoices, previousPayments, previousRestaurantPaid] = await Promise.all([
       db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until } }, _count: { id: true }, _sum: { totalAmount: true } }),
       db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _count: { id: true }, _sum: { amount: true } }),
-      db.folio.findMany({ where: { status: 'OPEN' }, include: { lines: { select: { amount: true } }, payments: { select: { amount: true } }, invoice: { select: { issuedAt: true } }, reservation: { select: { client: { select: { name: true } } } } } }),
+      db.folio.findMany({ include: { lines: { select: { amount: true } }, payments: { select: { amount: true } }, invoice: { select: { issuedAt: true } }, reservation: { select: { client: { select: { name: true } } } } } }).then((folios) => folios.filter(isReceivable)),
       db.cashSession.findMany({ where: { status: 'CLOSED', closedAt: { gte: from, lt: until } }, orderBy: { closedAt: 'desc' }, take: 100, select: { id: true, openedAt: true, closedAt: true, shiftType: true, shiftStartedAt: true, shiftEndedAt: true, openingAmount: true, expectedCash: true, countedAmount: true, variance: true, user: { select: { name: true } } } }),
       db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, amount: true, reference: true, createdAt: true, receivedBy: true, paymentMethod: { select: { name: true } }, client: { select: { name: true } }, folio: { select: { reservation: { select: { reference: true, client: { select: { name: true } } } } } } } }),
       db.receptionShiftExpense.aggregate({

@@ -68,7 +68,6 @@ export async function GET(request: Request) {
         select: { totalAmount: true },
       }),
       db.folio.findMany({
-        where: { status: 'OPEN' },
         include: { lines: { select: { amount: true } }, payments: { select: { amount: true } } },
       }),
       db.stay.count({ where: { checkedOutAt: null } }),

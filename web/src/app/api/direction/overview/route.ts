@@ -4,6 +4,7 @@ import { authorizedScope, requireSession } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
+import { isReceivable } from '@/server/receivables';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { getReceptionistPerformance } from '@/server/reception-performance';
 import { isPerformanceGranularity } from '@/features/reception-performance/domain';
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
       db.reservation.count({ where: { status: 'CONFIRMED' } }),
       db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until } }, _count: { id: true }, _sum: { totalAmount: true } }),
       db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _count: { id: true }, _sum: { amount: true } }),
-      db.folio.findMany({ where: { status: 'OPEN' }, include: { lines: { select: { amount: true } }, payments: { select: { amount: true } } } }),
+      db.folio.findMany({ include: { lines: { select: { amount: true } }, payments: { select: { amount: true } } } }).then((folios) => folios.filter(isReceivable)),
       db.cashSession.findMany({ where: { status: 'CLOSED', closedAt: { gte: from, lt: until } }, select: { variance: true } }),
       db.cashSession.count({ where: { status: 'OPEN' } }),
       db.housekeepingTask.count({ where: { status: { not: 'COMPLETED' } } }),

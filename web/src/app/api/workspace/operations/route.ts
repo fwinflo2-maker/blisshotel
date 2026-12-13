@@ -96,7 +96,7 @@ export async function GET(request: Request) {
         const [invoices, payments, folios, expenses, previousInvoices, previousPayments] = await Promise.all([
           db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until }, ...(scope?.roleCode === 'HOTEL_ADMIN' ? { folio: { is: folioRoomFilter } } : {}) }, _sum: { totalAmount: true }, _count: { id: true } }),
           db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, ...(scope?.roleCode === 'HOTEL_ADMIN' ? { folio: { is: folioRoomFilter } } : {}) }, _sum: { amount: true }, _count: { id: true } }),
-          db.folio.findMany({ where: { status: 'OPEN', ...folioRoomFilter }, select: { lines: { select: { amount: true } }, payments: { select: { amount: true } } } }),
+          db.folio.findMany({ where: folioRoomFilter, select: { lines: { select: { amount: true } }, payments: { select: { amount: true } } } }),
           can('accounting.view') ? db.receptionShiftExpense.aggregate({ where: { report: { is: { shiftDate: { gte: fromDate, lt: untilDate } } } }, _sum: { amount: true }, _count: { id: true } }) : Promise.resolve(null),
           db.invoice.aggregate({ where: { issuedAt: { gte: previousFrom, lt: from }, ...(scope?.roleCode === 'HOTEL_ADMIN' ? { folio: { is: folioRoomFilter } } : {}) }, _sum: { totalAmount: true } }),
           db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, ...(scope?.roleCode === 'HOTEL_ADMIN' ? { folio: { is: folioRoomFilter } } : {}) }, _sum: { amount: true } }),
