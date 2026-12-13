@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { useCallback, useEffect, useState } from 'react';
 import styles from './hotel-stats.module.css';
 
@@ -51,8 +52,8 @@ export default function HotelStatsPanel({ currency: fixedCurrency }: { currency?
     <div className={styles.head}>
       <div><p>INDICATEURS HÔTELIERS · KPI</p><h3>Statistiques de la période</h3></div>
       <div className={styles.period}>
-        <label>Du<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label>Au<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /></label>
+        <label>Du<DateInput value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label>Au<DateInput value={to} min={from} onChange={(event) => setTo(event.target.value)} /></label>
       </div>
     </div>
     {error && <p className={styles.error} role="alert">{error}</p>}

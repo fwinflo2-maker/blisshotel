@@ -290,7 +290,7 @@ export async function PATCH(request: Request) {
         (sum, folio) => sum.add(folioTotals(folio).balance),
         new Prisma.Decimal(0),
       );
-      const clientPayments = current.payments.filter((payment) => payment.amount.gt(0));
+      const clientPayments = current.payments.filter((payment) => payment.amount.gt(0) || payment.folioId);
       const totalPayments = clientPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
       const commissionPayments = current.payments.filter((payment) => payment.description?.startsWith('Commission réservation'));
       const commissionsTotal = commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0));

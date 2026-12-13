@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { CalendarDays, FileText, RefreshCw, Search } from 'lucide-react';
 import ShiftReportPrintDialog from './shift-report-print-dialog';
@@ -76,8 +77,8 @@ export default function ShiftReportsWorkspace() {
       <button className="sa-button" type="button" disabled={busy} onClick={() => void load(page)}><RefreshCw size={14} /> Actualiser</button>
     </div>
     <form className="sa-audit-filters" onSubmit={applyFilters}>
-      <label><span>Du</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-      <label><span>Au</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+      <label><span>Du</span><DateInput value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+      <label><span>Au</span><DateInput value={to} onChange={(event) => setTo(event.target.value)} /></label>
       <label><span>Service</span><select value={shiftType} onChange={(event) => setShiftType(event.target.value)}><option value="">Tous</option><option value="DAY">Jour · 08 h–18 h</option><option value="NIGHT">Nuit · 18 h–08 h</option></select></label>
       <button className="sa-button primary"><Search size={14} /> Filtrer</button>
     </form>

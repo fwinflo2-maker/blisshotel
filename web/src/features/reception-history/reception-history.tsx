@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarDays, ClipboardList, CreditCard, FileText, Users, Wallet } from 'lucide-react';
 import styles from './reception-history.module.css';
@@ -153,6 +154,8 @@ function readableAction(action: string) {
     RECEPTION_STAY_CHECK_OUT: 'Départ du client',
     RECEPTION_PAYMENT_COLLECT: 'Encaissement sur un folio',
     RECEPTION_PAYMENT_DIRECT: 'Paiement direct',
+    RECEPTION_COMMISSION_GROUPED: 'Commission groupée',
+    RECEPTION_FOLIO_CORRECTION: 'Correction de montant',
     RECEPTION_FOLIO_SERVICE_ADD: 'Ajout d’une prestation au folio',
     RECEPTION_INVOICE_ISSUE: 'Émission d’une facture',
     RECEPTION_CASH_SESSION_OPEN: 'Ouverture de caisse',
@@ -267,8 +270,8 @@ export default function ReceptionHistory() {
     </header>
 
     <form className={styles.filters} onSubmit={applyFilters}>
-      <label>Du<input type="date" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
-      <label>Au<input type="date" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} /></label>
+      <label>Du<DateInput value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
+      <label>Au<DateInput value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} /></label>
       <label>Réceptionniste<select value={draft.receptionistId} onChange={(event) => setDraft({ ...draft, receptionistId: event.target.value })}><option value="">Tous les réceptionnistes</option>{(data?.receptionists ?? []).map((user) => <option key={user.id} value={user.id}>{user.name}{user.active ? '' : ' · compte inactif'}</option>)}</select></label>
       <button type="submit" disabled={busy}>Appliquer les filtres</button>
     </form>

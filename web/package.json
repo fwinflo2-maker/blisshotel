@@ -12,7 +12,8 @@
     "prisma:generate": "node scripts/generate-sqlite-schema.mjs && node scripts/generate-clients.mjs",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
-    "admin:create": "tsx prisma/create-super-admin.ts"
+    "admin:create": "tsx prisma/create-super-admin.ts",
+    "admin:reset-password": "tsx prisma/reset-admin-password.ts"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
@@ -49,5 +50,8 @@
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "overrides": {
+    "effect": "^3.22.3"
   }
 }

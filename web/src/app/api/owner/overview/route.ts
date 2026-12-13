@@ -75,9 +75,9 @@ export async function GET(request: Request) {
     const departures = await db.reservation.count({ where: { checkOutDate: { gte: fromDate, lt: endDate }, status: 'CHECKED_IN' } });
     const reservationStatuses = await db.reservation.groupBy({ by: ['status'], where: { createdAt: { gte: from, lt: until } }, _count: { _all: true } });
     const invoices = await db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until } }, _sum: { totalAmount: true }, _count: { id: true } });
-    const payments = await db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, amount: { gt: 0 } }, _sum: { amount: true }, _count: { id: true } });
+    const payments = await db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _sum: { amount: true }, _count: { id: true } });
     const previousInvoices = await db.invoice.aggregate({ where: { issuedAt: { gte: previousFrom, lt: from } }, _sum: { totalAmount: true } });
-    const previousPayments = await db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, restaurantOrderId: null, amount: { gt: 0 } }, _sum: { amount: true } });
+    const previousPayments = await db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _sum: { amount: true } });
     const commissionPrefix = 'Commission réservation';
     const commissionPayments = await db.$queryRaw<Array<{ amount: Prisma.Decimal; receivedBy: string }>>`
       SELECT amount, receivedBy

@@ -77,6 +77,18 @@ export async function lockAndCheckRoom(
     throw new AppError(409, 'La catégorie de cette chambre n’est pas disponible.');
   }
   if (!room.active) throw new AppError(409, 'Cette chambre est désactivée.');
+  let effectiveStatus = room.status;
+  if (room.status === 'OCCUPIED') {
+    const activeStay = await tx.stay.findFirst({
+      where: { roomId, checkedOutAt: null },
+      select: { id: true },
+    });
+    if (!activeStay) {
+      effectiveStatus = room.housekeepingStatus === 'CLEAN' && room.technicalStatus === 'OPERATIONAL'
+        ? 'AVAILABLE'
+        : 'DIRTY';
+    }
+  }
 
   const reservations = await tx.reservation.findMany({
     where: {
@@ -115,7 +127,7 @@ export async function lockAndCheckRoom(
     return datesOverlap(reservation.checkInDate, reservation.checkOutDate, checkInDate, checkOutDate);
   });
   if (conflict) throw new AppError(409, 'La chambre est déjà réservée sur cette période.');
-  return room;
+  return { ...room, status: effectiveStatus };
 }
 
 export function folioTotals(folio: { lines: { amount: Prisma.Decimal }[]; payments: { amount: Prisma.Decimal }[] }) {

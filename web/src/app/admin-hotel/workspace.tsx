@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, BedDouble, Bell, CalendarDays, ChevronRight, FileText, Home, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
@@ -148,7 +149,7 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
     <main className={styles.main}>
       <header className={styles.topbar}><button className={styles.mobileMenu} onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={19} /></button><div><span>BLISS HOTEL</span><i>/</i><b>{title}</b></div><DashboardThemeToggle theme={theme} onToggle={toggleTheme} /><button className={styles.topbarLogout} onClick={() => void logout()} aria-label="Déconnexion" title="Déconnexion"><LogOut size={16} /><span>Déconnexion</span></button></header>
       <div className={styles.content}>
-        <div className={styles.heading}><div><p>Votre périmètre de gestion</p><h1>{title}</h1><span>Uniquement les chambres attribuées à votre compte</span></div>{(section === 'dashboard' || section === 'reports') && <div className={styles.filters}><label>Période<select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="day">Jour</option><option value="week">Semaine</option><option value="month">Mois</option><option value="year">Année</option></select></label><label>Date de référence<input type="date" min={oldestDashboardDate()} value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} /></label></div>}</div>
+        <div className={styles.heading}><div><p>Votre périmètre de gestion</p><h1>{title}</h1><span>Uniquement les chambres attribuées à votre compte</span></div>{(section === 'dashboard' || section === 'reports') && <div className={styles.filters}><label>Période<select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="day">Jour</option><option value="week">Semaine</option><option value="month">Mois</option><option value="year">Année</option></select></label><label>Date de référence<DateInput min={oldestDashboardDate()} value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} /></label></div>}</div>
         {error && <div className={styles.alertError} role="alert"><AlertTriangle size={17} />{error}</div>}{notice && <div className={styles.alertSuccess} role="status">{notice}</div>}
         {busy && <div className={styles.loading}><span />Chargement…</div>}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarDays, Search } from 'lucide-react';
 import styles from './business-activity-explorer.module.css';
@@ -78,8 +79,8 @@ export default function BusinessActivityExplorer({ currency = 'XAF', timezone = 
   return <section className={[styles.explorer, className].filter(Boolean).join(' ')}>
     <header className={styles.heading}><span><Activity size={18} /></span><div><p>RECHERCHE D’ACTIVITÉ</p><h2>Commandes, ventes et clients</h2><small>Retrouvez les opérations par référence, client ou période (jusqu’à 99 ans).</small></div></header>
     <div className={styles.controls}>
-      <label>Du<input type="date" min={earliest} max={today} value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-      <label>Au<input type="date" min={earliest} max={today} value={to} onChange={(event) => setTo(event.target.value)} /></label>
+      <label>Du<DateInput min={earliest} max={today} value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+      <label>Au<DateInput min={earliest} max={today} value={to} onChange={(event) => setTo(event.target.value)} /></label>
       <label className={styles.search}><Search size={16} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="N° commande, nom du client…" /></label>
       <button type="button" onClick={() => void search()} disabled={busy}><CalendarDays size={15} />{busy ? 'Recherche…' : 'Rechercher'}</button>
     </div>

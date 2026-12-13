@@ -1,0 +1,39 @@
+.input { cursor: pointer; }
+
+.calendar {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 268px;
+  padding: 10px;
+  border: 1px solid #e1e7ed;
+  border-radius: 10px;
+  background: #fff;
+  color: #253b52;
+  box-shadow: 0 12px 32px rgba(20, 40, 65, .18);
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.header { display: flex; align-items: center; gap: 2px; margin-bottom: 8px; }
+.header strong { flex: 1; text-align: center; text-transform: capitalize; }
+
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.grid abbr { padding: 4px 0; color: #68788c; font-size: 10px; }
+
+.calendar button {
+  min-width: 26px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.calendar button:hover:not(:disabled) { background: #eef4fa; }
+.calendar button:focus-visible { outline: 2px solid #5896d0; }
+.calendar button[aria-pressed='true'] { background: #253b52; color: #fff; }
+.calendar button:disabled { opacity: .3; cursor: default; }

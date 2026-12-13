@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Building2, CheckCircle2, KeyRound, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, CheckCircle2, KeyRound, LifeBuoy, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 
 export default function ResetForm() {
   const token = useSearchParams().get('token');
@@ -14,6 +14,43 @@ export default function ResetForm() {
   const [error, setError] = useState('');
   const [complete, setComplete] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [emergencyEmail, setEmergencyEmail] = useState('');
+  const [emergencyCode, setEmergencyCode] = useState('');
+  const [emergencyPassword, setEmergencyPassword] = useState('');
+  const [emergencyConfirmation, setEmergencyConfirmation] = useState('');
+  const [emergencyError, setEmergencyError] = useState('');
+  const [emergencyComplete, setEmergencyComplete] = useState(false);
+  const [emergencyLoading, setEmergencyLoading] = useState(false);
+
+  async function submitEmergency(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setEmergencyError('');
+    if (emergencyPassword !== emergencyConfirmation) {
+      setEmergencyError('Les deux mots de passe ne correspondent pas.');
+      return;
+    }
+    setEmergencyLoading(true);
+    try {
+      const response = await fetch('/api/auth/emergency-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emergencyEmail, code: emergencyCode, password: emergencyPassword }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setEmergencyError(data.error ?? 'La réinitialisation d’urgence a échoué.');
+        return;
+      }
+      setEmergencyComplete(true);
+      setEmergencyCode('');
+      setEmergencyPassword('');
+      setEmergencyConfirmation('');
+    } catch {
+      setEmergencyError('Le service est temporairement indisponible. Réessayez dans quelques instants.');
+    } finally {
+      setEmergencyLoading(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -99,6 +136,35 @@ export default function ResetForm() {
                 </p>
               )}
             </>
+          )}
+
+          {!token && (
+            <details className="reset-emergency">
+              <summary><LifeBuoy size={16} aria-hidden="true" />Réinitialisation d’urgence</summary>
+              {emergencyComplete ? (
+                <div className="reset-success" role="status">
+                  <CheckCircle2 size={20} />
+                  <p>Le mot de passe a été réinitialisé et les sessions ouvertes ont été fermées. Vous pouvez vous connecter.</p>
+                  <Link className="reset-submit" href="/connexion">Retourner à la connexion<ArrowRight size={16} /></Link>
+                </div>
+              ) : (
+                <>
+                  <p className="reset-description">Réservée aux administrateurs qui ne peuvent plus se connecter. Saisissez l’e-mail du compte et le code d’urgence remis par le responsable technique.</p>
+                  <form className="reset-form" onSubmit={submitEmergency}>
+                    <label htmlFor="emergency-email">Adresse e-mail du compte</label>
+                    <div className="reset-input"><Mail size={17} aria-hidden="true" /><input id="emergency-email" type="email" autoComplete="username" value={emergencyEmail} onChange={(event) => setEmergencyEmail(event.target.value)} required /></div>
+                    <label htmlFor="emergency-code">Code d’urgence</label>
+                    <div className="reset-input"><KeyRound size={17} aria-hidden="true" /><input id="emergency-code" type="password" autoComplete="off" value={emergencyCode} onChange={(event) => setEmergencyCode(event.target.value)} required /></div>
+                    <label htmlFor="emergency-password">Nouveau mot de passe</label>
+                    <div className="reset-input"><LockKeyhole size={17} aria-hidden="true" /><input id="emergency-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={emergencyPassword} onChange={(event) => setEmergencyPassword(event.target.value)} required /></div>
+                    <label htmlFor="emergency-confirmation">Confirmer le mot de passe</label>
+                    <div className="reset-input"><LockKeyhole size={17} aria-hidden="true" /><input id="emergency-confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={emergencyConfirmation} onChange={(event) => setEmergencyConfirmation(event.target.value)} required /></div>
+                    {emergencyError && <div className="reset-error" role="alert">{emergencyError}</div>}
+                    <button className="reset-submit" type="submit" disabled={emergencyLoading}>{emergencyLoading ? 'Enregistrement…' : <>Réinitialiser en urgence<ArrowRight size={16} /></>}</button>
+                  </form>
+                </>
+              )}
+            </details>
           )}
 
           {token && complete && (

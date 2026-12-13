@@ -39,10 +39,10 @@ export async function GET(request: Request) {
     const expenseWhere = { report: { is: { shiftDate: { gte: fromDate, lt: endDate } } } };
     const [invoices, payments, openFolios, cashSessions, recentPayments, expenseAggregate, recentExpenses, restaurantOrders, restaurantStock, restaurantServed, restaurantSalesTotals, paidRestaurantTotals, paidRestaurantOrders, restaurantByServerRows, directCollectedByServer, lodgedRestaurantSales, nonLodgedRestaurantSales, previousInvoices, previousPayments, previousRestaurantPaid] = await Promise.all([
       db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until } }, _count: { id: true }, _sum: { totalAmount: true } }),
-      db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, amount: { gt: 0 } }, _count: { id: true }, _sum: { amount: true } }),
+      db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _count: { id: true }, _sum: { amount: true } }),
       db.folio.findMany({ where: { status: 'OPEN' }, include: { lines: { select: { amount: true } }, payments: { select: { amount: true } }, invoice: { select: { issuedAt: true } }, reservation: { select: { client: { select: { name: true } } } } } }),
       db.cashSession.findMany({ where: { status: 'CLOSED', closedAt: { gte: from, lt: until } }, orderBy: { closedAt: 'desc' }, take: 100, select: { id: true, openedAt: true, closedAt: true, shiftType: true, shiftStartedAt: true, shiftEndedAt: true, openingAmount: true, expectedCash: true, countedAmount: true, variance: true, user: { select: { name: true } } } }),
-      db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, amount: { gt: 0 } }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, amount: true, reference: true, createdAt: true, receivedBy: true, paymentMethod: { select: { name: true } }, client: { select: { name: true } }, folio: { select: { reservation: { select: { reference: true, client: { select: { name: true } } } } } } } }),
+      db.payment.findMany({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, amount: true, reference: true, createdAt: true, receivedBy: true, paymentMethod: { select: { name: true } }, client: { select: { name: true } }, folio: { select: { reservation: { select: { reference: true, client: { select: { name: true } } } } } } } }),
       db.receptionShiftExpense.aggregate({
         where: expenseWhere,
         _count: { id: true },
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED', reservationId: { not: null } }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED', reservationId: null }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.invoice.aggregate({ where: { issuedAt: { gte: previousFrom, lt: from } }, _sum: { totalAmount: true } }),
-      db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, restaurantOrderId: null, amount: { gt: 0 } }, _sum: { amount: true } }),
+      db.payment.aggregate({ where: { createdAt: { gte: previousFrom, lt: from }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _sum: { amount: true } }),
       db.restaurantOrder.aggregate({ where: { paidAt: { gte: previousFrom, lt: from } }, _sum: { totalAmount: true } }),
     ]);
     const commissionPrefix = 'Commission';

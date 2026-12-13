@@ -75,7 +75,7 @@ export async function GET() {
     const commissionRecipients = await receptionCommissionRecipients(monthAgo, now);
     const receptionExpenses = await db.receptionShiftExpense.aggregate({ where: { report: { is: { shiftDate: { gte: monthAgo } } } }, _count: { id: true }, _sum: { amount: true } });
     const [recordedPayments, recordedRestaurantPayments] = await Promise.all([
-      db.payment.aggregate({ where: { createdAt: { gte: monthAgo }, restaurantOrderId: null, amount: { gt: 0 } }, _count: { id: true }, _sum: { amount: true } }),
+      db.payment.aggregate({ where: { createdAt: { gte: monthAgo }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _count: { id: true }, _sum: { amount: true } }),
       db.restaurantOrder.aggregate({ where: { paidAt: { gte: monthAgo } }, _count: { id: true }, _sum: { totalAmount: true } }),
     ]);
     return NextResponse.json({

@@ -6,6 +6,8 @@ import { db } from '@/server/db';
 import { folioTotals } from '@/server/reception';
 import { clientSchema } from '../schema';
 
+import { isPriorPayment } from'@/features/reception/prior-payment';
+
 export const instant = false;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -31,14 +33,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!client) throw new AppError(404, 'Client introuvable.');
 
     const canViewPayments = scope.permissions.includes('payments.view') || scope.permissions.includes('payments.collect');
-    const creditPayments = canViewPayments
+    const directPayments = canViewPayments
       ? await db.payment.findMany({
-        where: { clientId: id, folioId: null, restaurantOrderId: null, amount: { gt: 0 } },
+        where: { clientId: id, folioId: null, restaurantOrderId: null },
         orderBy: { createdAt: 'asc' },
         include: { paymentMethod: { select: { name: true, code: true } } },
       })
       : [];
+    const creditPayments = directPayments.filter((payment) => payment.amount.gt(0) && !isPriorPayment(payment));
     const creditTotal = creditPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
+    const priorPayments = directPayments
+      .filter(isPriorPayment)
+      .reverse()
+      .map(({ id, amount, description, createdAt }) => ({ id, amount, description, createdAt }));
 
     return NextResponse.json({
       client: {
@@ -76,6 +83,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             createdAt: payment.createdAt,
           })),
         } : null,
+        priorPayments: priorPayments.map((payment) => ({ ...payment, amount: payment.amount.toFixed(2) })),
         reservations: client.reservations.map((reservation) => {
           const totals = reservation.folio ? folioTotals(reservation.folio) : null;
           return {

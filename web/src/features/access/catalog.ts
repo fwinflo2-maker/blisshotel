@@ -6,7 +6,7 @@ export const groups = {
   SHIFT_REPORTS: ['shift_reports.view'],
   ACCOUNTING: ['accounting.view', 'expenses.manage', 'reconciliation.manage', 'cash_sessions.view_all', 'reports.financial.view', 'reports.export'],
   SENSITIVE: ['payments.refund', 'payments.reverse', 'invoices.correct', 'cash_sessions.reopen', 'approvals.view', 'approvals.decide', 'stays.checkin.correct'],
-  ROOMS: ['rooms.view', 'rooms.manage', 'rooms.rates.view'],
+  ROOMS: ['rooms.view', 'rooms.manage', 'rooms.release', 'rooms.rates.view'],
   RESTAURANT: ['restaurant.menu.manage', 'restaurant.orders.manage', 'restaurant.folio.transfer', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.reports.view', 'restaurant.tables.manage'],
   PLATFORM: ['platform.manage'],
 } as const;
@@ -66,7 +66,7 @@ export const roleTemplates: { code: string; name: string; optional?: boolean; pe
   },
   { code: 'GENERAL_MANAGER', name: 'Directeur Général', permissions: [...base, 'clients.view', 'rooms.view', 'reservations.view', 'stays.view', 'shift_reports.view', 'reports.financial.view', 'approvals.view', 'approvals.decide', 'audit.view'] },
   { code: 'HOTEL_ADMIN', name: 'Administrateur Hôtel', permissions: ['dashboard.view', 'rooms.view'] },
-  { code: 'RECEPTIONIST', name: 'Réceptionniste', permissions: [...base, ...groups.RESERVATIONS, 'rooms.view', ...groups.FRONT_DESK, ...groups.CASHIER_OPERATIONS, ...groups.SHIFT_REPORTS, 'restaurant.folio.transfer'] },
+  { code: 'RECEPTIONIST', name: 'Réceptionniste', permissions: [...base, ...groups.RESERVATIONS, 'rooms.view', 'rooms.release', ...groups.FRONT_DESK, ...groups.CASHIER_OPERATIONS, ...groups.SHIFT_REPORTS, 'restaurant.folio.transfer'] },
   { code: 'ACCOUNTANT', name: 'Comptable', permissions: [...base, 'clients.view', ...groups.ACCOUNTING, 'invoices.view', 'payments.view', 'restaurant.reports.view', 'restaurant.menu.manage', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.tables.manage'] },
   { code: 'BAR_SERVER', name: 'Caissier(ère) Bar-Restaurant', permissions: [...base, 'restaurant.orders.manage', 'restaurant.stock.view', 'restaurant.stock.count'] },
 ];

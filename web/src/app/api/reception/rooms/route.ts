@@ -93,7 +93,9 @@ export async function GET(request: Request) {
         id: room.id,
         number: room.number,
         floor: room.floor,
-        status: currentGuest ? 'OCCUPIED' : room.status === 'OCCUPIED' ? 'AVAILABLE' : room.status,
+        status: currentGuest ? 'OCCUPIED' : room.status === 'OCCUPIED'
+          ? room.housekeepingStatus === 'CLEAN' && room.technicalStatus === 'OPERATIONAL' ? 'AVAILABLE' : 'DIRTY'
+          : room.status,
         housekeepingStatus: room.housekeepingStatus,
         technicalStatus: room.technicalStatus,
         active: room.active,

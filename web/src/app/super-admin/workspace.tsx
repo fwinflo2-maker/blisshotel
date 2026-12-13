@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ProfileLauncher } from '@/components/profile-settings';
 import OwnerOverview from '../proprietaire/owner-overview';
@@ -61,27 +62,46 @@ type Overview = {
   availability: { monitoring: string; mfa: string; backupHistory: string; multiTenant: string };
 };
 
-const menu: { id: Section; label: string; icon: typeof LayoutDashboard; group: string }[] = [
-  { id: 'overview', label: 'Vue globale', icon: LayoutDashboard, group: 'Plateforme' },
-  { id: 'stats', label: 'Statistiques', icon: TrendingUp, group: 'Plateforme' },
-  { id: 'clients', label: 'Clients et séjours', icon: Users, group: 'Gestion' },
-  { id: 'historical-reservations', label: 'Saisie rétroactive des séjours', icon: Database, group: 'Gestion' },
-  { id: 'reception-history', label: 'Historique réception', icon: CreditCard, group: 'Gestion' },
-  { id: 'restaurant-history', label: 'Historique Bar-Restaurant', icon: CreditCard, group: 'Gestion' },
-  { id: 'users', label: 'Utilisateurs', icon: Users, group: 'Gestion' },
+type MenuItem = { id: Section; label: string; icon: typeof LayoutDashboard; group: string };
+
+/** Super Admin = pilotage technique de la plateforme (comptes, accès, sécurité, système). */
+const platformMenu: MenuItem[] = [
+  { id: 'overview', label: 'Vue plateforme', icon: LayoutDashboard, group: 'Plateforme' },
+  { id: 'diagnostics', label: 'Diagnostic', icon: Activity, group: 'Plateforme' },
+  { id: 'clients', label: 'Clients (supprimer)', icon: Users, group: 'Clients' },
+  { id: 'users', label: 'Comptes utilisateurs', icon: Users, group: 'Comptes & accès' },
+  { id: 'roles', label: 'Rôles & permissions', icon: Shield, group: 'Comptes & accès' },
+  { id: 'admin-permissions', label: 'Permissions individuelles', icon: Shield, group: 'Comptes & accès' },
   { id: 'security', label: 'Sécurité & sessions', icon: LockKeyhole, group: 'Sécurité' },
-  { id: 'inventory', label: 'Inventaire hôtel', icon: BedDouble, group: 'Gestion' },
-  { id: 'room-assignments', label: 'Attribution des chambres', icon: BedDouble, group: 'Gestion' },
-  { id: 'admin-permissions', label: 'Permissions individuelles', icon: Shield, group: 'Accès' },
-  { id: 'my-rooms', label: 'Mes chambres', icon: BedDouble, group: 'Gestion' },
-  { id: 'roles', label: 'Rôles & permissions', icon: Shield, group: 'Accès' },
-  { id: 'settings', label: 'Configuration', icon: Settings2, group: 'Plateforme' },
   { id: 'audit', label: 'Journal d’audit', icon: ClipboardList, group: 'Sécurité' },
-  { id: 'reception-cancellations', label: 'Annulations Réception', icon: ClipboardList, group: 'Sécurité' },
-  { id: 'shift-reports', label: 'Rapports de service', icon: FileText, group: 'Sécurité' },
-  { id: 'diagnostics', label: 'Diagnostic', icon: Activity, group: 'Sécurité' },
-  { id: 'danger', label: 'Zone danger & archives', icon: ShieldAlert, group: 'Sécurité' }
+  { id: 'historical-reservations', label: 'Saisie rétroactive des séjours', icon: Database, group: 'Données' },
+  { id: 'danger', label: 'Zone danger & archives', icon: ShieldAlert, group: 'Données' },
+  { id: 'settings', label: 'Configuration système', icon: Settings2, group: 'Système' },
 ];
+
+/** Propriétaire = pilotage business de l’hôtel (activité, finances, équipe, établissement). */
+const ownerMenu: MenuItem[] = [
+  { id: 'overview', label: 'Vue d’ensemble', icon: LayoutDashboard, group: 'Pilotage' },
+  { id: 'stats', label: 'Statistiques', icon: TrendingUp, group: 'Pilotage' },
+  { id: 'clients', label: 'Clients et séjours', icon: Users, group: 'Activité' },
+  { id: 'reception-history', label: 'Historique réception', icon: CreditCard, group: 'Activité' },
+  { id: 'restaurant-history', label: 'Historique Bar-Restaurant', icon: CreditCard, group: 'Activité' },
+  { id: 'shift-reports', label: 'Rapports de service', icon: FileText, group: 'Activité' },
+  { id: 'reception-cancellations', label: 'Annulations Réception', icon: ClipboardList, group: 'Activité' },
+  { id: 'historical-reservations', label: 'Saisie rétroactive des séjours', icon: Database, group: 'Activité' },
+  { id: 'inventory', label: 'Chambres & tarifs', icon: BedDouble, group: 'Établissement' },
+  { id: 'room-assignments', label: 'Attribution des chambres', icon: BedDouble, group: 'Établissement' },
+  { id: 'settings', label: 'Paramètres de l’hôtel', icon: Settings2, group: 'Établissement' },
+  { id: 'users', label: 'Équipe', icon: Users, group: 'Équipe' },
+  { id: 'admin-permissions', label: 'Permissions des administrateurs', icon: Shield, group: 'Équipe' },
+];
+
+const hotelAdminMenu: MenuItem[] = [
+  { id: 'my-rooms', label: 'Mes chambres', icon: BedDouble, group: 'Gestion' },
+  { id: 'shift-reports', label: 'Rapports de service', icon: FileText, group: 'Sécurité' },
+];
+
+const menus: Record<Audience, MenuItem[]> = { platform: platformMenu, owner: ownerMenu, 'hotel-admin': hotelAdminMenu };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -120,6 +140,8 @@ const activityActionLabels: Record<string, string> = {
   RECEPTION_INVOICE_ISSUE: 'Émission d’une facture',
   RECEPTION_PAYMENT_COLLECT: 'Encaissement d’un paiement',
   RECEPTION_PAYMENT_DIRECT: 'Encaissement direct',
+  RECEPTION_COMMISSION_GROUPED: 'Commission groupée',
+  RECEPTION_FOLIO_CORRECTION: 'Correction de montant',
 };
 
 function activityActionLabel(action: string) {
@@ -391,25 +413,25 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
     });
   }
 
-  const visibleMenu = menu.filter((item) => isHotelAdminWorkspace
-    ? ['my-rooms', 'shift-reports'].includes(item.id)
-    : item.id !== 'my-rooms' && (item.id !== 'clients' || isOwnerWorkspace || audience === 'platform') && (!isOwnerWorkspace || !['diagnostics', 'security'].includes(item.id)));
+  const visibleMenu = menus[audience];
+  const menuGroups = [...new Set(visibleMenu.map((item) => item.group))];
+  const show = (id: Section) => section === id && visibleMenu.some((item) => item.id === id);
   const title = visibleMenu.find((item) => item.id === section)?.label ?? (isOwnerWorkspace || isHotelAdminWorkspace ? 'Administration hôtel' : 'Administration plateforme');
 
   return (
-    <div className="sa-shell" data-theme={theme}>
+    <div className="sa-shell" data-theme={theme} data-audience={audience}>
       {mobileMenu && <button className="sa-backdrop" onClick={() => setMobileMenu(false)} aria-label="Fermer la navigation" />}
       <aside className={`sa-sidebar${mobileMenu ? ' is-open' : ''}`}>
         <div className="sa-brand">
-          <span className="sa-brand-mark"><Building2 size={19} /></span>
+          <span className="sa-brand-mark">{isOwnerWorkspace ? <span className="sa-brand-monogram" aria-hidden="true">B</span> : <Building2 size={19} />}</span>
           <span><strong>BLISS HÔTEL</strong><small>{isOwnerWorkspace ? 'Espace propriétaire' : isHotelAdminWorkspace ? 'Administration hôtel' : 'SUPER ADMIN · Plateforme'}</small></span>
           <button className="sa-icon-button sa-mobile-close" onClick={() => setMobileMenu(false)} aria-label="Fermer"><X size={18} /></button>
         </div>
-        <nav className="sa-nav" aria-label="Administration de la plateforme">
-          {(isHotelAdminWorkspace ? ['Gestion', 'Sécurité'] as const : isOwnerWorkspace ? ['Hôtel', 'Gestion', 'Accès', 'Sécurité'] as const : ['Plateforme', 'Gestion', 'Accès', 'Sécurité'] as const).map((group) => (
+        <nav className="sa-nav" aria-label={isOwnerWorkspace ? 'Navigation de l’espace propriétaire' : isHotelAdminWorkspace ? 'Navigation administration hôtel' : 'Administration de la plateforme'}>
+          {menuGroups.map((group) => (
             <div className="sa-nav-group" key={group}>
               <p>{group}</p>
-              {visibleMenu.filter((item) => item.group === (isOwnerWorkspace && group === 'Hôtel' ? 'Plateforme' : group)).map(({ id, label, icon: Icon }) => (
+              {visibleMenu.filter((item) => item.group === group).map(({ id, label, icon: Icon }) => (
                 <button key={id} className={`sa-nav-item${section === id ? ' is-active' : ''}`} onClick={() => navigate(id)}>
                   <Icon size={17} strokeWidth={1.8} /><span>{label}</span>
                 </button>
@@ -418,7 +440,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
           ))}
         </nav>
         <div className="sa-sidebar-foot">
-          <div className="sa-profile"><UserAvatar userId="me" name={name} size={32} /><span><strong>{name}</strong><small>{isOwnerWorkspace ? 'Propriétaire' : isHotelAdminWorkspace ? 'Administrateur Hôtel' : 'Super Administrateur'}</small></span></div>
+          <div className="sa-profile"><UserAvatar userId="me" name={name} size={34} /><span><strong>{name}</strong><small>{isOwnerWorkspace ? 'Propriétaire' : isHotelAdminWorkspace ? 'Administrateur Hôtel' : 'Super Administrateur'}</small></span></div>
           <ProfileLauncher name={name} canEditName={!isHotelAdminWorkspace} className="sa-profile-launcher" />
           <button className="sa-logout" onClick={logout}><LogOut size={16} />Déconnexion</button>
         </div>
@@ -433,21 +455,21 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
 
         <section className="sa-content">
           <div className="sa-page-heading">
-            <div><p className="sa-eyebrow">{isOwnerWorkspace || isHotelAdminWorkspace ? 'Gestion de l’hôtel' : 'SUPER ADMIN · Contrôle global du logiciel'}</p><h1>{title}</h1><p className="sa-subtitle">{isHotelAdminWorkspace ? section === 'my-rooms' ? 'Suivi des chambres qui vous sont confiées dans BLISS HOTEL.' : 'Consultation des rapports de fin de service de la réception.' : section === 'overview' ? isOwnerWorkspace ? 'Vue d’ensemble de l’activité et des indicateurs de BLISS HOTEL.' : 'Pilotage hôtelier et indicateurs plateforme, regroupés sans mélanger leurs périodes ni leurs périmètres.' : section === 'historical-reservations' ? 'Enregistrement rétroactif des séjours terminés et attribution à un réceptionniste.' : section === 'reception-history' ? 'Consultation des recettes, clients, séjours et opérations par réceptionniste.' : section === 'restaurant-history' ? 'Historique des commandes, encaissements, caisses, stocks et opérations du personnel Bar-Restaurant.' : section === 'stats' ? 'Indicateurs hôteliers : occupation, tarifs moyens, encaissements, créances et mix des paiements.' : isOwnerWorkspace ? 'Gestion des utilisateurs, de l’inventaire, des affectations et des accès de BLISS HOTEL.' : 'Contrôle technique et configuration de BLISS HÔTEL.'}</p></div>
+            <div><p className="sa-eyebrow">{isOwnerWorkspace || isHotelAdminWorkspace ? 'Gestion de l’hôtel' : 'SUPER ADMIN · Contrôle global du logiciel'}</p><h1>{title}</h1><p className="sa-subtitle">{isHotelAdminWorkspace ? section === 'my-rooms' ? 'Suivi des chambres qui vous sont confiées dans BLISS HOTEL.' : 'Consultation des rapports de fin de service de la réception.' : section === 'overview' ? isOwnerWorkspace ? 'Vue d’ensemble de l’activité et des indicateurs de BLISS HOTEL.' : 'Santé technique, comptes, accès et sécurité de la plateforme BLISS HÔTEL.' : section === 'historical-reservations' ? 'Enregistrement rétroactif des séjours terminés et attribution à un réceptionniste.' : section === 'reception-history' ? 'Consultation des recettes, clients, séjours et opérations par réceptionniste.' : section === 'restaurant-history' ? 'Historique des commandes, encaissements, caisses, stocks et opérations du personnel Bar-Restaurant.' : section === 'stats' ? 'Indicateurs hôteliers : occupation, tarifs moyens, encaissements, créances et mix des paiements.' : isOwnerWorkspace ? 'Gestion des utilisateurs, de l’inventaire, des affectations et des accès de BLISS HOTEL.' : 'Contrôle technique et configuration de BLISS HÔTEL.'}</p></div>
             {!isOwnerWorkspace && !isHotelAdminWorkspace && <span className="sa-environment"><i />{overview?.environment ?? '…'}</span>}
           </div>
           {error && <div className="sa-alert is-error" role="alert"><ShieldAlert size={17} />{error}</div>}
           {notice && <div className="sa-alert is-success" role="status">{notice}</div>}
           {busy && <div className="sa-loading" role="status" aria-live="polite"><span className="sa-spinner" aria-hidden="true" />Chargement en cours…</div>}
 
-          {section === 'overview' && <OwnerOverview name={name} theme={theme} />}
-          {section === 'stats' && !isHotelAdminWorkspace && <HotelStatsPanel />}
-          {section === 'clients' && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords canDelete={audience === 'platform'} />}
-          {section === 'historical-reservations' && (isOwnerWorkspace || audience === 'platform') && <HistoricalReservationForm />}
-          {section === 'reception-history' && (isOwnerWorkspace || audience === 'platform') && <ReceptionHistory />}
-          {section === 'restaurant-history' && (isOwnerWorkspace || audience === 'platform') && <RestaurantHistory />}
-          {section === 'users' && <UsersSection data={users} roles={roles} search={search} setSearch={setSearch} roleFilter={userRoleFilter} setRoleFilter={setUserRoleFilter} statusFilter={userStatusFilter} setStatusFilter={setUserStatusFilter} submit={(event) => { event.preventDefault(); void runAction(() => loadUsers(search)); }} change={changeUser} createReset={createResetLink} beginCreate={() => setShowNewUser(true)} beginEdit={(user) => beginUserEdit(user)} viewActivity={(user) => void viewStaffActivity(user)} viewProfile={openUserProfile} isOwnerWorkspace={isOwnerWorkspace} />}
-          {section === 'inventory' && <InventorySection
+          {show('overview') && (audience === 'platform' ? <PlatformOverviewSection data={overview} go={navigate} /> : <OwnerOverview name={name} theme={theme} />)}
+          {show('stats') && !isHotelAdminWorkspace && <HotelStatsPanel />}
+          {show('clients') && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords canDelete={audience === 'platform'} />}
+          {show('historical-reservations') && (isOwnerWorkspace || audience === 'platform') && <HistoricalReservationForm />}
+          {show('reception-history') && (isOwnerWorkspace || audience === 'platform') && <ReceptionHistory />}
+          {show('restaurant-history') && (isOwnerWorkspace || audience === 'platform') && <RestaurantHistory />}
+          {show('users') && <UsersSection data={users} roles={roles} search={search} setSearch={setSearch} roleFilter={userRoleFilter} setRoleFilter={setUserRoleFilter} statusFilter={userStatusFilter} setStatusFilter={setUserStatusFilter} submit={(event) => { event.preventDefault(); void runAction(() => loadUsers(search)); }} change={changeUser} createReset={createResetLink} beginCreate={() => setShowNewUser(true)} beginEdit={(user) => beginUserEdit(user)} viewActivity={(user) => void viewStaffActivity(user)} viewProfile={openUserProfile} isOwnerWorkspace={isOwnerWorkspace} />}
+          {show('inventory') && <InventorySection
             data={inventory}
             categoryForm={categoryForm}
             setCategoryForm={setCategoryForm}
@@ -459,22 +481,22 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
             patch={(payload, message) => void patchInventory(payload, message)}
             currency={settings?.settings.hotel.currency ?? 'XAF'}
           />}
-          {section === 'room-assignments' && !isHotelAdminWorkspace && <RoomAssignments />}
-          {section === 'admin-permissions' && !isHotelAdminWorkspace && <HotelAdminPermissions />}
-          {section === 'my-rooms' && isHotelAdminWorkspace && <MyRooms />}
-          {section === 'roles' && <RolesSection roles={roles} permissions={permissions} selected={selectedRoleData} select={setSelectedRole} toggle={(code) => setRoles((items) => items.map((role) => role.id === selectedRoleData?.id ? { ...role, permissions: role.permissions.includes(code) ? role.permissions.filter((item) => item !== code) : [...role.permissions, code] } : role))} save={savePermissions} />}
-          {section === 'settings' && <SettingsSection data={settings} isOwnerWorkspace={isOwnerWorkspace} supportEmail={supportEmail} setSupportEmail={setSupportEmail} hotel={hotelSettings} setHotel={setHotelSettings} save={saveSettings} features={features} changeFeature={changeFeature} />}
-          {section === 'audit' && <AuditSection events={audit} total={auditTotal} page={auditPage} setPage={setAuditPage} filters={auditFilters} setFilters={setAuditFilters} apply={() => { setAuditPage(1); void runAction(() => loadAudit(auditFilters, 1)); }} changePage={(page) => { setAuditPage(page); void runAction(() => loadAudit(auditFilters, page)); }} />}
-          {section === 'shift-reports' && <ShiftReportsWorkspace />}
-          {section === 'reception-cancellations' && <ReceptionCancellationsSection
+          {show('room-assignments') && !isHotelAdminWorkspace && <RoomAssignments />}
+          {show('admin-permissions') && !isHotelAdminWorkspace && <HotelAdminPermissions />}
+          {show('my-rooms') && isHotelAdminWorkspace && <MyRooms />}
+          {show('roles') && <RolesSection roles={roles} permissions={permissions} selected={selectedRoleData} select={setSelectedRole} toggle={(code) => setRoles((items) => items.map((role) => role.id === selectedRoleData?.id ? { ...role, permissions: role.permissions.includes(code) ? role.permissions.filter((item) => item !== code) : [...role.permissions, code] } : role))} save={savePermissions} />}
+          {show('settings') && <SettingsSection data={settings} isOwnerWorkspace={isOwnerWorkspace} supportEmail={supportEmail} setSupportEmail={setSupportEmail} hotel={hotelSettings} setHotel={setHotelSettings} save={saveSettings} features={features} changeFeature={changeFeature} />}
+          {show('audit') && <AuditSection events={audit} total={auditTotal} page={auditPage} setPage={setAuditPage} filters={auditFilters} setFilters={setAuditFilters} apply={() => { setAuditPage(1); void runAction(() => loadAudit(auditFilters, 1)); }} changePage={(page) => { setAuditPage(page); void runAction(() => loadAudit(auditFilters, page)); }} />}
+          {show('shift-reports') && <ShiftReportsWorkspace />}
+          {show('reception-cancellations') && <ReceptionCancellationsSection
             events={receptionCancellations}
             total={receptionCancellationsTotal}
             page={receptionCancellationsPage}
             changePage={(page) => void runAction(() => loadReceptionCancellations(page))}
           />}
-          {section === 'danger' && !isHotelAdminWorkspace && <DangerZoneSection />}
-          {section === 'diagnostics' && !isOwnerWorkspace && <DiagnosticsSection data={overview} />}
-          {section === 'security' && !isOwnerWorkspace && <SecuritySection overview={overview} sessions={activeSessions} revoke={async (user) => {
+          {show('danger') && !isHotelAdminWorkspace && <DangerZoneSection />}
+          {show('diagnostics') && !isOwnerWorkspace && <DiagnosticsSection data={overview} />}
+          {show('security') && !isOwnerWorkspace && <SecuritySection overview={overview} sessions={activeSessions} revoke={async (user) => {
             if (!window.confirm(`Révoquer toutes les sessions de ${user.name} ?`)) return;
             await runAction(async () => {
               const result = await api<{ sessionsRevoked: number }>('/api/super-admin/sessions', { method: 'DELETE', body: JSON.stringify({ userId: user.id }) });
@@ -515,7 +537,7 @@ const permissionLabels: Record<string, string> = {
   'cash_sessions.open_own': 'Ouvrir sa session de caisse', 'cash_sessions.view_own': 'Consulter sa session de caisse', 'cash_sessions.close_own': 'Clôturer sa session de caisse', 'cash_sessions.view_all': 'Consulter toutes les sessions de caisse', 'cash_sessions.reopen': 'Rouvrir une session de caisse',
   'shift_reports.view': 'Consulter les rapports de service', 'accounting.view': 'Consulter la comptabilité', 'expenses.manage': 'Gérer les dépenses', 'reconciliation.manage': 'Gérer les rapprochements', 'reports.financial.view': 'Consulter les rapports financiers', 'reports.export': 'Exporter les rapports',
   'invoices.correct': 'Corriger les factures', 'approvals.view': 'Consulter les validations', 'approvals.decide': 'Décider des validations', 'stays.checkin.correct': 'Corriger les arrivées',
-  'rooms.view': 'Consulter les chambres', 'rooms.manage': 'Gérer les chambres', 'rooms.rates.view': 'Consulter les tarifs des chambres',
+  'rooms.view': 'Consulter les chambres', 'rooms.manage': 'Gérer les chambres', 'rooms.release': 'Rendre les chambres disponibles', 'rooms.rates.view': 'Consulter les tarifs des chambres',
   'restaurant.menu.manage': 'Gérer la carte, les produits et les prix', 'restaurant.orders.manage': 'Gérer les commandes du restaurant', 'restaurant.folio.transfer': 'Transférer les commandes vers un folio', 'restaurant.stock.view': 'Voir le stock du restaurant', 'restaurant.stock.count': 'Faire l’inventaire physique du stock', 'restaurant.stock.manage': 'Gérer les mouvements et les réglages de stock', 'restaurant.reports.view': 'Consulter les rapports du restaurant',
   'platform.manage': 'Gérer la plateforme',
 };
@@ -545,7 +567,7 @@ function SettingsSection({ data, isOwnerWorkspace, supportEmail, setSupportEmail
       <button className="sa-button primary">Enregistrer</button>
       <p className="sa-help">{isOwnerWorkspace ? 'Ces réglages s’appliquent à BLISS HOTEL et à toute son équipe.' : 'Le nom BLISS HOTEL est fixe. La récupération automatique n’est pas activée sans fournisseur de messagerie.'}</p>
     </form>
-    <section className="sa-panel sa-feature-panel"><div className="sa-panel-heading"><div><p>Modules de BLISS HÔTEL</p><h2>Fonctionnalités activables</h2></div><Settings2 size={18} /></div><p className="sa-feature-note">Un module désactivé bloque immédiatement les permissions de son groupe pour BLISS HÔTEL. Les permissions attribuées sont conservées et redeviennent actives à la réactivation.</p><div className="sa-feature-list">{features.map((feature) => <label className="sa-feature-toggle" key={feature.key}><span><strong>{feature.name}</strong><small>{feature.description}</small></span><input type="checkbox" checked={feature.enabled} onChange={() => changeFeature(feature)} aria-label={`${feature.enabled ? 'Désactiver' : 'Activer'} ${feature.name} pour BLISS HÔTEL`} /></label>)}</div></section>
+    {!isOwnerWorkspace && <section className="sa-panel sa-feature-panel"><div className="sa-panel-heading"><div><p>Modules de BLISS HÔTEL</p><h2>Fonctionnalités activables</h2></div><Settings2 size={18} /></div><p className="sa-feature-note">Un module désactivé bloque immédiatement les permissions de son groupe pour BLISS HÔTEL. Les permissions attribuées sont conservées et redeviennent actives à la réactivation.</p><div className="sa-feature-list">{features.map((feature) => <label className="sa-feature-toggle" key={feature.key}><span><strong>{feature.name}</strong><small>{feature.description}</small></span><input type="checkbox" checked={feature.enabled} onChange={() => changeFeature(feature)} aria-label={`${feature.enabled ? 'Désactiver' : 'Activer'} ${feature.name} pour BLISS HÔTEL`} /></label>)}</div></section>}
     {!isOwnerWorkspace && <div className="sa-panel"><div className="sa-panel-heading"><div><p>Informations non sensibles</p><h2>Configuration système</h2></div><Settings2 size={18} /></div>{data?.system ? <><ServiceLine label="Version" status={data.system.version} /><ServiceLine label="Environnement" status={data.system.environment} /><ServiceLine label="Fournisseur e-mail" status={data.system.emailProvider} /><ServiceLine label="Base de données" status={data.system.database} /></> : <EmptyState text="Configuration indisponible." />}</div>}
   </div>;
 }
@@ -600,6 +622,47 @@ function SecuritySection({ overview, sessions, revoke }: {
     <article className="sa-panel sa-table-panel"><div className="sa-panel-heading"><div><p>AUTHENTIFICATIONS ÉCHOUÉES</p><h2>Événements enregistrés</h2></div></div>{overview?.security.recentFailures.length ? <div className="sa-table-wrap"><table className="sa-table"><thead><tr><th>Date</th><th>Compte saisi</th><th>Résultat</th></tr></thead><tbody>{overview.security.recentFailures.map((event) => <tr key={event.id}><td>{formatDate(event.createdAt)}</td><td>{event.email ?? 'Non enregistré'}</td><td>{event.result}</td></tr>)}</tbody></table></div> : <EmptyState text="Aucun échec de connexion sur les dernières 24 heures." />}</article>
     <article className="sa-panel"><div className="sa-panel-heading"><div><p>INFRASTRUCTURE</p><h2>Capacités non configurées</h2></div><Database size={18} /></div><ServiceLine label="Sauvegardes / restauration" status="Non configurées · aucune sauvegarde inventoriée" warning /><ServiceLine label="Stockage disponible" status="Métrique non exposée par l’hébergement" /><ServiceLine label="Monitoring serveur / erreurs HTTP" status="Non configuré · seuls les échecs d’authentification audit sont suivis" /><ServiceLine label="Déconnexion individuelle / révoquer toutes" status="Disponible · action journalisée" /></article>
   </div>;
+}
+
+function PlatformOverviewSection({ data, go }: { data: Overview | null; go: (section: Section) => void }) {
+  if (!data) return <EmptyState text="Indicateurs plateforme en cours de chargement…" />;
+  const servicesDown = [data.services.database, data.services.backend, data.services.frontend].filter((status) => status !== 'available').length;
+  const metrics: { label: string; value: number; hint: string; icon: typeof Users; target: Section; warn?: boolean }[] = [
+    { label: 'Comptes actifs', value: data.counts.activeUsers, hint: `${data.counts.users} comptes · ${data.counts.suspendedUsers} suspendu(s)`, icon: Users, target: 'users' },
+    { label: 'Sessions ouvertes', value: data.counts.activeSessions, hint: 'Voir et révoquer', icon: LockKeyhole, target: 'security' },
+    { label: 'Échecs de connexion · 24 h', value: data.security.failedLogins24h, hint: `${data.security.lockedAccounts} compte(s) limité(s)`, icon: ShieldAlert, target: 'security', warn: data.security.failedLogins24h > 0 || data.security.lockedAccounts > 0 },
+    { label: 'Services en défaut', value: servicesDown, hint: 'Ouvrir le diagnostic', icon: Activity, target: 'diagnostics', warn: servicesDown > 0 },
+  ];
+  return <>
+    <div className="sa-metrics">{metrics.map(({ label, value, hint, icon: Icon, target, warn }) => <button key={label} type="button" className={`sa-metric${warn ? ' is-warning' : ''}`} onClick={() => go(target)}>
+      <span className="sa-metric-icon"><Icon size={16} /></span><span className="sa-metric-label">{label}</span><strong>{value}</strong><small>{hint}</small>
+    </button>)}</div>
+    <div className="sa-overview-grid">
+      <article className="sa-panel"><div className="sa-panel-heading"><div><p>Comptes</p><h2>Répartition par rôle</h2></div><Users size={18} /></div>
+        <ServiceLine label="Super administrateurs" status={String(data.counts.platformAdmins)} />
+        <ServiceLine label="Propriétaires" status={String(data.counts.owners)} />
+        <ServiceLine label="Administration hôtel" status={String(data.counts.hotelAdmins)} />
+        <ServiceLine label="Direction" status={String(data.counts.managers)} />
+        <ServiceLine label="Réception" status={String(data.counts.receptionists)} />
+        <ServiceLine label="Autres rôles" status={String(data.counts.otherStaff)} />
+        <ServiceLine label="Nouveaux comptes cette semaine" status={String(data.counts.newUsersThisWeek)} />
+      </article>
+      <article className="sa-panel"><div className="sa-panel-heading"><div><p>Infrastructure · {data.environment} · v{data.version}</p><h2>État des services</h2></div><Database size={18} /></div>
+        <ServiceLine label="Application (backend)" status={data.services.backend} />
+        <ServiceLine label="Interface (frontend)" status={data.services.frontend} />
+        <ServiceLine label="Base de données" status={data.services.database} />
+        <ServiceLine label="Messagerie" status={data.services.email} />
+        <ServiceLine label="Tâches planifiées" status={data.services.scheduledTasks} />
+        <ServiceLine label="Sauvegardes" status={data.services.backups} warning={data.services.backups !== 'configured'} />
+      </article>
+      <article className="sa-panel sa-table-panel"><div className="sa-panel-heading"><div><p>Accès</p><h2>Dernières connexions</h2></div><button type="button" className="sa-button subtle" onClick={() => go('users')}>Tous les comptes</button></div>
+        {data.recentLogins.length ? <div className="sa-table-wrap"><table className="sa-table"><thead><tr><th>Compte</th><th>Rôle</th><th>Connexion</th></tr></thead><tbody>{data.recentLogins.slice(0, 8).map((login) => <tr key={login.id}><td><b>{login.name}</b><small>{login.email}</small></td><td>{login.role?.name ?? (login.platformAdmin ? 'Super Administrateur' : 'Sans rôle')}</td><td>{formatDate(login.lastLoginAt)}</td></tr>)}</tbody></table></div> : <EmptyState text="Aucune connexion récente." />}
+      </article>
+      <article className="sa-panel sa-table-panel"><div className="sa-panel-heading"><div><p>Sécurité</p><h2>Actions sensibles récentes</h2></div><button type="button" className="sa-button subtle" onClick={() => go('audit')}>Journal d’audit</button></div>
+        {data.security.sensitiveEvents.length ? <div className="sa-table-wrap"><table className="sa-table"><thead><tr><th>Date</th><th>Auteur</th><th>Action</th><th>Résultat</th></tr></thead><tbody>{data.security.sensitiveEvents.slice(0, 8).map((event) => <tr key={event.id}><td>{formatDate(event.createdAt)}</td><td>{event.actor}</td><td>{event.action}</td><td>{activityResultLabel(event.result)}</td></tr>)}</tbody></table></div> : <EmptyState text="Aucune action sensible enregistrée." />}
+      </article>
+    </div>
+  </>;
 }
 
 function DiagnosticsSection({ data }: { data: Overview | null }) {
@@ -667,7 +730,7 @@ function StaffActivityDialog({ data, range, setRange, apply, close }: {
   const { user, metrics } = data;
   return <div className="sa-modal-backdrop" role="presentation"><section className="sa-modal sa-staff-activity" role="dialog" aria-modal="true" aria-labelledby="sa-activity-title">
     <div className="sa-panel-heading"><div><p>{user.email} · {user.role?.name ?? 'Sans rôle'}</p><h2 id="sa-activity-title">Activité et performances · {user.name}</h2></div><button className="sa-icon-button" onClick={close} aria-label="Fermer"><X size={17} /></button></div>
-    <div className="sa-audit-filters"><label><span>Du</span><input type="date" value={range.from} onChange={(event) => setRange({ ...range, from: event.target.value })} /></label><label><span>Au</span><input type="date" value={range.to} onChange={(event) => setRange({ ...range, to: event.target.value })} /></label><button className="sa-button primary" onClick={apply}>Filtrer</button></div>
+    <div className="sa-audit-filters"><label><span>Du</span><DateInput value={range.from} onChange={(event) => setRange({ ...range, from: event.target.value })} /></label><label><span>Au</span><DateInput value={range.to} onChange={(event) => setRange({ ...range, to: event.target.value })} /></label><button className="sa-button primary" onClick={apply}>Filtrer</button></div>
     <div className="sa-metrics sa-staff-metrics">
       <div className="sa-metric"><span className="sa-metric-label">Réservations créées</span><strong>{metrics.reservationsCreated}</strong></div>
       <div className="sa-metric"><span className="sa-metric-label">Clients enregistrés</span><strong>{metrics.clientsCreated}</strong></div>

@@ -7,6 +7,8 @@ import { folioTotals } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
 import { convertFromXaf } from '@/server/currency';
 
+import { isPriorPayment } from '@/features/reception/prior-payment';
+
 export const instant = false;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const totals = folioTotals(folio);
     const configuration = await hotelConfiguration();
     const paymentAmount = await convertFromXaf(totals.balance, configuration.currency);
-    const creditPayments = await db.payment.findMany({
+    const creditPayments = (await db.payment.findMany({
       where: {
         clientId: folio.reservation.clientId,
         folioId: null,
@@ -40,7 +42,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       },
       orderBy: { createdAt: 'asc' },
       include: { paymentMethod: { select: { name: true, code: true } } },
-    });
+    })).filter((payment) => !isPriorPayment(payment));
     const creditTotal = creditPayments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
     return NextResponse.json({
       folio: {
@@ -59,6 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         lines: folio.lines.map((line) => ({
           id: line.id,
           type: line.type,
+          locked: Boolean(line.restaurantOrderId),
           description: line.description,
           amount: line.amount.toFixed(2),
           createdAt: line.createdAt,

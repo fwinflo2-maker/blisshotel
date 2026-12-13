@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { useCallback, useEffect, useState } from 'react';
 import { ProfileLauncher } from '@/components/profile-settings';
 import { Activity, AlertTriangle, BedDouble, Building2, CalendarDays, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, RefreshCw, Utensils, Users, Wallet } from 'lucide-react';
@@ -112,7 +113,7 @@ export default function DirectionWorkspace({ name }: { name: string }) {
 
     {view === 'overview' ? <section className="direction-content direction-executive">
       <div className="direction-hero"><div><p>VISION D’ENSEMBLE · {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' }).format(new Date())}</p><h1>Bonjour {name.split(' ')[0]}<span>.</span></h1><span>Les indicateurs essentiels de votre établissement, réunis au même endroit.</span></div><div className="direction-hero-orbit"><span /><Building2 size={27} /></div></div>
-      <form className="direction-period" onSubmit={(event) => { event.preventDefault(); void load(); }}><CalendarDays size={17} /><label>Du<input type="date" min={historyMin} max={today} value={from} onChange={(event) => setFrom(event.target.value)} required /></label><label>Au<input type="date" min={historyMin} max={today} value={to} onChange={(event) => setTo(event.target.value)} required /></label><button type="submit">Appliquer la période</button><button className="direction-refresh" type="button" disabled={busy} onClick={() => void load()} aria-label="Actualiser"><RefreshCw size={15} className={busy ? 'direction-spin' : ''} /></button></form>
+      <form className="direction-period" onSubmit={(event) => { event.preventDefault(); void load(); }}><CalendarDays size={17} /><label>Du<DateInput min={historyMin} max={today} value={from} onChange={(event) => setFrom(event.target.value)} required /></label><label>Au<DateInput min={historyMin} max={today} value={to} onChange={(event) => setTo(event.target.value)} required /></label><button type="submit">Appliquer la période</button><button className="direction-refresh" type="button" disabled={busy} onClick={() => void load()} aria-label="Actualiser"><RefreshCw size={15} className={busy ? 'direction-spin' : ''} /></button></form>
       {error && <div className="direction-error" role="alert">{error}</div>}
       {busy && <p className="direction-loading" role="status">Actualisation des indicateurs…</p>}
       {data && <>

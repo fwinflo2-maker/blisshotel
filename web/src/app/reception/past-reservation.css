@@ -1,0 +1,49 @@
+/* Formulaire de réservation passée : mêmes styles que dans l’espace direction. */
+.reception-past { margin-top: 12px; display: grid; gap: 12px; }
+.reception-past > .reception-button { justify-self: start; }
+.reception-past .sa-alert { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid; border-radius: 8px; font-size: 11px; }
+.reception-past .sa-alert.is-error { border-color: #f1d2d2; background: #fff8f8; color: #ac4444; }
+.reception-past .sa-alert.is-success { border-color: #d3eadc; background: #f5fbf7; color: #36815a; }
+.reception-past .sa-alert.is-info { border-color: #dbe8f3; background: #f5f9fd; color: #5e7590; }
+.reception-past .sa-loading { min-height: 34px; display: flex; align-items: center; gap: 8px; margin: -8px 0 12px; color: #6f8094; font-size: 10px; font-weight: 700; }
+.reception-past .sa-panel { min-width: 0; padding: 17px; border: 1px solid #e5eaf0; border-radius: 11px; background: #fff; box-shadow: 0 7px 24px rgba(32,57,79,.035); }
+.reception-past .sa-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; color: #5896d0; }
+.reception-past .sa-panel-heading p, .reception-past .sa-role-list > p { margin: 0 0 4px; color: #96a2b1; font-size: 9px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+.reception-past .sa-panel-heading h2 { margin: 0; color: #18324a; font-size: 14px; letter-spacing: -.02em; }
+.reception-past .sa-panel-heading h2 small { margin-left: 5px; color: #8b98a9; font-size: 10px; font-weight: 600; }
+.reception-past .sa-button { min-height: 35px; padding: 0 11px; border: 1px solid #e2e8ee; border-radius: 7px; background: white; color: #63738a; font-size: 9px; font-weight: 800; white-space: nowrap; transition: 150ms ease; }
+.reception-past .sa-button.primary { border-color: #5896d0; background: #5896d0; color: white; }
+.reception-past .sa-button.primary:hover { border-color: #477fae; background: #477fae; }
+.reception-past .sa-button.subtle:hover { border-color: #c5d8e8; background: #f4f8fc; color: #377dbb; }
+.reception-past .sa-help { margin: 12px 0 0; color: #8a97a7; font-size: 9px; line-height: 1.6; }
+.reception-past .sa-panel, .reception-past .sa-metric { transition:border-color 180ms ease,box-shadow 180ms ease,transform 180ms ease; }
+.reception-past .sa-panel:hover { border-color:#dce5ed; box-shadow:0 10px 28px rgba(32,57,79,.055); }
+.reception-past .sa-history-layout { display: grid; gap: 12px; }
+.reception-past .sa-history-intro > p { margin: 0 0 13px; color: #62758a; font-size: 11px; line-height: 1.65; }
+.reception-past .sa-history-warning { display: flex; align-items: flex-start; gap: 9px; padding: 10px 11px; border: 1px solid #dce8f2; border-radius: 8px; background: #f5f9fd; color: #5e7590; font-size: 10px; line-height: 1.6; }
+.reception-past .sa-history-warning svg { flex: 0 0 auto; margin-top: 1px; color: #5896d0; }
+.reception-past .sa-history-form { display: grid; gap: 20px; }
+.reception-past .sa-history-form > section { padding-bottom: 18px; border-bottom: 1px solid #edf0f4; }
+.reception-past .sa-history-section-title { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 14px; color: #5896d0; }
+.reception-past .sa-history-section-title > svg { flex: 0 0 auto; margin-top: 1px; }
+.reception-past .sa-history-section-title h3 { margin: 0; color: #253b52; font-size: 12px; }
+.reception-past .sa-history-section-title p { margin: 4px 0 0; color: #8491a1; font-size: 9px; }
+.reception-past .sa-history-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reception-past .sa-history-fields > label { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: #68788c; font-size: 9px; font-weight: 750; }
+.reception-past .sa-history-fields > label > input, .reception-past .sa-history-fields > label > select { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #e1e7ed; border-radius: 7px; outline: 0; background: #fff; color: #253b52; font: inherit; font-size: 11px; }
+.reception-past .sa-history-fields > label > input:focus, .reception-past .sa-history-fields > label > select:focus { border-color: #78a9d2; box-shadow: 0 0 0 3px rgba(88,150,208,.1); }
+.reception-past .sa-history-wide { grid-column: 1 / -1; }
+.reception-past .sa-history-client-mode { min-width: 0; display: flex; align-items: center; gap: 16px; margin: 0; padding: 8px 10px; border: 1px solid #e1e7ed; border-radius: 7px; color: #53677f; font-size: 10px; }
+.reception-past .sa-history-client-mode legend { padding: 0 4px; color: #68788c; font-size: 9px; font-weight: 750; }
+.reception-past .sa-history-client-mode label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.reception-past .sa-history-client-mode input, .reception-past .sa-history-confirm input { accent-color: #5896d0; }
+.reception-past .sa-history-summary { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; align-items: center; margin-top: 14px; padding: 12px 13px; border: 1px solid #dce8f2; border-radius: 8px; background: #f5f9fd; color: #68788c; font-size: 10px; }
+.reception-past .sa-history-summary strong { color: #18324a; font-size: 15px; }
+.reception-past .sa-history-summary small { grid-column: 1 / -1; color: #8491a1; font-size: 9px; }
+.reception-past .sa-history-confirm { display: flex; align-items: flex-start; gap: 9px; color: #53677f; font-size: 10px; line-height: 1.6; cursor: pointer; }
+.reception-past .sa-history-confirm input { flex: 0 0 auto; margin: 2px 0 0; }
+.reception-past .sa-history-actions { display: flex; justify-content: flex-end; }
+.reception-past .sa-history-actions .sa-button { min-height: 40px; }
+.reception-past .sa-history-actions .sa-button:disabled { opacity: .6; cursor: not-allowed; }
+.reception-past .sa-panel-heading h2 { font-size:16px; font-weight:800; }.sa-panel-heading p,.sa-role-list>p { color:#61758a; font-size:10px; }.sa-table th { color:#52687d; font-size:10px; }.sa-table td { color:#3e556b; font-size:12px; font-weight:600; }.sa-table td strong { color:#19334a; font-size:12px; font-weight:850; }.sa-table td small { color:#596e82; font-size:10px; }.sa-help,.sa-info-box,.sa-feature-note,.sa-diagnostic-copy,.sa-modal-copy { color:#4d6277; font-size:11px; }.sa-role-list button,.sa-permission-group label,.sa-feature-toggle strong,.sa-rate-group-heading { color:#344c61; font-size:11px; }
+@media (max-width: 720px) { .reception-past .sa-history-fields { grid-template-columns: 1fr; } .reception-past .sa-history-wide { grid-column: auto; } }

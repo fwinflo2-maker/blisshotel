@@ -7,6 +7,8 @@ import { db } from '@/server/db';
 import { folioTotals, notifyReceptionStaff } from '@/server/reception';
 import { forUpdateClause } from '@/server/sql-compat';
 
+import { isPriorPayment } from '@/features/reception/prior-payment';
+
 export const instant = false;
 
 const creditSchema = z.object({
@@ -48,7 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!totals.balance.gt(0)) throw new AppError(409, 'Le solde de ce folio est déjà réglé.');
 
       const requestedIds = parsed.data.paymentIds;
-      const credits = await tx.payment.findMany({
+      const credits = (await tx.payment.findMany({
         where: {
           clientId: folio.reservation.clientId,
           folioId: null,
@@ -57,7 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           ...(requestedIds ? { id: { in: requestedIds } } : {}),
         },
         orderBy: { createdAt: 'asc' },
-      });
+      })).filter((payment) => !isPriorPayment(payment));
       if (requestedIds && credits.length !== new Set(requestedIds).size) {
         throw new AppError(400, 'Un ou plusieurs avoirs sont introuvables ou déjà imputés.');
       }

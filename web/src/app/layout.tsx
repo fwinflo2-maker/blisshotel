@@ -3,6 +3,7 @@ import { Manrope } from "next/font/google";
 import NavigationLoader from "@/components/navigation-loader";
 import ImpersonationBanner from "@/components/impersonation-banner";
 import ChatWidget from "@/components/chat-widget";
+import OwnerAssistant from "@/components/owner-assistant";
 import { currentSession } from "@/server/auth";
 import "@/components/navigation-loader.css";
 import "./globals.css";
@@ -26,7 +27,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <ImpersonationBanner />
         {children}
-        {session && <ChatWidget />}
+        {session && (session.user.platformAdmin || session.user.role?.code === "OWNER"
+          ? <OwnerAssistant userId={session.user.id} name={session.user.name} />
+          : <ChatWidget />)}
         <NavigationLoader />
       </body>
     </html>

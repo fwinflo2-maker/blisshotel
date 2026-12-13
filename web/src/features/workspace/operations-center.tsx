@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ProfileLauncher } from '@/components/profile-settings';
@@ -148,7 +149,7 @@ export default function OperationsCenter({ name, roleCode, embedded = false, hid
         <button className={periodPreset === 'week' ? 'is-active' : ''} onClick={() => { const today = localDay(); setFrom(dayShift(today, -6)); setTo(today); setPeriodPreset('week'); }}>7 jours</button>
         <button className={periodPreset === 'month' ? 'is-active' : ''} onClick={() => { const today = localDay(); setFrom(dayShift(today, -29)); setTo(today); setPeriodPreset('month'); }}>30 jours</button>
       </div>
-      <label>Du<input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPeriodPreset('custom'); }} /></label><label>Au<input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPeriodPreset('custom'); }} /></label>
+      <label>Du<DateInput value={from} onChange={(event) => { setFrom(event.target.value); setPeriodPreset('custom'); }} /></label><label>Au<DateInput value={to} onChange={(event) => { setTo(event.target.value); setPeriodPreset('custom'); }} /></label>
     </section>
     {searchData && <section className="ops-search-results"><div className="ops-panel-head"><div><p>RECHERCHE AUTORISéE</p><h2>Résultats</h2></div><button onClick={() => { setQuery(''); setSearchData(null); }}>Fermer</button></div><div className="ops-search-columns">{searchData.rooms.length > 0 && <div><h3>Chambres</h3>{searchData.rooms.map((room) => <a key={room.id} href={room.status === 'OCCUPIED' && roleCode === 'HOTEL_ADMIN' ? '/admin-hotel' : '/reception'}><b>Ch. {room.number}</b><small>{room.floor ? `étage ${room.floor} · ` : ''}{statusLabels[room.status] ?? room.status}{room.currentGuest ? ` · ${room.currentGuest}` : ''}</small></a>)}</div>}{searchData.reservations.length > 0 && <div><h3>Réservations</h3>{searchData.reservations.map((item) => <a key={item.id} href={roleCode === 'HOTEL_ADMIN' ? '/admin-hotel' : '/reception'}><b>{item.reference}</b><small>{item.client ?? 'Nom soumis · permission'} · Ch. {item.room ?? 'à attribuer'} · {statusLabels[item.status] ?? item.status}</small></a>)}</div>}{searchData.clients.length > 0 && <div><h3>Clients</h3>{searchData.clients.map((client) => <a key={client.id} href="/reception"><b>{client.name}</b><small>{[client.email, client.phone].filter(Boolean).join(' · ')}</small></a>)}</div>}{!searchData.rooms.length && !searchData.reservations.length && !searchData.clients.length && <p className="ops-empty">Aucun résultat accessible pour cette recherche.</p>}</div></section>}
     {error && <p className="ops-error" role="alert">{error}</p>}

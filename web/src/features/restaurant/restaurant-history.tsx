@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { FormEvent, useEffect, useState } from 'react';
 import { Activity, ClipboardList, PackageOpen, ReceiptText, Users, Wallet } from 'lucide-react';
 import styles from '../reception-history/reception-history.module.css';
@@ -129,8 +130,8 @@ export default function RestaurantHistory() {
       <ClipboardList size={21} />
     </header>
     <form className={styles.filters} onSubmit={applyFilters}>
-      <label>Du<input type="date" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
-      <label>Au<input type="date" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} /></label>
+      <label>Du<DateInput value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
+      <label>Au<DateInput value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} /></label>
       <label>Personnel<select value={draft.staffId} onChange={(event) => setDraft({ ...draft, staffId: event.target.value })}><option value="">Tout le personnel</option>{(data?.staff ?? []).map((person) => <option key={person.id} value={person.id}>{person.name}{person.active ? '' : ' · compte inactif'}</option>)}</select></label>
       <button type="submit" disabled={busy}>Appliquer les filtres</button>
     </form>

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-input';
 import { FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowLeftRight, BedDouble, Bell, CalendarDays, Check, CircleDollarSign,
@@ -9,6 +10,10 @@ import {
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
 import UserAvatar from '@/components/user-avatar';
+import PriorPaymentForm, { type PriorPaymentInput } from './prior-payment-form';
+import GroupedCommissionForm, { type GroupedCommissionInput } from './grouped-commission-form';
+import FolioCorrectionForm, { type FolioCorrectionInput } from './folio-correction-form';
+import { priorPaymentPrefix } from '@/features/reception/prior-payment';
 import IdScanCapture from '@/components/id-scan-capture';
 import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
@@ -17,6 +22,8 @@ import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTime
 import ShiftReportPrintDialog from '@/features/shift-reports/shift-report-print-dialog';
 import type { ShiftExpenseDraft, ShiftReport, ShiftReportCloseInput } from '@/features/shift-reports/types';
 import './reception.css';
+import './past-reservation.css';
+import HistoricalReservationForm from '@/features/super-admin/historical-reservation-form';
 
 type HotelConfiguration = { id: number; name: string; currency: string; timezone: string; checkInTime: string | null; checkOutTime: string | null; allowCheckoutWithBalance: boolean };
 type Section = 'overview' | 'roomStatus' | 'operations' | 'reservations' | 'stays' | 'clients' | 'folios' | 'restaurantOrders' | 'planning' | 'cash' | 'activity' | 'notifications' | 'profile';
@@ -106,7 +113,10 @@ type Reservation = {
   lateCheckoutDecisionRecorded?: boolean;
   folio: { id: string; billed: string; paid: string; balance: string; invoiceNumber: string | null } | null;
 };
-type LateCheckoutFormState = { decision: 'next_night' | 'fine_agreement'; amount: string; reason: string };
+type LateCheckoutFormState = { decision: 'next_night' | 'extend' | 'fine_agreement'; amount: string; reason: string; checkOutDate: string };
+const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+/** Première date de départ possible pour prolonger : après le départ prévu et après aujourd’hui. */
+const firstExtensionDate = (checkOutDate: string, today: string) => dayAfter(checkOutDate > today ? checkOutDate : today);
 type LateCheckoutInput = { decision: 'next_night' } | { decision: 'fine_agreement'; amount: string; reason: string };
 type Room = {
   id: string;
@@ -302,7 +312,7 @@ function statusLabel(status: string) {
     CHECKED_OUT: 'Terminée',
     AVAILABLE: 'Disponible',
     OCCUPIED: 'Occupée',
-    DIRTY: 'À nettoyer',
+    DIRTY: 'À rendre disponible',
     OUT_OF_SERVICE: 'Hors service',
     OPEN: 'Ouverte',
     CLOSED: 'Clôturée',
@@ -361,6 +371,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
   const [reservationHistory, setReservationHistory] = useState<{ reservation: Reservation; events: ActivityEvent[] } | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
+  const [showPast, setShowPast] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [cashSessions, setCashSessions] = useState<CashSession[]>([]);
   const [selectedFolio, setSelectedFolio] = useState<Folio | null>(null);
@@ -407,7 +418,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   const [lateCheckoutForm, setLateCheckoutForm] = useState<LateCheckoutFormState>({
     decision: 'next_night',
     amount: '',
-    reason: '',
+    reason: '', checkOutDate: '',
   });
   const [reservationEditForm, setReservationEditForm] = useState<ReservationEditForm>({
     roomId: '',
@@ -640,7 +651,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       }
       if (section === 'clients') await loadClients(clientSearch);
       if (section === 'planning') {
-        await Promise.all([loadRooms(planner.from, planner.to), loadOverview()]);
+        await Promise.all([loadRooms(planner.from, planner.to), loadOverview(), loadStays()]);
       }
       if (section === 'cash') await Promise.all([loadCashSessions(), loadOverview(), loadShiftReports(), loadClients()]);
       if (section === 'folios') await Promise.all([loadFolioList(folioFilter), loadOverview()]);
@@ -971,7 +982,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       && reservation.stayType === 'OVERNIGHT'
       && expectedCheckOutAt
       && Date.now() > Date.parse(expectedCheckOutAt)) {
-      setLateCheckoutForm({ decision: 'next_night', amount: '', reason: '' });
+      setLateCheckoutForm({ decision: 'next_night', amount: '', reason: '', checkOutDate: firstExtensionDate(reservation.checkOutDate, overview?.today ?? reservation.checkOutDate) });
       setLateCheckoutTarget(reservation);
       return;
     }
@@ -1003,6 +1014,21 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   async function submitLateCheckout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!lateCheckoutTarget) return;
+    if (lateCheckoutForm.decision === 'extend') {
+      const stay = lateCheckoutTarget;
+      setLateCheckoutTarget(null);
+      let extended = false;
+      await runAction(async () => {
+        await api(`/api/reception/reservations/${stay.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'extend', checkOutDate: lateCheckoutForm.checkOutDate }),
+        });
+        extended = true;
+        await loadNotifications();
+      }, 'Séjour prolongé : la chambre est facturée et le client reste en place. Encaissez le solde.');
+      if (extended && stay.folio) await openFolio(stay);
+      return;
+    }
     const lateCheckout: LateCheckoutInput = lateCheckoutForm.decision === 'next_night'
       ? { decision: 'next_night' }
       : {
@@ -1224,6 +1250,40 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }, 'Acompte client encaissé. Il pourra être imputé sur une facture depuis le folio.');
   }
 
+  async function correctFolio(input: FolioCorrectionInput, excess: number) {
+    if (!selectedFolio) return false;
+    if (!window.confirm(`Corriger le séjour ${selectedFolio.reservation.reference} ?${excess > 0 ? ` ${excess.toLocaleString('fr-FR')} FCFA sortiront de votre caisse.` : ''}`)) return false;
+    let saved = false;
+    await runAction(async () => {
+      await api(`/api/reception/folios/${selectedFolio.id}/correction`, { method: 'POST', body: JSON.stringify(input) });
+      saved = true;
+      await loadCashSessions();
+    }, 'Correction enregistrée. Le folio, la facture et la caisse sont à jour.');
+    return saved;
+  }
+
+  async function payGroupedCommission(input: GroupedCommissionInput) {
+    const total = input.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    if (!window.confirm(`Verser ${formatInputMoney(String(total), configuration.currency)} à ${input.recipientName} pour ${input.items.length} réservation(s) ?`)) return false;
+    let saved = false;
+    await runAction(async () => {
+      await api('/api/reception/commissions', { method: 'POST', body: JSON.stringify(input) });
+      saved = true;
+      await loadCashSessions();
+    }, 'Commission groupée versée et déduite de votre caisse.');
+    return saved;
+  }
+
+  async function collectPriorPayment(input: PriorPaymentInput) {
+    if (!window.confirm(`Encaisser ${formatInputMoney(input.amount, configuration.currency)} de ${input.clientName} pour une réservation antérieure ?`)) return false;
+    let saved = false;
+    await runAction(async () => {
+      await api('/api/reception/prior-payments', { method: 'POST', body: JSON.stringify(input) });
+      saved = true;
+    }, 'Montant encaissé dans votre caisse.');
+    return saved;
+  }
+
   async function openCashSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await runAction(async () => {
@@ -1346,6 +1406,15 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
           {section === 'overview' && <OverviewSection data={overview} rooms={rooms} currency={configuration.currency} timezone={configuration.timezone} navigate={navigate} setFolioFilter={setFolioFilter} openFolio={(folioId) => { setFolioFilter('unpaid'); navigate('folios'); void openFolioFromList(folioId); }} period={statPeriod} setPeriod={(next) => { setStatPeriod(next); }} />}
           {section === 'roomStatus' && <RoomStatusSection board={overview?.roomBoard ?? null} currency={configuration.currency} timezone={configuration.timezone} canReactivate={(overview?.permissions ?? []).includes('stays.checkout')} onReactivate={(reservationId, label) => void reactivateStay(reservationId, label)} />}
           {section === 'operations' && <OperationsCenter name={name} roleCode="RECEPTIONIST" embedded hideRefresh />}
+          {section === 'reservations' && (overview?.permissions ?? []).includes('payments.collect') && <div className="reception-past">
+            <button type="button" className="reception-button" aria-expanded={showPast} onClick={() => setShowPast((value) => !value)}>{showPast ? 'Fermer la réservation passée' : 'Saisir une réservation passée'}</button>
+            {showPast && <HistoricalReservationForm selfService />}
+          </div>}
+          {section === 'reservations' && (overview?.permissions ?? []).includes('payments.collect') && <div className="reception-cash-page">
+            {overview?.cashSession
+              ? <PriorPaymentForm methods={overview.paymentMethods} currency={configuration.currency} submit={collectPriorPayment} />
+              : <div className="reception-panel"><p className="reception-note">Pour encaisser une réservation antérieure, ouvrez d’abord votre caisse.</p><button type="button" className="reception-button primary" onClick={() => navigate('cash')}>Ouvrir ma caisse</button></div>}
+          </div>}
           {section === 'reservations' && <ReservationsSection
             data={reservations}
             clients={clients}
@@ -1436,6 +1505,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
               service={serviceForm}
               setService={setServiceForm}
               addService={addService}
+              correct={(overview?.permissions ?? []).includes('invoices.create') ? correctFolio : null}
               issueInvoice={() => void issueInvoice()}
               printInvoice={() => setInvoicePrintOpen(true)}
               payment={paymentForm}
@@ -1479,6 +1549,26 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             from={planner.from}
             to={planner.to}
             setPlanner={setPlanner}
+            canRelease={overview?.permissions.includes('rooms.release') ?? false}
+            permissions={overview?.permissions ?? []}
+            stays={stays}
+            stayAction={(stay, action) => {
+              if (action === 'folio') void openFolio(stay);
+              else if (action === 'move') beginMove(stay);
+              else if (action === 'occupants') beginReservationEdit(stay, 'occupants');
+              else if (action === 'extend') beginReservationEdit(stay, 'extend');
+              else void reservationAction(stay, 'check-out');
+            }}
+            busy={busy}
+            makeAvailable={(room) => void runAction(async () => {
+              const response = await fetch(`/api/reception/rooms/${encodeURIComponent(room.id)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'make-available' }),
+              });
+              const result = await response.json().catch(() => ({})) as { error?: string };
+              if (!response.ok) throw new Error(result.error ?? 'Impossible de rendre cette chambre disponible.');
+            }, `La chambre ${room.number} est maintenant disponible.`, `Mise à disposition de la chambre ${room.number}…`)}
             search={() => void runAction(() => loadRooms(planner.from, planner.to), 'Planning actualisé.')}
           />}
           {section === 'cash' && <CashSection
@@ -1498,6 +1588,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             handoverNotes={handoverNotes}
             setHandoverNotes={setHandoverNotes}
             paymentMethods={overview?.paymentMethods ?? []}
+            collectPrior={(overview?.permissions ?? []).includes('payments.collect') ? collectPriorPayment : null}
+            payCommission={(overview?.permissions ?? []).includes('payments.collect') ? payGroupedCommission : null}
             open={openCashSession}
             close={(session, report) => void closeCashSession(session, report)}
             viewReport={setSelectedShiftReport}
@@ -1536,6 +1628,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         form={lateCheckoutForm}
         setForm={setLateCheckoutForm}
         currency={configuration.currency}
+        today={overview?.today ?? lateCheckoutTarget.checkOutDate}
+        canExtend={(overview?.permissions ?? []).includes('stays.extend')}
         close={() => setLateCheckoutTarget(null)}
         submit={submitLateCheckout}
       />}
@@ -1599,6 +1693,7 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
   const roomCards = [
     ['Disponibles', data.rooms.available, 'available'],
     ['Occupées', data.rooms.occupied, 'occupied'],
+    ['À rendre disponibles', data.rooms.dirty, 'dirty'],
     ['Réservées aujourd’hui', data.rooms.reserved, 'reserved'],
   ] as const;
   const periodLabels: Record<StatPeriod, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', year: 'Année' };
@@ -1681,9 +1776,12 @@ function receptionActionLabel(action: string) {
     RECEPTION_STAY_CHECK_IN_CORRECTED: 'Arrivée corrigée',
     RECEPTION_STAY_LATE_CHECKOUT: 'Décision de départ tardif enregistrée',
     RECEPTION_STAY_CHECK_OUT: 'Check-out effectué',
+    RECEPTION_ROOM_MAKE_AVAILABLE: 'Chambre rendue disponible',
     RECEPTION_STAY_REACTIVATE: 'Séjour réactivé après check-out',
     RECEPTION_PAYMENT_COLLECT: 'Paiement enregistré',
     RECEPTION_PAYMENT_DIRECT: 'Paiement direct client',
+    RECEPTION_COMMISSION_GROUPED: 'Commission groupée',
+    RECEPTION_FOLIO_CORRECTION: 'Correction de montant',
   };
   return labels[action] ?? 'Opération réception';
 }
@@ -1793,9 +1891,9 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
         </div>}
       </div>}
       <label><span>Type de séjour</span><select value={form.stayType} onChange={(event) => setForm({ ...form, stayType: event.target.value as 'SIESTA' | 'OVERNIGHT', checkInTime: event.target.value === 'SIESTA' ? '' : form.checkInTime, roomId: '', agreedRate: '', rateReason: '', includeBreakfast: false, includeCommission: false, includeReceptionistBonus: false, receptionistBonusReason: '', commissionRecipientName: '', commissionRecipientPhone: '' })}><option value="OVERNIGHT">Nuitée(s)</option><option value="SIESTA">Sieste · durée fixe 3 h 30</option></select></label>
-      <label><span>Date d’arrivée</span><input type="date" min={today ? addDays(today, -7) : undefined} value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>Jusqu’à 7 jours dans le passé pour enregistrer un client déjà arrivé.</small></label>
+      <label><span>Date d’arrivée</span><DateInput min={today ? addDays(today, -7) : undefined} value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>Jusqu’à 7 jours dans le passé pour enregistrer un client déjà arrivé.</small></label>
       {form.stayType === 'OVERNIGHT'
-        ? <label><span>Date de départ</span><input type="date" value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>Arrivée à l’heure souhaitée ; départ à {checkOutTime ?? '12:00'} ({timezone}).</small></label>
+        ? <label><span>Date de départ</span><DateInput value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>Arrivée à l’heure souhaitée ; départ à {checkOutTime ?? '12:00'} ({timezone}).</small></label>
         : <label><span>Heure prévue d’arrivée ({timezone})</span><input type="time" value={form.checkInTime} onChange={(event) => setForm({ ...form, checkInTime: event.target.value, roomId: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required /><small>La durée réelle de 3 h 30 commencera au check-in, selon l’heure du serveur.</small></label>}
       <label><span>Chambre</span><select value={form.roomId} onChange={(event) => {
         const room = rooms.find((item) => item.id === event.target.value);
@@ -1889,7 +1987,8 @@ function ClientsSection({ data, form, setForm, idScan, setIdScan, search, setSea
   </>;
 }
 
-function FolioSection({ data, payerName, setPayerName, currency, timezone, methods, cashOpen, service, setService, addService, issueInvoice, printInvoice, payment, setPayment, collect, allocateCredit, allocatingCredit, openReservations, openCash }: {
+function FolioSection({ data, payerName, setPayerName, currency, timezone, methods, cashOpen, service, setService, addService, issueInvoice, printInvoice, payment, setPayment, collect, allocateCredit, allocatingCredit, openReservations, openCash, correct }: {
+  correct: ((input: FolioCorrectionInput, excess: number) => Promise<boolean>) | null;
   data: Folio | null;
   payerName: string;
   setPayerName: (value: string) => void;
@@ -1958,18 +2057,31 @@ function FolioSection({ data, payerName, setPayerName, currency, timezone, metho
         {data.balance === '0.00' && billedAmount > 0 && <p className="reception-note">Solde réglé{data.invoice ? ` · facture ${data.invoice.number} acquittée` : ''}.</p>}
       </form>
     </div>
+    {correct && <FolioCorrectionForm key={`${data.id}-${data.billed}`} lines={data.lines} nights={data.reservation.stayType === 'SIESTA' ? null : nightsBetween(data.reservation.checkInDate, data.reservation.checkOutDate)} paid={data.paid} invoiced={Boolean(data.invoice)} submit={correct} />}
     <div className="reception-overview-grid">
       {data.status === 'OPEN' && !data.invoice && <form className="reception-panel reception-operation-form" onSubmit={addService}><div className="reception-panel-heading"><div><p>Prestation autorisée</p><h2>Ajouter au folio</h2></div><Plus size={18} /></div><label><span>Libellé</span><input value={service.description} onChange={(event) => setService({ ...service, description: event.target.value })} minLength={2} maxLength={200} required /></label><label><span>Montant ({currency})</span><input type="number" value={service.amount} onChange={(event) => setService({ ...service, amount: event.target.value })} min="0.01" step="0.01" max="99999999.99" required /></label><button className="reception-button primary">Ajouter la prestation</button></form>}
     </div>
   </>;
 }
 
-function PlanningSection({ data, currency, from, to, setPlanner, search }: { data: Room[]; currency: string; from: string; to: string; setPlanner: (value: { from: string; to: string }) => void; search: () => void }) {
+type PlanningStayAction = 'folio' | 'move' | 'occupants' | 'extend' | 'check-out';
+
+function PlanningSection({ data, currency, from, to, setPlanner, search, canRelease, busy, makeAvailable, permissions, stays, stayAction }: { data: Room[]; currency: string; from: string; to: string; setPlanner: (value: { from: string; to: string }) => void; search: () => void; canRelease: boolean; busy: boolean; makeAvailable: (room: Room) => void; permissions: string[]; stays: Reservation[]; stayAction: (stay: Reservation, action: PlanningStayAction) => void }) {
   const days = daysBetween(from, to);
+  const can = (permission: string) => permissions.includes(permission);
+  const stayOptions = (stay: Reservation) => {
+    const options: [PlanningStayAction, string][] = [];
+    if (can('folios.view') && stay.folio) options.push(['folio', 'Ouvrir le folio']);
+    if (can('reservations.update')) options.push(['move', 'Changer de chambre']);
+    if (can('stays.extend')) options.push(['occupants', 'Modifier les occupants']);
+    if (stay.stayType === 'OVERNIGHT' && can('stays.extend')) options.push(['extend', 'Prolonger le séjour']);
+    if (can('stays.checkout')) options.push(['check-out', 'Check-out']);
+    return options;
+  };
   return <>
     <form className="reception-search-row" onSubmit={(event) => { event.preventDefault(); search(); }}>
-      <label><span>Du</span><input type="date" value={from} onChange={(event) => setPlanner({ from: event.target.value, to })} required /></label>
-      <label><span>Au (exclu)</span><input type="date" value={to} onChange={(event) => setPlanner({ from, to: event.target.value })} required /></label>
+      <label><span>Du</span><DateInput value={from} onChange={(event) => setPlanner({ from: event.target.value, to })} required /></label>
+      <label><span>Au (exclu)</span><DateInput value={to} onChange={(event) => setPlanner({ from, to: event.target.value })} required /></label>
       <button className="reception-button primary">Afficher la période</button>
       <span>Réservations persistées · aucun calendrier fictif</span>
     </form>
@@ -1978,7 +2090,14 @@ function PlanningSection({ data, currency, from, to, setPlanner, search }: { dat
       {data.length && days.length ? <div className="reception-planner-wrap"><table className="reception-planner-table">
         <thead><tr><th>Chambre</th>{days.map((day) => <th key={day}><span>{new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(new Date(`${day}T12:00:00`))}</span><strong>{day.slice(8, 10)}/{day.slice(5, 7)}</strong></th>)}</tr></thead>
         <tbody>{data.map((room) => <tr key={room.id}>
-          <th scope="row"><strong>{room.number}</strong><small>{room.category} · {roomAvailabilityLabel(room)}</small>{room.currentGuest && <><small>Client en séjour : {room.currentGuest}</small><span className={`reception-room-debt${room.restaurantBilled > 0 ? ' has-debt' : ''}`}><b>Consommations restaurant</b><small>Imputées : {formatMoney(room.restaurantBilled, currency)}</small><small>Solde du séjour : {formatMoney(room.folioBalance, currency)}</small></span></>}
+          <th scope="row"><strong>{room.number}</strong><small>{room.category} · {roomAvailabilityLabel(room)}</small>{canRelease && !room.currentGuest && room.status !== 'AVAILABLE' && room.status !== 'OUT_OF_SERVICE' && room.technicalStatus === 'OPERATIONAL' && <button type="button" className="reception-button reception-release-room" disabled={busy} onClick={() => makeAvailable(room)}><Check size={12} />Rendre disponible</button>}{room.currentGuest && <><small>Client en séjour : {room.currentGuest}</small>{(() => {
+            const stay = stays.find((item) => item.room?.id === room.id);
+            const options = stay ? stayOptions(stay) : [];
+            return stay && options.length ? <select className="reception-stay-options" aria-label={`Options du séjour en chambre ${room.number}`} value="" disabled={busy} onChange={(event) => { const action = event.target.value as PlanningStayAction; event.target.value = ''; if (action) stayAction(stay, action); }}>
+              <option value="">Options du séjour…</option>
+              {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select> : null;
+          })()}<span className={`reception-room-debt${room.restaurantBilled > 0 ? ' has-debt' : ''}`}><b>Consommations restaurant</b><small>Imputées : {formatMoney(room.restaurantBilled, currency)}</small><small>Solde du séjour : {formatMoney(room.folioBalance, currency)}</small></span></>}
           </th>
           {days.map((day) => {
             const reservation = room.reservations.find((item) => item.checkInDate <= day
@@ -2034,7 +2153,7 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
   return <div className="reception-modal-backdrop" role="presentation"><form className="reception-modal reception-edit-modal" role="dialog" aria-modal="true" aria-labelledby="reception-edit-title" onSubmit={submit}><div className="reception-modal-head"><div><p>{reservation.reference} · {reservation.room ? `chambre ${reservation.room.number}` : 'sans chambre'}</p><h2 id="reception-edit-title">{titles[mode]}</h2></div><button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div>
     {mode === 'update' && <>
       <label><span>Client</span><select value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} required>{!clients.some((item) => item.id === reservation.client.id) && <option value={reservation.client.id}>{reservation.client.name}</option>}{clients.map((client) => <option value={client.id} key={client.id}>{client.name}</option>)}</select></label>
-      <div className="reception-edit-dates"><label><span>Arrivée</span><input type="date" value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value })} required /></label><label><span>Départ</span><input type="date" value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /></label></div>
+      <div className="reception-edit-dates"><label><span>Arrivée</span><DateInput value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value })} required /></label><label><span>Départ</span><DateInput value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /></label></div>
       <label><span>Chambre disponible sur la période</span><select value={form.roomId} onChange={(event) => {
         const room = rooms.find((item) => item.id === event.target.value);
         setForm({ ...form, roomId: event.target.value, agreedRate: room && reservation.stayType === 'OVERNIGHT' ? room.nightlyRateMin : form.agreedRate, rateReason: '' });
@@ -2049,42 +2168,50 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
     </>}
     {(mode === 'update' || mode === 'assign-room') && reservation.stayType === 'OVERNIGHT' && <label><span>Justification du tarif spécial</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required={outsideRateRange} placeholder="À renseigner si le tarif sort de la fourchette" /></label>}
     {mode !== 'extend' && <div className="reception-edit-dates"><label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label><label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label></div>}
-    {mode === 'extend' && <label><span>Nouvelle date de départ</span><input type="date" min={reservation.checkOutDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>L’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.</small></label>}
+    {mode === 'extend' && <label><span>Nouvelle date de départ</span><DateInput min={reservation.checkOutDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>L’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.</small></label>}
     <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(mode === 'assign-room' || mode === 'update') && (!form.roomId || (mode === 'assign-room' && Number(form.agreedRate) <= 0))}>{mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
   </form></div>;
 }
 
-function LateCheckoutDialog({ reservation, form, setForm, currency, close, submit }: {
+function LateCheckoutDialog({ reservation, form, setForm, currency, today, canExtend, close, submit }: {
   reservation: Reservation;
   form: LateCheckoutFormState;
   setForm: (value: LateCheckoutFormState) => void;
   currency: string;
+  today: string;
+  canExtend: boolean;
   close: () => void;
   submit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const nightlyRate = reservation.nightlyRateInput ?? reservation.nightlyRate;
+  const addedNights = Math.max(0, Math.round((Date.parse(form.checkOutDate) - Date.parse(reservation.checkOutDate)) / 86_400_000) || 0);
   return <div className="reception-modal-backdrop" role="presentation">
     <form className="reception-modal reception-edit-modal reception-late-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="late-checkout-title" onSubmit={submit}>
       <div className="reception-modal-head">
         <div><p>{reservation.reference} · {reservation.room ? `chambre ${reservation.room.number}` : 'sans chambre'}</p><h2 id="late-checkout-title">Départ après l’heure prévue</h2></div>
         <button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button>
       </div>
-      <p>Choisissez comment traiter le dépassement. Tout supplément sera ajouté au folio et devra être encaissé avant de terminer le check-out.</p>
+      <p>Choisissez comment traiter le dépassement. Tout supplément sera ajouté au folio et devra être encaissé.</p>
       <div className="reception-late-checkout-options">
         <label className={form.decision === 'next_night' ? 'is-selected' : ''}>
           <input type="radio" name="lateCheckoutDecision" checked={form.decision === 'next_night'} onChange={() => setForm({ ...form, decision: 'next_night' })} />
           <span>Facturer la nuitée suivante<small>{formatMoney(nightlyRate, currency)}</small></span>
         </label>
+        {canExtend && <label className={form.decision === 'extend' ? 'is-selected' : ''}>
+          <input type="radio" name="lateCheckoutDecision" checked={form.decision === 'extend'} onChange={() => setForm({ ...form, decision: 'extend' })} />
+          <span>Prolonger le séjour et facturer la chambre<small>Le client reste en chambre · {formatMoney(nightlyRate, currency)} la nuit</small></span>
+        </label>}
         <label className={form.decision === 'fine_agreement' ? 'is-selected' : ''}>
           <input type="radio" name="lateCheckoutDecision" checked={form.decision === 'fine_agreement'} onChange={() => setForm({ ...form, decision: 'fine_agreement' })} />
           <span>Amende ou entente avec le client<small>Montant libre, justification obligatoire</small></span>
         </label>
       </div>
+      {form.decision === 'extend' && <label><span>Nouvelle date de départ</span><DateInput min={firstExtensionDate(reservation.checkOutDate, today)} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>{addedNights} nuit{addedNights > 1 ? 's' : ''} ajoutée{addedNights > 1 ? 's' : ''} au folio : {formatMoney(String(Number(nightlyRate) * addedNights), currency)}.</small></label>}
       {form.decision === 'fine_agreement' && <>
         <label><span>Montant à ajouter ({currency})</span><input type="number" min="0" max="99999999.99" step="0.01" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} required /><small>Un montant de 0 est autorisé pour une entente sans frais.</small></label>
         <label><span>Justification de l’amende ou de l’entente</span><textarea rows={3} minLength={8} maxLength={500} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} required /></label>
       </>}
-      <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button type="submit" className="reception-button primary">Confirmer et poursuivre</button></div>
+      <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button type="submit" className="reception-button primary">{form.decision === 'extend' ? 'Prolonger et facturer' : 'Confirmer et poursuivre'}</button></div>
     </form>
   </div>;
 }
@@ -2106,6 +2233,8 @@ function CashSection({
   handoverNotes,
   setHandoverNotes,
   paymentMethods,
+  collectPrior,
+  payCommission,
   open,
   close,
   viewReport,
@@ -2128,6 +2257,8 @@ function CashSection({
   handoverNotes: string;
   setHandoverNotes: (value: string) => void;
   paymentMethods: PaymentMethod[];
+  collectPrior: ((input: PriorPaymentInput) => Promise<boolean>) | null;
+  payCommission: ((input: GroupedCommissionInput) => Promise<boolean>) | null;
   open: (event: FormEvent<HTMLFormElement>) => void;
   close: (session: CashSession, report: ShiftReportCloseInput) => void;
   viewReport: (report: ShiftReport) => void;
@@ -2152,10 +2283,12 @@ function CashSection({
   }
 
   return <div className="reception-cash-page">
-    {!current ? <form className="reception-cash-open reception-panel" onSubmit={open}><div><p>Session personnelle</p><h2>Ouvrir ma caisse</h2><small>Une seule session ouverte par réceptionniste et établissement.</small></div><label><span>Fonds initial ({currency})</span><input type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required /></label><button className="reception-button primary">Ouvrir la session</button></form> : <section className="reception-panel reception-cash-current">
+    {!current ? <form className="reception-cash-open reception-panel" onSubmit={open}><div><p>Session personnelle</p><h2>Ouvrir ma caisse</h2><small>Une seule session ouverte par réceptionniste et établissement.</small>{collectPrior && <small>Ouvrez la caisse pour encaisser une réservation antérieure.</small>}</div><label><span>Fonds initial ({currency})</span><input type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required /></label><button className="reception-button primary">Ouvrir la session</button></form> : <section className="reception-panel reception-cash-current">
       <div className="reception-panel-heading"><div><p>Session ouverte depuis {formatDateTime(current.openedAt, timezone)}</p><h2>Votre caisse</h2></div><StatusBadge value="OPEN" /></div>
       <div className="reception-folio-totals"><div><span>Fonds initial</span><strong>{formatMoney(current.openingAmount, currency)}</strong></div><div><span>Espèces disponibles</span><strong>{formatMoney(currentSession ? Number(currentSession.openingAmount) + Number(cashReceived) : Number(current.openingAmount), currency)}</strong></div><div><span>Total des règlements</span><strong>{formatMoney(currentSession?.paymentsByMethod.reduce((sum, method) => sum + Number(method.amount), 0) ?? 0, currency)}</strong></div></div>
       <div className="reception-cash-methods">{currentSession?.paymentsByMethod.map((method) => <div key={method.code}><span>{method.name}</span><strong>{formatMoney(method.amount, currency)}</strong></div>)}</div>
+      {collectPrior && <PriorPaymentForm methods={paymentMethods} currency={currency} submit={collectPrior} />}
+      {payCommission && <GroupedCommissionForm currency={currency} submit={payCommission} />}
       <form className="reception-close-form reception-shift-close-form" onSubmit={(event) => {
         event.preventDefault();
         if (currentSession) close(currentSession, {
@@ -2189,7 +2322,7 @@ function CashSection({
         <button className="reception-button danger" disabled={!currentSession}>Clôturer la caisse et enregistrer le rapport</button>
       </form>
     </section>}
-    <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Session ouverte</p><h2>Transactions de ma caisse</h2></div><CreditCard size={18} /></div>{currentSession && currentSession.transactions.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Date</th><th>Réservation</th><th>Client</th><th>Moyen</th><th>Libellé / réf.</th><th>Montant</th></tr></thead><tbody>{currentSession.transactions.map((payment) => <tr key={payment.id}><td>{formatDateTime(payment.createdAt, timezone)}</td><td>{payment.reservationReference ?? 'Paiement direct'}</td><td>{payment.commissionRecipientName ?? payment.clientName ?? '—'}{payment.description?.startsWith('Commission') && payment.commissionRecipientPhone && <small>{payment.commissionRecipientPhone}</small>}</td><td>{payment.method}</td><td>{payment.description || payment.reference || '—'}</td><td><strong>{formatMoney(payment.amount, currency)}</strong></td></tr>)}</tbody></table></div> : <EmptyState text={currentSession ? 'Aucune transaction sur cette session.' : 'Aucune session ouverte.'} />}<p className="reception-note">Aucune transaction validée ne peut être modifiée ni supprimée ; les corrections passent par une opération autorisée et journalisée.</p></div>
+    <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Session ouverte</p><h2>Transactions de ma caisse</h2></div><CreditCard size={18} /></div>{currentSession && currentSession.transactions.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Date</th><th>Réservation</th><th>Client</th><th>Moyen</th><th>Libellé / réf.</th><th>Montant</th></tr></thead><tbody>{currentSession.transactions.map((payment) => <tr key={payment.id}><td>{formatDateTime(payment.createdAt, timezone)}</td><td>{payment.reservationReference ?? (payment.description?.startsWith(priorPaymentPrefix) ? 'Réservation antérieure' : 'Paiement direct')}</td><td>{payment.commissionRecipientName ?? payment.clientName ?? '—'}{payment.description?.startsWith('Commission') && payment.commissionRecipientPhone && <small>{payment.commissionRecipientPhone}</small>}</td><td>{payment.method}</td><td>{payment.description || payment.reference || '—'}</td><td><strong>{formatMoney(payment.amount, currency)}</strong></td></tr>)}</tbody></table></div> : <EmptyState text={currentSession ? 'Aucune transaction sur cette session.' : 'Aucune session ouverte.'} />}<p className="reception-note">Aucune transaction validée ne peut être modifiée ni supprimée ; les corrections passent par une opération autorisée et journalisée.</p></div>
     <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Historique personnel</p><h2>Rapports de service</h2></div></div>{reports.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Service</th><th>Période</th><th>Réceptionniste</th><th>Clients réservés</th><th>Factures soldées</th><th>Écart de caisse</th><th></th></tr></thead><tbody>{reports.map((report) => { const rooms = [...new Set(report.summary.reservations?.clients.flatMap((client) => client.rooms ?? []) ?? [])]; return <tr key={report.id}><td>{report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}</td><td>{formatDateTime(report.startedAt, timezone)} – {formatDateTime(report.endedAt, timezone)}</td><td>{report.user.name}</td><td>{report.summary.reservations?.clientsCount ?? '—'}<small>{report.summary.reservations ? `${report.summary.reservations.paidClients} payés · ${report.summary.reservations.unpaidClients} non payés` : 'Ancien rapport'}</small>{rooms.length > 0 && <small>Chambres : {rooms.join(', ')}</small>}</td><td>{report.summary.invoicesSettled?.count ?? '—'}</td><td>{formatMoney(report.summary.cash.variance, currency)}</td><td><button className="reception-button" type="button" onClick={() => viewReport(report)}>Voir / PDF</button></td></tr>; })}</tbody></table></div> : <EmptyState text="Aucun rapport de service enregistré." />}</div>
     <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Historique personnel</p><h2>Sessions précédentes</h2></div></div>{sessions.filter((session) => session.status === 'CLOSED').length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Ouverture · date et heure</th><th>Fonds initial</th><th>Espèces théoriques</th><th>Comptées</th><th>Écart</th></tr></thead><tbody>{sessions.filter((session) => session.status === 'CLOSED').map((session) => <tr key={session.id}><td>{formatDateTime(session.openedAt, timezone)}</td><td>{formatMoney(session.openingAmount, currency)}</td><td>{formatMoney(session.expectedCash, currency)}</td><td>{session.countedAmount ? formatMoney(session.countedAmount, currency) : '—'}</td><td className={session.variance && session.variance !== '0.00' ? 'is-variance' : ''}>{session.variance ? formatMoney(session.variance, currency) : formatMoney(0, currency)}</td></tr>)}</tbody></table></div> : <EmptyState text="Aucune session clôturée." />}</div>
   </div>;
@@ -2373,6 +2506,7 @@ function activityLabel(action: string) {
     RECEPTION_STAY_EXTEND: 'Séjour prolongé',
     RECEPTION_STAY_OCCUPANTS_UPDATE: 'Occupants modifiés',
     RECEPTION_ROOM_MOVE: 'Changement de chambre',
+    RECEPTION_ROOM_MAKE_AVAILABLE: 'Chambre rendue disponible',
     RECEPTION_PAYMENT_COLLECT: 'Paiement enregistré',
     RECEPTION_CASH_SESSION_OPEN: 'Caisse ouverte',
     RECEPTION_CASH_SESSION_CLOSE: 'Caisse clôturée',
