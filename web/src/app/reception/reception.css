@@ -468,7 +468,7 @@
 .reception-shell[data-theme="dark"] .reception-inline-client-fields input,
 .reception-shell[data-theme="dark"] .reception-inline-client-fields select,
 .reception-shell[data-theme="dark"] .reception-inline-client-fields textarea,
-.reception-shell[data-theme="dark"] .reception-search-row input[type="date"], .reception-search-row input[placeholder="JJ/MM/AAAA"],
+.reception-shell[data-theme="dark"] .reception-search-row input[type="date"], .reception-shell[data-theme="dark"] .reception-search-row input[placeholder="JJ/MM/AAAA"],
 .reception-shell[data-theme="dark"] .reception-operation-form input,
 .reception-shell[data-theme="dark"] .reception-operation-form select,
 .reception-shell[data-theme="dark"] .reception-cash-open input,
@@ -1000,3 +1000,6 @@
 .reception-room-board-grid ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; align-content: start; }
 .reception-room-board-grid li { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 8px 9px; border: 1px solid #edf0f4; border-radius: 8px; background: #fff; overflow-wrap: anywhere; }
 .reception-shell[data-theme="dark"] .reception-room-board-grid li { background: #202d39; }
+@container (max-width: 760px) {
+  .reception-shell .reception-cards .reception-activity-group th { display: block; width: auto; height: auto; padding: 4px 0; text-align: left; }
+}
