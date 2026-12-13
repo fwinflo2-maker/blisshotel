@@ -282,10 +282,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         };
       }
 
-      if (!['PENDING', 'CONFIRMED'].includes(before.status)) throw new AppError(409, 'Une réservation commencée ou terminée ne peut plus être modifiée.');
-      if (folio?.invoice || folio?.payments.length) {
+      const inHouse = before.status === 'CHECKED_IN';
+      if (!inHouse && !['PENDING', 'CONFIRMED'].includes(before.status)) throw new AppError(409, 'Une réservation terminée ou annulée ne peut plus être modifiée.');
+      // Un client présent a souvent déjà payé : la modification reste permise tant que la facture n’est pas émise.
+      if (folio?.invoice || (!inHouse && folio?.payments.length)) {
         throw new AppError(409, 'Une facture ou un paiement existe. Utilisez la procédure de correction autorisée.');
       }
+      if (inHouse && !(changes.roomId ?? before.roomId)) throw new AppError(400, 'Un client présent doit garder une chambre.');
 
       const stayType = changes.stayType ?? before.stayType;
       if (stayType === 'OVERNIGHT' && !configuration.checkOutTime) {
@@ -327,6 +330,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         throw new AppError(400, 'La période doit durer de 1 à 365 nuits et l’arrivée ne peut pas remonter à plus d’une semaine.');
       }
       if (plannedCheckOutAt <= plannedCheckInAt) throw new AppError(400, 'Les heures configurées produisent une période invalide.');
+      if (inHouse && checkOutDate.getTime() !== before.checkOutDate.getTime() && checkOutDate.toISOString().slice(0, 10) < todayKey) {
+        throw new AppError(400, 'La date de départ d’un client présent ne peut pas être passée.');
+      }
 
       const roomId = changes.roomId ?? before.roomId;
       if (roomId && scope.roleCode === 'HOTEL_ADMIN' && !(await tx.room.findFirst({ where: { id: roomId, assignedHotelAdminId: scope.userId }, select: { id: true } }))) {
@@ -379,11 +385,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         && isRateOutsideRange(nightlyRate.toFixed(2), ratePolicy.minimum, ratePolicy.maximum)) {
         throw new AppError(400, 'Une justification est obligatoire pour un tarif hors de la fourchette autorisée.');
       }
-      const totalAmount = !room
+      const computedTotal = !room
         ? new Prisma.Decimal(0)
         : stayType === 'SIESTA'
           ? nightlyRate
           : nightlyRate.mul(nights).toDecimalPlaces(2);
+      // Client présent : on n’applique que la différence, pour garder les suppléments déjà facturés.
+      const previousBase = before.stayType === 'SIESTA' ? before.nightlyRate : before.nightlyRate.mul(countNights(before.checkInDate, before.checkOutDate)).toDecimalPlaces(2);
+      const stayDifference = computedTotal.sub(previousBase);
+      const totalAmount = inHouse ? before.totalAmount.add(stayDifference) : computedTotal;
+      if (totalAmount.lt(0)) throw new AppError(400, 'Cette modification rendrait le total du séjour négatif.');
       if (totalAmount.gt('99999999.99')) {
         throw new AppError(400, 'Le total du séjour dépasse la limite comptable autorisée en XAF.');
       }
@@ -498,13 +509,39 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             : `Hébergement · ${nights} nuit${nights! > 1 ? 's' : ''}`,
           amount: totalAmount,
         };
-        if (!room) {
+        if (inHouse && accommodationLine) {
+          if (!stayDifference.isZero()) {
+            await tx.folioLine.create({ data: { folioId: folio.id, type: 'ACCOMMODATION', description: 'Modification du séjour', amount: stayDifference, createdBy: scope.userId } });
+          }
+        } else if (!room) {
           if (accommodationLine) await tx.folioLine.delete({ where: { id: accommodationLine.id } });
         } else if (accommodationLine) {
           await tx.folioLine.update({ where: { id: accommodationLine.id }, data: lineData });
         } else {
           await tx.folioLine.create({
             data: { folioId: folio.id, type: 'ACCOMMODATION', ...lineData, createdBy: scope.userId },
+          });
+        }
+      }
+      if (inHouse) {
+        if (folio) {
+          const lines = await tx.folioLine.findMany({ where: { folioId: folio.id }, select: { amount: true } });
+          const billed = lines.reduce((sum, line) => sum.add(line.amount), new Prisma.Decimal(0));
+          const paid = folio.payments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
+          if (billed.lt(paid)) throw new AppError(409, `Le nouveau total (${billed.toFixed(0)} XAF) est inférieur à ce qui est déjà encaissé (${paid.toFixed(0)} XAF).`);
+        }
+        if (before.roomId && roomId && roomId !== before.roomId) {
+          await tx.room.update({ where: { id: before.roomId }, data: { status: 'AVAILABLE', housekeepingStatus: 'CLEAN' } });
+          await tx.room.update({ where: { id: roomId }, data: { status: 'OCCUPIED' } });
+        }
+        if (before.stay) {
+          const stayMoved = checkOutDate.getTime() !== before.checkOutDate.getTime() || stayType !== before.stayType;
+          await tx.stay.update({
+            where: { id: before.stay.id },
+            data: {
+              roomId: roomId!,
+              ...(stayMoved ? { expectedCheckOutAt: stayType === 'SIESTA' && before.stay.checkedInAt ? siestaEndAt(before.stay.checkedInAt) : plannedCheckOutAt } : {}),
+            },
           });
         }
       }

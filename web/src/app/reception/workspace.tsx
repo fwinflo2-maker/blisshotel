@@ -1143,6 +1143,15 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     setEditingReservation({ reservation, mode });
   }
 
+  async function editReservationClient(reservation: Reservation) {
+    setError('');
+    try {
+      beginClientEdit((await api<{ client: Client }>(`/api/reception/clients/${reservation.client.id}`)).client);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Fiche client indisponible.');
+    }
+  }
+
   async function saveReservationEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingReservation) return;
@@ -1483,16 +1492,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
           {section === 'overview' && <OverviewSection data={overview} rooms={rooms} currency={configuration.currency} timezone={configuration.timezone} navigate={navigate} setFolioFilter={setFolioFilter} openFolio={(folioId) => { setFolioFilter('unpaid'); navigate('folios'); void openFolioFromList(folioId); }} period={statPeriod} setPeriod={(next) => { setStatPeriod(next); }} />}
           {section === 'roomStatus' && <RoomStatusSection board={overview?.roomBoard ?? null} currency={configuration.currency} timezone={configuration.timezone} canReactivate={(overview?.permissions ?? []).includes('stays.checkout')} onReactivate={(reservationId, label) => void reactivateStay(reservationId, label)} />}
           {section === 'operations' && <OperationsCenter name={name} roleCode="RECEPTIONIST" embedded hideRefresh />}
-          {section === 'reservations' && (overview?.permissions ?? []).includes('payments.collect') && <div className="reception-past">
-            <button type="button" className="reception-button" aria-expanded={showPast} onClick={() => setShowPast((value) => !value)}>{showPast ? 'Fermer la réservation passée' : 'Saisir une réservation passée'}</button>
-            {showPast && <HistoricalReservationForm selfService />}
-          </div>}
-          {section === 'reservations' && (overview?.permissions ?? []).includes('payments.collect') && <div className="reception-cash-page">
-            {overview?.cashSession
-              ? <PriorPaymentForm methods={overview.paymentMethods} currency={configuration.currency} submit={collectPriorPayment} />
-              : <div className="reception-panel"><p className="reception-note">Pour encaisser une réservation antérieure, ouvrez d’abord votre caisse.</p><button type="button" className="reception-button primary" onClick={() => navigate('cash')}>Ouvrir ma caisse</button></div>}
-          </div>}
           {section === 'reservations' && <ReservationsSection
+            editClient={(item) => void editReservationClient(item)}
             data={reservations}
             clients={clients}
             rooms={roomsForEditor}
@@ -1530,7 +1531,18 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             checkOutTime={configuration.checkOutTime}
             today={overview?.today}
           />}
+          {section === 'reservations' && (overview?.permissions ?? []).includes('payments.collect') && <div className="reception-past">
+            <button type="button" className="reception-button" aria-expanded={showPast} onClick={() => setShowPast((value) => !value)}>{showPast ? 'Fermer la réservation passée' : 'Saisir une réservation passée'}</button>
+            {showPast && <HistoricalReservationForm selfService />}
+          </div>}
+          {section === 'reservations' && (overview?.permissions ?? []).includes('payments.collect') && <div className="reception-cash-page">
+            {overview?.cashSession
+              ? <PriorPaymentForm methods={overview.paymentMethods} currency={configuration.currency} submit={collectPriorPayment} />
+              : <div className="reception-panel"><p className="reception-note">Pour encaisser une réservation antérieure, ouvrez d’abord votre caisse.</p><button type="button" className="reception-button primary" onClick={() => navigate('cash')}>Ouvrir ma caisse</button></div>}
+          </div>}
           {section === 'stays' && <StaysSection
+            modify={(item) => beginReservationEdit(item, 'update')}
+            editClient={(item) => void editReservationClient(item)}
             overview={overview}
             stays={stays}
             permissions={overview?.permissions ?? []}
@@ -1775,7 +1787,6 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
   ] as const;
   const periodLabels: Record<StatPeriod, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', year: 'Année' };
   return <>
-    <BusinessActivityExplorer currency={currency} timezone={timezone} />
     <div className="reception-period-filter" role="group" aria-label="Période des statistiques personnelles">
       <span>Période d’analyse (statistiques personnelles) :</span>
       {(Object.keys(periodLabels) as StatPeriod[]).map((value) => <button key={value} type="button" className={`reception-chip${period === value ? ' is-active' : ''}`} onClick={() => setPeriod(value)}>{periodLabels[value]}</button>)}
@@ -1825,6 +1836,7 @@ function OverviewSection({ data, rooms, currency, timezone, navigate, setFolioFi
       <article className="reception-panel"><div className="reception-panel-heading"><div><p>Activité de l’équipe · 24 h</p><h2>Opérations récentes</h2></div><Users size={18} /></div>{data.teamActivity.length ? <ul className="reception-activity-list">{data.teamActivity.map((item) => <li key={item.id}><span><strong>{item.actor}</strong><small>{receptionActionLabel(item.action)}</small></span><time>{formatDateTime(item.createdAt, timezone)}</time></li>)}</ul> : <p className="reception-note">Aucune activité enregistrée sur les dernières 24 heures.</p>}</article>
     </div>
     {data.paymentMethods.length === 0 && <div className="reception-alert is-info"><CreditCard size={16} />Aucun moyen de paiement n’est activé pour cet établissement. Les encaissements resteront indisponibles jusqu’à sa configuration.</div>}
+    <BusinessActivityExplorer currency={currency} timezone={timezone} />
   </>;
 }
 
@@ -1863,7 +1875,8 @@ function receptionActionLabel(action: string) {
   return labels[action] ?? 'Opération réception';
 }
 
-function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomIds, availabilityError, form, setForm, newClientForm, setNewClientForm, newClientScan, setNewClientScan, createClient, canCreateClient, permissions, search, setSearch, submitSearch, filters, setFilters, create, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move, currency, timezone, checkOutTime, today }: {
+function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, availableRoomIds, availabilityError, form, setForm, newClientForm, setNewClientForm, newClientScan, setNewClientScan, createClient, canCreateClient, permissions, search, setSearch, submitSearch, filters, setFilters, create, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move, currency, timezone, checkOutTime, today }: {
+  editClient: (reservation: Reservation) => void;
   data: Reservation[];
   clients: Client[];
   rooms: Room[];
@@ -1904,6 +1917,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
   const [rateReasonDialogOpen, setRateReasonDialogOpen] = useState(false);
   const [showInlineClientForm, setShowInlineClientForm] = useState(false);
   const reservationFormRef = useRef<HTMLFormElement>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const selectedRoom = roomCatalog.find((room) => room.id === form.roomId);
   const availabilityReady = Boolean(form.checkInDate && (form.stayType === 'SIESTA'
     ? form.checkInTime
@@ -1947,7 +1961,8 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
     setForm({ ...form, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' });
   }
   return <>
-    {permissions.includes('reservations.create') && (
+    {permissions.includes('reservations.create') && <button type="button" className={`reception-button reception-new-resa${showCreateForm ? '' : ' primary'}`} aria-expanded={showCreateForm} onClick={() => setShowCreateForm((shown) => !shown)}>{showCreateForm ? <X size={15} /> : <Plus size={15} />}{showCreateForm ? 'Masquer le formulaire' : 'Nouvelle réservation'}</button>}
+    {permissions.includes('reservations.create') && showCreateForm && (
     <form ref={reservationFormRef} className="reception-form-grid" onSubmit={submitReservation}>
       <div className="reception-form-title"><div><p>Nouvelle réservation</p><h2>Créer un séjour</h2></div></div>
       <label><span>Client</span><select value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} required><option value="">Choisir un client</option>{clients.map((client) => <option value={client.id} key={client.id}>{client.name}{client.phone ? ` · ${client.phone}` : ''}</option>)}</select>{clients.length === 0 && <small>Aucun client enregistré. Créez sa fiche ci-dessous.</small>}</label>
@@ -2013,29 +2028,103 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
       <span>{data.length} réservation(s) affichée(s)</span>
     </form>
 
-    <div className="reception-panel reception-table-panel">
-      <div className="reception-panel-heading"><div><p>Réservations et séjours</p><h2>Suivi des clients</h2></div></div>
-      {data.length ? <div className="reception-table-wrap"><table className="reception-table">
-        <thead><tr><th>Référence / client / créateur</th><th>Dates / chambre</th><th>Statut</th><th>Facturé / encaissé / dû</th><th>Actions</th></tr></thead>
-        <tbody>{data.map((reservation) => <tr key={reservation.id}>
-          <td><strong>{reservation.reference}</strong><small>{reservation.client.name}{reservation.client.phone ? ` · ${reservation.client.phone}` : ''}</small><small>{reservation.stayType === 'SIESTA' ? 'Sieste · durée fixe 3 h 30' : 'Nuitée'}</small>{reservation.rateReason && <small>Tarif spécial : {reservation.rateReason}</small>}<small>Créée par {reservation.createdByName ?? '—'} · {formatDateTime(reservation.createdAt, timezone)}</small></td>
-          <td>{formatDate(reservation.checkInDate)} – {formatDate(reservation.checkOutDate)}<small>{reservation.room ? `Ch. ${reservation.room.number} · ${reservation.room.category}` : 'Chambre à attribuer'}</small>{reservation.stay?.checkedInAt && <small>Arrivée réelle : {formatDateTime(reservation.stay.checkedInAt, timezone)}{reservation.stay.checkInRecordedAt && reservation.stay.checkInRecordedAt !== reservation.stay.checkedInAt ? ` · saisie ${formatDateTime(reservation.stay.checkInRecordedAt, timezone)}` : ''}</small>}{reservation.stay?.expectedCheckOutAt && <small>Fin prévue : {formatDateTime(reservation.stay.expectedCheckOutAt, timezone)}</small>}</td>
-          <td><StatusBadge value={reservation.status} /></td>
-          <td><strong>{formatMoney(reservation.folio?.billed ?? reservation.totalAmount, currency)}</strong><small>Encaissé {formatMoney(reservation.folio?.paid ?? '0', currency)} · Dû {formatMoney(reservation.folio?.balance ?? reservation.totalAmount, currency)}</small></td>
-          <td><div className="reception-row-actions">
-            {reservation.folio && can('folios.view') && <button className="reception-button" onClick={() => openFolio(reservation)}>Folio</button>}
-            {reservation.status === 'CHECKED_IN' && can('reservations.update') && <button className="reception-button" onClick={() => move(reservation)}>Changer ch.</button>}
-            {!reservation.room && ['PENDING', 'CONFIRMED'].includes(reservation.status) && can('reservations.update') && <button className="reception-button primary" onClick={() => assignRoom(reservation)}>Attribuer ch.</button>}
-            {['PENDING', 'CONFIRMED'].includes(reservation.status) && can('reservations.update') && <button className="reception-button" onClick={() => edit(reservation)}>Modifier</button>}
-            {reservation.status === 'PENDING' && <>{can('reservations.confirm') && <button className="reception-button" onClick={() => confirm(reservation)}>Confirmer</button>}{can('reservations.cancel') && <button className="reception-button danger" onClick={() => cancel(reservation)}>Annuler</button>}</>}
-            {reservation.status === 'CONFIRMED' && <>{can('stays.checkin') && reservation.room && <button className="reception-button primary" onClick={() => checkIn(reservation)}>Check-in</button>}{can('reservations.cancel') && <button className="reception-button danger" onClick={() => cancel(reservation)}>Annuler</button>}</>}
-            {reservation.status === 'CHECKED_IN' && <>{can('stays.extend') && <button className="reception-button" onClick={() => occupants(reservation)}>Occupants</button>}{reservation.stayType === 'OVERNIGHT' && can('stays.extend') && <button className="reception-button" onClick={() => extend(reservation)}>Prolonger</button>}{can('stays.checkout') && <button className="reception-button primary" onClick={() => checkOut(reservation)}>Check-out</button>}</>}
-            <button className="reception-button" onClick={() => history(reservation)}>Historique</button>
-          </div></td>
-        </tr>)}</tbody>
-      </table></div> : <EmptyState text="Aucune réservation ne correspond à la recherche." />}
-    </div>
+    <ReservationList editClient={editClient} data={data} unfiltered={!search && !filters.status && filters.period === 'all'} currency={currency} timezone={timezone} today={today} can={can} confirm={confirm} cancel={cancel} checkIn={checkIn} checkOut={checkOut} edit={edit} assignRoom={assignRoom} extend={extend} occupants={occupants} openFolio={openFolio} history={history} move={move} />
   </>;
+}
+
+const RESERVATION_PAGE = 15;
+const reservationGroups: { id: string; title: string; statuses: string[]; openByDefault: boolean }[] = [
+  { id: 'inhouse', title: 'En séjour', statuses: ['CHECKED_IN'], openByDefault: true },
+  { id: 'arrivals', title: 'À accueillir', statuses: ['PENDING', 'CONFIRMED'], openByDefault: true },
+  { id: 'done', title: 'Séjours terminés', statuses: ['CHECKED_OUT'], openByDefault: false },
+  { id: 'cancelled', title: 'Annulées', statuses: ['CANCELLED'], openByDefault: false },
+];
+
+type ReservationAction = (reservation: Reservation) => void;
+
+function ReservationList({ editClient, data, unfiltered, currency, timezone, today, can, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move }: {
+  editClient: ReservationAction; data: Reservation[]; unfiltered: boolean; currency: string; timezone: string; today?: string; can: (permission: string) => boolean;
+  confirm: ReservationAction; cancel: ReservationAction; checkIn: ReservationAction; checkOut: ReservationAction; edit: ReservationAction; assignRoom: ReservationAction;
+  extend: ReservationAction; occupants: ReservationAction; openFolio: ReservationAction; history: ReservationAction; move: ReservationAction;
+}) {
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const groups = reservationGroups.map((group) => {
+    const items = data.filter((reservation) => group.statuses.includes(reservation.status));
+    if (group.id === 'inhouse') items.sort((a, b) => a.checkOutDate.localeCompare(b.checkOutDate));
+    if (group.id === 'arrivals') items.sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
+    return { ...group, items };
+  }).filter((group) => group.items.length);
+
+  if (!data.length) return <div className="reception-panel"><EmptyState text="Aucune réservation ne correspond à la recherche." /></div>;
+
+  function actions(reservation: Reservation) {
+    const waiting = ['PENDING', 'CONFIRMED'].includes(reservation.status);
+    const present = reservation.status === 'CHECKED_IN';
+    const list: { label: string; run: ReservationAction; show: boolean; danger?: boolean }[] = [
+      { label: 'Check-out', run: checkOut, show: present && can('stays.checkout') },
+      { label: 'Attribuer ch.', run: assignRoom, show: waiting && !reservation.room && can('reservations.update') },
+      { label: 'Confirmer', run: confirm, show: reservation.status === 'PENDING' && can('reservations.confirm') },
+      { label: 'Check-in', run: checkIn, show: reservation.status === 'CONFIRMED' && Boolean(reservation.room) && can('stays.checkin') },
+      { label: 'Folio', run: openFolio, show: Boolean(reservation.folio) && can('folios.view') },
+      { label: 'Prolonger', run: extend, show: present && reservation.stayType === 'OVERNIGHT' && can('stays.extend') },
+      { label: 'Changer ch.', run: move, show: present && can('reservations.update') },
+      { label: 'Occupants', run: occupants, show: present && can('stays.extend') },
+      { label: 'Modifier', run: edit, show: (waiting || present) && can('reservations.update') },
+      { label: 'Fiche client', run: editClient, show: !['CANCELLED'].includes(reservation.status) && can('clients.update') },
+      { label: 'Historique', run: history, show: true },
+      { label: 'Annuler', run: cancel, show: waiting && can('reservations.cancel'), danger: true },
+    ];
+    return list.filter((action) => action.show);
+  }
+
+  return <div className="reception-resa">
+    {groups.map((group) => {
+      const open = toggled[group.id] ?? (group.openByDefault || !unfiltered || groups.length === 1);
+      const limit = limits[group.id] ?? RESERVATION_PAGE;
+      return <section key={group.id} className="reception-panel reception-resa-group">
+        <button type="button" className="reception-resa-group-head" aria-expanded={open} onClick={() => setToggled((current) => ({ ...current, [group.id]: !open }))}>
+          <h2>{group.title}</h2><b>{group.items.length}</b><span>{open ? 'Replier' : 'Afficher'}</span>
+        </button>
+        {open && <ul>
+          {group.items.slice(0, limit).map((reservation) => {
+            const available = actions(reservation);
+            const main = available[0];
+            const isExpanded = expanded === reservation.id;
+            const due = Number(reservation.folio?.balance ?? reservation.totalAmount);
+            const cancelled = reservation.status === 'CANCELLED';
+            const leavesToday = reservation.status === 'CHECKED_IN' && Boolean(today) && reservation.checkOutDate.slice(0, 10) <= today!;
+            return <li key={reservation.id} className={`reception-resa-row${isExpanded ? ' is-expanded' : ''}`}>
+              <div className={`reception-resa-room${reservation.room ? '' : ' is-empty'}`}><small>Ch.</small><strong>{reservation.room?.number ?? '—'}</strong></div>
+              <div className="reception-resa-client"><strong>{reservation.client.name}</strong><small>{reservation.client.phone ?? reservation.reference}{reservation.stayType === 'SIESTA' ? ' · Sieste' : ''}</small></div>
+              <div className="reception-resa-dates"><span>{formatDate(reservation.checkInDate)} → {formatDate(reservation.checkOutDate)}</span>{leavesToday && <em>Départ à traiter</em>}</div>
+              <div className="reception-resa-amount">{cancelled ? <small>—</small> : due > 0 ? <><strong className="is-due">{formatMoney(due, currency)}</strong><small>à payer</small></> : <><strong>{formatMoney(reservation.folio?.billed ?? reservation.totalAmount, currency)}</strong><small>soldé</small></>}</div>
+              <div className="reception-resa-status"><StatusBadge value={reservation.status} /></div>
+              <div className="reception-resa-actions">
+                {main && <button type="button" className="reception-button primary" onClick={() => main.run(reservation)}>{main.label}</button>}
+                <button type="button" className="reception-button" aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : reservation.id)}>{isExpanded ? 'Fermer' : 'Options'}</button>
+              </div>
+              {isExpanded && <div className="reception-resa-detail">
+                <dl>
+                  <div><dt>Référence</dt><dd>{reservation.reference}</dd></div>
+                  <div><dt>Chambre</dt><dd>{reservation.room ? `${reservation.room.number} · ${reservation.room.category}` : 'À attribuer'}</dd></div>
+                  <div><dt>Séjour</dt><dd>{reservation.stayType === 'SIESTA' ? 'Sieste · durée fixe 3 h 30' : 'Nuitée'}</dd></div>
+                  <div><dt>Facturé / encaissé / dû</dt><dd>{formatMoney(reservation.folio?.billed ?? reservation.totalAmount, currency)} / {formatMoney(reservation.folio?.paid ?? '0', currency)} / {formatMoney(due, currency)}</dd></div>
+                  <div><dt>Créée par</dt><dd>{reservation.createdByName ?? '—'} · {formatDateTime(reservation.createdAt, timezone)}</dd></div>
+                  {reservation.stay?.checkedInAt && <div><dt>Arrivée réelle</dt><dd>{formatDateTime(reservation.stay.checkedInAt, timezone)}{reservation.stay.checkInRecordedAt && reservation.stay.checkInRecordedAt !== reservation.stay.checkedInAt ? ` · saisie ${formatDateTime(reservation.stay.checkInRecordedAt, timezone)}` : ''}</dd></div>}
+                  {reservation.stay?.expectedCheckOutAt && <div><dt>Fin prévue</dt><dd>{formatDateTime(reservation.stay.expectedCheckOutAt, timezone)}</dd></div>}
+                  {reservation.rateReason && <div><dt>Tarif spécial</dt><dd>{reservation.rateReason}</dd></div>}
+                </dl>
+                <div className="reception-row-actions">{available.slice(1).map((action) => <button key={action.label} type="button" className={`reception-button${action.danger ? ' danger' : ''}`} onClick={() => action.run(reservation)}>{action.label}</button>)}</div>
+              </div>}
+            </li>;
+          })}
+        </ul>}
+        {open && group.items.length > limit && <button type="button" className="reception-link-button reception-resa-more" onClick={() => setLimits((current) => ({ ...current, [group.id]: limit + RESERVATION_PAGE }))}>Afficher plus ({group.items.length - limit} restant(s))</button>}
+      </section>;
+    })}
+  </div>;
 }
 
 function ClientsSection({ data, form, setForm, idScan, setIdScan, search, setSearch, submitSearch, create, openDetail, edit, canEdit, canCreate, timezone }: {
@@ -2557,7 +2646,9 @@ function FolioListSection({ data, filter, setFilter, open, openingId, currency, 
   </div>;
 }
 
-function StaysSection({ overview, stays, permissions, currency, timezone, checkOut, extend, occupants, move, openFolio, refresh, navigate }: {
+function StaysSection({ modify, editClient, overview, stays, permissions, currency, timezone, checkOut, extend, occupants, move, openFolio, refresh, navigate }: {
+  modify: (item: Reservation) => void;
+  editClient: (item: Reservation) => void;
   overview: Overview | null;
   stays: Reservation[];
   permissions: string[];
@@ -2584,7 +2675,7 @@ function StaysSection({ overview, stays, permissions, currency, timezone, checkO
     </div>
     <div className="reception-panel reception-table-panel">
       <div className="reception-panel-heading"><div><p>Clients actuellement hébergés</p><h2>Séjours en cours · {stays.length}</h2></div><Users size={18} /></div>
-      {stays.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Client / réservation</th><th>Chambre</th><th>Arrivée réelle</th><th>Fin prévue</th><th>Solde</th><th>Actions</th></tr></thead><tbody>{stays.map((item) => <tr key={item.id}><td><strong>{item.client.name}</strong><small>{item.reference} · {item.stayType === 'SIESTA' ? 'Sieste' : 'Nuitée'}</small><small>Séjour créé par {item.createdByName ?? '—'}</small></td><td>{item.room ? <>Ch. {item.room.number}<small>{item.room.category}</small></> : 'À attribuer'}</td><td>{item.stay?.checkedInAt ? formatDateTime(item.stay.checkedInAt, timezone) : '—'}</td><td>{item.stay?.expectedCheckOutAt ? formatDateTime(item.stay.expectedCheckOutAt, timezone) : formatDate(item.checkOutDate)}</td><td><strong>{formatMoney(item.folio?.balance ?? '0', currency)}</strong></td><td><div className="reception-row-actions">{can('folios.view') && <button className="reception-button" onClick={() => openFolio(item)}>Folio</button>}{can('reservations.update') && <button className="reception-button" onClick={() => move(item)}>Changer ch.</button>}{can('stays.extend') && <button className="reception-button" onClick={() => occupants(item)}>Occupants</button>}{item.stayType === 'OVERNIGHT' && can('stays.extend') && <button className="reception-button" onClick={() => extend(item)}>Prolonger</button>}{can('stays.checkout') && <button className="reception-button primary" onClick={() => checkOut(item)}>Check-out</button>}</div></td></tr>)}</tbody></table></div> : <EmptyState text="Aucun client hébergé actuellement." />}
+      {stays.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Client / réservation</th><th>Chambre</th><th>Arrivée réelle</th><th>Fin prévue</th><th>Solde</th><th>Actions</th></tr></thead><tbody>{stays.map((item) => <tr key={item.id}><td><strong>{item.client.name}</strong><small>{item.reference} · {item.stayType === 'SIESTA' ? 'Sieste' : 'Nuitée'}</small><small>Séjour créé par {item.createdByName ?? '—'}</small></td><td>{item.room ? <>Ch. {item.room.number}<small>{item.room.category}</small></> : 'À attribuer'}</td><td>{item.stay?.checkedInAt ? formatDateTime(item.stay.checkedInAt, timezone) : '—'}</td><td>{item.stay?.expectedCheckOutAt ? formatDateTime(item.stay.expectedCheckOutAt, timezone) : formatDate(item.checkOutDate)}</td><td><strong>{formatMoney(item.folio?.balance ?? '0', currency)}</strong></td><td><div className="reception-row-actions">{can('reservations.update') && <button className="reception-button" onClick={() => modify(item)}>Modifier</button>}{can('clients.update') && <button className="reception-button" onClick={() => editClient(item)}>Fiche client</button>}{can('folios.view') && <button className="reception-button" onClick={() => openFolio(item)}>Folio</button>}{can('reservations.update') && <button className="reception-button" onClick={() => move(item)}>Changer ch.</button>}{can('stays.extend') && <button className="reception-button" onClick={() => occupants(item)}>Occupants</button>}{item.stayType === 'OVERNIGHT' && can('stays.extend') && <button className="reception-button" onClick={() => extend(item)}>Prolonger</button>}{can('stays.checkout') && <button className="reception-button primary" onClick={() => checkOut(item)}>Check-out</button>}</div></td></tr>)}</tbody></table></div> : <EmptyState text="Aucun client hébergé actuellement." />}
     </div>
   </>;
 }

@@ -913,3 +913,60 @@
 .reception-folio-correction > summary strong, .reception-folio-correction > summary small { display: block; }
 .reception-folio-correction > summary small { margin-top: 3px; color: #718096; font-size: 10px; }
 .reception-folio-correction > form { margin-top: 12px; }
+
+/* Liste des réservations : groupée, une ligne par client, sans défilement horizontal. */
+.reception-new-resa { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 13px; }
+.reception-resa { container-type: inline-size; display: grid; gap: 11px; }
+.reception-shell .reception-resa-group { padding: 0; overflow: hidden; }
+.reception-resa-group-head { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 16px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.reception-resa-group-head h2 { margin: 0; color: #18324a; font-size: 14px; }
+.reception-resa-group-head b { min-width: 24px; padding: 2px 8px; border-radius: 999px; background: #eaf3fb; color: #2f6fa5; font-size: 11px; text-align: center; }
+.reception-resa-group-head span { margin-left: auto; color: #6f8094; font-size: 11px; font-weight: 700; }
+.reception-resa-group ul { margin: 0; padding: 0; list-style: none; }
+.reception-resa-row { display: grid; grid-template-columns: 52px minmax(130px, 1.4fr) minmax(120px, 1fr) minmax(90px, .7fr) auto auto; align-items: center; gap: 6px 12px; padding: 10px 16px; border-top: 1px solid #edf0f4; }
+.reception-resa-row:hover, .reception-resa-row.is-expanded { background: #f8fbfe; }
+.reception-resa-room { display: grid; place-items: center; min-height: 40px; border-radius: 9px; background: #eaf3fb; color: #2f6fa5; }
+.reception-resa-room.is-empty { background: #fdf3e2; color: #9a6b27; }
+.reception-resa-room small { font-size: 8px; font-weight: 800; text-transform: uppercase; }
+.reception-resa-room strong { font-size: 14px; }
+.reception-resa-client, .reception-resa-amount, .reception-resa-dates { min-width: 0; }
+.reception-resa-client strong, .reception-resa-client small, .reception-resa-amount strong, .reception-resa-amount small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reception-resa-client strong { color: #18324a; font-size: 13px; }
+.reception-resa-row small { color: #7b8a9c; font-size: 11px; }
+.reception-resa-dates { color: #455b70; font-size: 11px; }
+.reception-resa-dates em { display: block; color: #b4541f; font-size: 10px; font-style: normal; font-weight: 800; }
+.reception-resa-amount strong { color: #243a52; font-size: 12px; }
+.reception-resa-amount strong.is-due { color: #b4541f; }
+.reception-resa-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.reception-resa-detail { grid-column: 1 / -1; padding-top: 10px; border-top: 1px dashed #e1e7ed; }
+.reception-resa-detail dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 9px 16px; margin: 0 0 11px; }
+.reception-resa-detail dt { color: #96a2b1; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.reception-resa-detail dd { margin: 2px 0 0; color: #30475e; font-size: 11px; overflow-wrap: anywhere; }
+.reception-resa-detail .reception-row-actions { flex-wrap: wrap; }
+.reception-resa-more { display: block; width: 100%; padding: 11px; border-top: 1px solid #edf0f4; }
+@container (max-width: 720px) {
+  .reception-resa-row { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .reception-resa-status { grid-column: 3; grid-row: 1; justify-self: end; }
+  .reception-resa-dates { grid-column: 2; grid-row: 2; }
+  .reception-resa-amount { grid-column: 3; grid-row: 2; text-align: right; }
+  .reception-resa-actions { grid-column: 1 / -1; }
+  .reception-resa-actions .reception-button { flex: 1; min-height: 40px; }
+}
+.reception-shell[data-theme="dark"] .reception-resa-group-head h2, .reception-shell[data-theme="dark"] .reception-resa-client strong, .reception-shell[data-theme="dark"] .reception-resa-amount strong { color: #e8eef5; }
+.reception-shell[data-theme="dark"] .reception-resa-amount strong.is-due, .reception-shell[data-theme="dark"] .reception-resa-dates em { color: #f0a46b; }
+.reception-shell[data-theme="dark"] .reception-resa-dates, .reception-shell[data-theme="dark"] .reception-resa-detail dd { color: #c3cfdc; }
+.reception-shell[data-theme="dark"] .reception-resa-row { border-color: #344657; }
+.reception-shell[data-theme="dark"] .reception-resa-row:hover, .reception-shell[data-theme="dark"] .reception-resa-row.is-expanded { background: #213243; }
+.reception-shell[data-theme="dark"] .reception-resa-room, .reception-shell[data-theme="dark"] .reception-resa-group-head b { background: #24394d; color: #9cc8ee; }
+
+/* Tableau de bord : indicateurs compacts et listes longues contenues. */
+.reception-shell .reception-metrics { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.reception-shell .reception-metrics .reception-metric { min-height: 104px; }
+.reception-room-board-grid ul, .reception-activity-list, .reception-queue-columns > div { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+
+/* En-tête : la recherche passe à la ligne avant de faire déborder la page. */
+@media (max-width: 760px) {
+  .reception-shell .reception-topbar { flex-wrap: wrap; row-gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+  .reception-shell .reception-global-search { order: 4; width: 100%; max-width: none; flex-basis: 100%; }
+}
+.reception-table .reception-row-actions { flex-wrap: wrap; min-width: 220px; }
