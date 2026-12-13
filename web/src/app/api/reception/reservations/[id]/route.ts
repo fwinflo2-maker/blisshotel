@@ -6,7 +6,9 @@ import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { countNights, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { Prisma } from '@prisma/client';
-import { nightlyRatePolicy } from '@/features/reception/domain';
+import { isRateOutsideRange, nightlyRatePolicy, REFERRAL_COMMISSION_XAF, siestaEndAt } from '@/features/reception/domain';
+import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
+import { breakfastDaysFor, breakfastUnitPrice, commissionKey, findBreakfastLine, parseCommissionDescription } from '@/server/reservation-edit';
 import { convertToXaf } from '@/server/currency';
 import { forUpdateClause } from '@/server/sql-compat';
 
@@ -22,6 +24,16 @@ const updateSchema = z.object({
   rateReason: z.string().trim().max(500).optional(),
   adults: z.number().int().min(1).max(2147483647).optional(),
   children: z.number().int().min(0).max(2147483647).optional(),
+  stayType: z.enum(['SIESTA', 'OVERNIGHT']).optional(),
+  checkInTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  includeBreakfast: z.boolean().optional(),
+  breakfastDays: z.number().int().min(1).max(365).optional(),
+  breakfastName: z.string().trim().min(2).max(160).optional(),
+  includeCommission: z.boolean().optional(),
+  commissionRecipientName: z.string().trim().min(2).max(70).optional(),
+  commissionRecipientPhone: z.string().trim().min(6).max(25).optional(),
+  includeReceptionistBonus: z.boolean().optional(),
+  receptionistBonusReason: z.string().trim().max(500).optional(),
 }).refine((value) => value.action === 'extend'
   ? Boolean(value.checkOutDate) && !value.roomId && !value.clientId && !value.checkInDate && value.adults === undefined && value.children === undefined
   : value.action === 'occupants'
@@ -29,6 +41,44 @@ const updateSchema = z.object({
     : value.action === 'move'
       ? Boolean(value.roomId) && !value.clientId && !value.checkInDate && !value.checkOutDate && value.adults === undefined && value.children === undefined
   : Boolean(value.roomId || value.clientId || value.checkInDate || value.checkOutDate || value.agreedRate || value.adults !== undefined || value.children !== undefined));
+
+// Valeurs d'enregistrement d'une réservation, pour préremplir le formulaire de modification.
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const scope = await authorizedScope('reservations.update');
+    const { id } = await params;
+    const configuration = await hotelConfiguration();
+    const reservation = await db.reservation.findUnique({ where: { id }, include: { folio: { select: { id: true } } } });
+    if (!reservation) throw new AppError(404, 'Réservation introuvable.');
+    if (scope.roleCode === 'HOTEL_ADMIN' && (!reservation.roomId || !(await db.room.findFirst({ where: { id: reservation.roomId, assignedHotelAdminId: scope.userId }, select: { id: true } })))) {
+      throw new AppError(404, 'Réservation introuvable dans votre périmètre de chambres.');
+    }
+    const breakfast = reservation.folio ? await findBreakfastLine(db, id, reservation.folio.id) : null;
+    const commission = await db.payment.findFirst({ where: { idempotencyKey: commissionKey(id) }, select: { description: true } });
+    const rate = reservation.inputNightlyRate && (reservation.inputCurrency ?? 'XAF') === configuration.currency
+      ? reservation.inputNightlyRate
+      : configuration.currency === 'XAF' ? reservation.nightlyRate : null;
+    return NextResponse.json({
+      details: {
+        stayType: reservation.stayType,
+        checkInTime: reservation.stayType === 'SIESTA' && reservation.plannedCheckInAt
+          ? new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: configuration.timezone }).format(reservation.plannedCheckInAt)
+          : '',
+        agreedRate: rate && rate.gt(0) ? rate.toFixed(2) : '',
+        rateReason: reservation.rateReason ?? '',
+        includeBreakfast: Boolean(breakfast),
+        breakfastDays: breakfast ? await breakfastDaysFor(db, breakfast.amount, reservation.checkInDate, reservation.checkOutDate) : 1,
+        breakfastName: breakfast?.description ?? 'Petit-déjeuner',
+        commission: commission ? parseCommissionDescription(commission.description) : null,
+        includeReceptionistBonus: reservation.receptionistBonusEligible,
+        receptionistBonusReason: reservation.receptionistBonusReason ?? '',
+      },
+    });
+  } catch (error) {
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
+    throw error;
+  }
+}
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -233,31 +283,39 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
 
       if (!['PENDING', 'CONFIRMED'].includes(before.status)) throw new AppError(409, 'Une réservation commencée ou terminée ne peut plus être modifiée.');
-      if (before.stayType === 'SIESTA' && (changes.checkInDate || changes.checkOutDate || changes.clientId)) {
-        throw new AppError(409, 'La modification de l’horaire d’une sieste n’est pas disponible après sa création.');
-      }
-      if (before.stayType === 'OVERNIGHT' && !configuration.checkOutTime) {
-        throw new AppError(409, 'L’heure conventionnelle de départ doit d’abord être configurée.');
-      }
       if (folio?.invoice || folio?.payments.length) {
         throw new AppError(409, 'Une facture ou un paiement existe. Utilisez la procédure de correction autorisée.');
       }
 
+      const stayType = changes.stayType ?? before.stayType;
+      if (stayType === 'OVERNIGHT' && !configuration.checkOutTime) {
+        throw new AppError(409, 'L’heure conventionnelle de départ doit d’abord être configurée.');
+      }
       const checkInDate = changes.checkInDate ? parseDateOnly(changes.checkInDate) : before.checkInDate;
-      const checkOutDate = changes.checkOutDate ? parseDateOnly(changes.checkOutDate) : before.checkOutDate;
+      let checkOutDate = changes.checkOutDate ? parseDateOnly(changes.checkOutDate) : before.checkOutDate;
+      let plannedCheckInAt: Date;
+      let plannedCheckOutAt: Date;
+      if (stayType === 'SIESTA') {
+        const day = checkInDate.toISOString().slice(0, 10);
+        if (changes.checkInTime) {
+          plannedCheckInAt = parseHotelDateTime(`${day}T${changes.checkInTime}`, configuration.timezone);
+          plannedCheckOutAt = siestaEndAt(plannedCheckInAt);
+        } else if (before.stayType === 'SIESTA' && day === before.checkInDate.toISOString().slice(0, 10)) {
+          plannedCheckInAt = before.plannedCheckInAt!;
+          plannedCheckOutAt = before.plannedCheckOutAt!;
+        } else {
+          throw new AppError(400, 'L’heure d’arrivée est obligatoire pour une sieste.');
+        }
+        const endDay = hotelDateKey(plannedCheckOutAt, configuration.timezone);
+        checkOutDate = parseDateOnly(endDay === day ? new Date(Date.parse(`${day}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10) : endDay);
+        if (day !== before.checkInDate.toISOString().slice(0, 10) && day < hotelDateKey(new Date(), configuration.timezone)) {
+          throw new AppError(400, 'Une sieste ne peut pas être réservée dans le passé.');
+        }
+      } else {
+        plannedCheckInAt = parseHotelDateTime(`${checkInDate.toISOString().slice(0, 10)}T${configuration.checkOutTime}`, configuration.timezone);
+        plannedCheckOutAt = parseHotelDateTime(`${checkOutDate.toISOString().slice(0, 10)}T${configuration.checkOutTime}`, configuration.timezone);
+      }
       const nights = countNights(checkInDate, checkOutDate);
-      const plannedCheckInAt = before.stayType === 'SIESTA'
-        ? before.plannedCheckInAt!
-        : parseHotelDateTime(
-          `${checkInDate.toISOString().slice(0, 10)}T${configuration.checkOutTime}`,
-          configuration.timezone,
-        );
-      const plannedCheckOutAt = before.stayType === 'SIESTA'
-        ? before.plannedCheckOutAt!
-        : parseHotelDateTime(
-          `${checkOutDate.toISOString().slice(0, 10)}T${configuration.checkOutTime}`,
-          configuration.timezone,
-        );
       const checkInKey = checkInDate.toISOString().slice(0, 10);
       const beforeCheckInKey = before.checkInDate.toISOString().slice(0, 10);
       const todayKey = hotelDateKey(new Date(), configuration.timezone);
@@ -265,25 +323,27 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       // si la date d'arrivée est réellement déplacée (les anciens séjours restent modifiables).
       const earliestCheckIn = new Date(Date.parse(`${todayKey}T00:00:00.000Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
       const checkInMovedTooFar = checkInKey !== beforeCheckInKey && checkInKey < earliestCheckIn;
-      if ((before.stayType === 'OVERNIGHT' && (!nights || nights > 365)) || checkInMovedTooFar) {
+      if ((stayType === 'OVERNIGHT' && (!nights || nights > 365)) || checkInMovedTooFar) {
         throw new AppError(400, 'La période doit durer de 1 à 365 nuits et l’arrivée ne peut pas remonter à plus d’une semaine.');
       }
       if (plannedCheckOutAt <= plannedCheckInAt) throw new AppError(400, 'Les heures configurées produisent une période invalide.');
 
       const roomId = changes.roomId ?? before.roomId;
-      if (!roomId) throw new AppError(409, 'Attribuez une chambre avant de modifier les détails du séjour.');
-      if (scope.roleCode === 'HOTEL_ADMIN' && !(await tx.room.findFirst({ where: { id: roomId, assignedHotelAdminId: scope.userId }, select: { id: true } }))) {
+      if (roomId && scope.roleCode === 'HOTEL_ADMIN' && !(await tx.room.findFirst({ where: { id: roomId, assignedHotelAdminId: scope.userId }, select: { id: true } }))) {
         throw new AppError(404, 'Chambre introuvable dans votre périmètre.');
       }
-      const room = await lockAndCheckRoom(tx, roomId, checkInDate, checkOutDate, {
+      const room = roomId ? await lockAndCheckRoom(tx, roomId, checkInDate, checkOutDate, {
         excludeReservationId: id,
         plannedCheckInAt,
         plannedCheckOutAt,
-      });
+      }) : null;
       const adults = changes.adults ?? before.adults;
       const children = changes.children ?? before.children;
-      if (room.category.capacity !== null && adults + children > room.category.capacity) {
+      if (room && room.category.capacity !== null && adults + children > room.category.capacity) {
         throw new AppError(400, 'Le nombre d\u2019occupants dépasse la capacité de la chambre.');
+      }
+      if (!room && (changes.agreedRate || changes.includeBreakfast || changes.includeCommission)) {
+        throw new AppError(400, 'Attribuez une chambre pour saisir un tarif, un petit-déjeuner ou une commission.');
       }
 
       if (changes.clientId) {
@@ -291,33 +351,121 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (!client) throw new AppError(404, 'Client introuvable.');
       }
 
-      const nightlyRate = convertedAgreedRate
-        ? convertedAgreedRate
-        : roomId === before.roomId
-          ? before.nightlyRate
-          : room.nightlyRateMin ?? room.category.nightlyRate;
-      if (!nightlyRate.gt(0)) throw new AppError(400, 'Le tarif convenu doit être supérieur à zéro.');
-      const ratePolicy = nightlyRatePolicy(
+      const nightlyRate = !room
+        ? new Prisma.Decimal(0)
+        : convertedAgreedRate
+          ? convertedAgreedRate
+          : roomId === before.roomId && stayType === before.stayType
+            ? before.nightlyRate
+            : stayType === 'SIESTA'
+              ? room.siestaRateMin ?? room.category.siestaRate ?? new Prisma.Decimal(0)
+              : room.nightlyRateMin ?? room.category.nightlyRate;
+      if (room && !nightlyRate.gt(0)) throw new AppError(400, 'Le tarif convenu doit être supérieur à zéro.');
+      const rateChanged = roomId !== before.roomId || stayType !== before.stayType || !nightlyRate.equals(before.nightlyRate);
+      if (room && stayType === 'SIESTA' && rateChanged) {
+        const minimum = room.siestaRateMin ?? room.category.siestaRate;
+        const maximum = room.siestaRateMax ?? minimum;
+        if (!minimum) throw new AppError(409, 'Aucun tarif de sieste n’est configuré pour cette chambre.');
+        if (nightlyRate.lt(minimum) || (maximum && nightlyRate.gt(maximum))) {
+          throw new AppError(400, 'Le tarif de sieste est hors de la fourchette autorisée pour cette chambre.');
+        }
+      }
+      const ratePolicy = room ? nightlyRatePolicy(
         (room.nightlyRateMin ?? room.category.nightlyRate).toFixed(2),
         (room.nightlyRateMax ?? room.category.nightlyRate).toFixed(2),
-      );
-      const outsideRange = before.stayType === 'OVERNIGHT'
-        && (nightlyRate.lt(ratePolicy.minimum) || nightlyRate.gt(ratePolicy.maximum));
+      ) : null;
       const rateReason = changes.rateReason === undefined ? before.rateReason : changes.rateReason || null;
-      if (outsideRange && !rateReason) {
+      if (stayType === 'OVERNIGHT' && ratePolicy && !rateReason
+        && isRateOutsideRange(nightlyRate.toFixed(2), ratePolicy.minimum, ratePolicy.maximum)) {
         throw new AppError(400, 'Une justification est obligatoire pour un tarif hors de la fourchette autorisée.');
       }
-      const totalAmount = before.stayType === 'SIESTA'
-        ? nightlyRate
-        : nightlyRate.mul(nights).toDecimalPlaces(2);
+      const totalAmount = !room
+        ? new Prisma.Decimal(0)
+        : stayType === 'SIESTA'
+          ? nightlyRate
+          : nightlyRate.mul(nights).toDecimalPlaces(2);
       if (totalAmount.gt('99999999.99')) {
         throw new AppError(400, 'Le total du séjour dépasse la limite comptable autorisée en XAF.');
       }
+
+      // Bonus logement : mêmes règles qu'à la création.
+      let bonus: { receptionistBonusEligible: boolean; receptionistBonusReason: string | null } | null = null;
+      if (changes.includeReceptionistBonus !== undefined) {
+        const entitlement = room && stayType === 'OVERNIGHT' && ratePolicy
+          ? receptionistBonusEntitlement(nightlyRate, ratePolicy.maximum)
+          : new Prisma.Decimal(0);
+        const reason = changes.receptionistBonusReason?.trim() || null;
+        if (entitlement.gt(0) && !changes.includeReceptionistBonus && !reason) {
+          throw new AppError(400, 'Indiquez le motif de la dérogation si le bonus réceptionniste n’est pas versé.');
+        }
+        bonus = {
+          receptionistBonusEligible: entitlement.isZero() || changes.includeReceptionistBonus,
+          receptionistBonusReason: entitlement.gt(0) && !changes.includeReceptionistBonus ? reason : null,
+        };
+      }
+
+      // Commission apporteur : une fois sortie de caisse, seuls le nom et le téléphone sont corrigeables.
+      const commission = await tx.payment.findFirst({ where: { idempotencyKey: commissionKey(id) } });
+      if (commission && changes.includeCommission === false) {
+        throw new AppError(409, 'La commission a déjà été sortie de la caisse ; elle ne peut pas être retirée ici.');
+      }
+      const commissionLabel = () => `Commission réservation ${before.reference} · Bénéficiaire: ${changes.commissionRecipientName} · Tél: ${changes.commissionRecipientPhone}`;
+      if (changes.includeCommission) {
+        if (!changes.commissionRecipientName || !changes.commissionRecipientPhone) {
+          throw new AppError(400, 'Indiquez le nom et le téléphone de la personne qui a apporté le client.');
+        }
+        if (commission) {
+          await tx.payment.update({ where: { id: commission.id }, data: { description: commissionLabel() } });
+        } else {
+          if (stayType !== 'OVERNIGHT') throw new AppError(400, 'La commission est disponible uniquement avec une chambre en nuitée.');
+          const cashMethod = await tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } });
+          const cashSession = await tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } });
+          if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour débiter la commission.');
+          await tx.payment.create({ data: {
+            cashSessionId: cashSession.id,
+            paymentMethodId: cashMethod.id,
+            receivedBy: scope.userId,
+            idempotencyKey: commissionKey(id),
+            amount: new Prisma.Decimal(REFERRAL_COMMISSION_XAF).neg(),
+            description: commissionLabel(),
+            reference: before.reference,
+          } });
+        }
+      }
+
+      // Petit-déjeuner : la ligne existante est lue avant que le journal ne soit réécrit.
+      const breakfast = folio ? await findBreakfastLine(tx, id, folio.id) : null;
+      let breakfastAmount = breakfast?.amount ?? new Prisma.Decimal(0);
+      if (breakfast && (!room || stayType !== 'OVERNIGHT' || changes.includeBreakfast === false)) {
+        await tx.folioLine.delete({ where: { id: breakfast.id } });
+        breakfastAmount = new Prisma.Decimal(0);
+      } else if (folio && room && stayType === 'OVERNIGHT' && changes.includeBreakfast) {
+        const days = changes.breakfastDays ?? nights!;
+        if (days > nights!) throw new AppError(400, 'Le nombre de jours de petit-déjeuner ne peut pas dépasser le nombre de nuits du séjour.');
+        const description = changes.breakfastName ?? breakfast?.description ?? 'Petit-déjeuner';
+        const sameDays = breakfast && days === await breakfastDaysFor(tx, breakfast.amount, before.checkInDate, before.checkOutDate);
+        breakfastAmount = sameDays ? breakfast.amount : new Prisma.Decimal(await breakfastUnitPrice(tx)).mul(days);
+        if (breakfast) {
+          await tx.folioLine.update({ where: { id: breakfast.id }, data: { description, amount: breakfastAmount } });
+        } else {
+          await tx.folioLine.create({ data: { folioId: folio.id, type: 'SERVICE', description, amount: breakfastAmount, createdBy: scope.userId } });
+        }
+        if (!sameDays) {
+          const restaurantUsers = await tx.user.findMany({ where: { active: true, role: { code: { in: ['BAR_SERVER'] } } }, select: { id: true } });
+          if (restaurantUsers.length) {
+            await tx.notification.createMany({
+              data: restaurantUsers.map((user) => ({ userId: user.id, message: `${description} × ${days} jour${days > 1 ? 's' : ''} pour la chambre ${room.number} (réservation ${before.reference} modifiée).` })),
+            });
+          }
+        }
+      }
+
       const updated = await tx.reservation.update({
         where: { id },
         data: {
           roomId,
           clientId: changes.clientId,
+          stayType,
           checkInDate,
           checkOutDate,
           plannedCheckInAt,
@@ -327,10 +475,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           nightlyRate,
           ...(changes.agreedRate
             ? { inputNightlyRate: new Prisma.Decimal(changes.agreedRate), inputCurrency: configuration.currency }
-            : roomId !== before.roomId
+            : rateChanged
               ? { inputNightlyRate: nightlyRate, inputCurrency: 'XAF' }
               : {}),
           rateReason,
+          ...(bonus ?? {}),
           totalAmount,
         },
         include: {
@@ -344,12 +493,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           select: { id: true },
         });
         const lineData = {
-          description: before.stayType === 'SIESTA'
+          description: stayType === 'SIESTA'
             ? 'Sieste · 3 h 30'
-            : `Hébergement · ${nights} nuit${nights > 1 ? 's' : ''}`,
+            : `Hébergement · ${nights} nuit${nights! > 1 ? 's' : ''}`,
           amount: totalAmount,
         };
-        if (accommodationLine) {
+        if (!room) {
+          if (accommodationLine) await tx.folioLine.delete({ where: { id: accommodationLine.id } });
+        } else if (accommodationLine) {
           await tx.folioLine.update({ where: { id: accommodationLine.id }, data: lineData });
         } else {
           await tx.folioLine.create({
@@ -378,6 +529,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
               totalAmount: updated.totalAmount.toFixed(2),
               nightlyRate: updated.nightlyRate.toFixed(2),
             },
+            breakfastAmount: breakfastAmount.toFixed(2),
           },
         },
       });

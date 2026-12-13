@@ -190,6 +190,33 @@ type ReservationEditForm = {
   rateReason: string;
   adults: number;
   children: number;
+  stayType: 'SIESTA' | 'OVERNIGHT';
+  checkInTime: string;
+  includeBreakfast: boolean;
+  breakfastDays: number;
+  breakfastName: string;
+  includeCommission: boolean;
+  commissionPaid: boolean;
+  commissionRecipientName: string;
+  commissionRecipientPhone: string;
+  includeReceptionistBonus: boolean;
+  receptionistBonusReason: string;
+};
+type ReservationEditDetails = Pick<ReservationEditForm, 'stayType' | 'checkInTime' | 'agreedRate' | 'rateReason' | 'includeBreakfast' | 'breakfastDays' | 'breakfastName' | 'includeReceptionistBonus' | 'receptionistBonusReason'> & {
+  commission: { name: string; phone: string } | null;
+};
+const blankRegistrationFields = {
+  stayType: 'OVERNIGHT' as const,
+  checkInTime: '',
+  includeBreakfast: false,
+  breakfastDays: 1,
+  breakfastName: 'Petit-déjeuner',
+  includeCommission: false,
+  commissionPaid: false,
+  commissionRecipientName: '',
+  commissionRecipientPhone: '',
+  includeReceptionistBonus: false,
+  receptionistBonusReason: '',
 };
 
 const navigation: { id: Section; label: string; icon: typeof BedDouble }[] = [
@@ -429,6 +456,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     rateReason: '',
     adults: 1,
     children: 0,
+    ...blankRegistrationFields,
   });
   const [openingAmount, setOpeningAmount] = useState('0.00');
   const [countedAmount, setCountedAmount] = useState('');
@@ -1071,8 +1099,23 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     }, 'Commande marquée comme lue.');
   }
 
-  function beginReservationEdit(reservation: Reservation, mode: EditingReservation['mode']) {
+  async function beginReservationEdit(reservation: Reservation, mode: EditingReservation['mode']) {
+    let details: ReservationEditDetails | null = null;
+    setError('');
+    if (mode === 'update') {
+      setBusy(true);
+      setBusyMessage('Ouverture de la réservation…');
+      try {
+        details = (await api<{ details: ReservationEditDetails }>(`/api/reception/reservations/${reservation.id}`)).details;
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Réservation indisponible.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
     setReservationEditForm({
+      ...blankRegistrationFields,
       roomId: reservation.room?.id ?? '',
       clientId: reservation.client.id,
       checkInDate: reservation.checkInDate,
@@ -1081,8 +1124,22 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       rateReason: reservation.rateReason ?? '',
       adults: reservation.adults,
       children: reservation.children,
+      ...(details ? {
+        stayType: details.stayType,
+        checkInTime: details.checkInTime,
+        agreedRate: details.agreedRate,
+        rateReason: details.rateReason,
+        includeBreakfast: details.includeBreakfast,
+        breakfastDays: details.breakfastDays,
+        breakfastName: details.breakfastName,
+        includeCommission: Boolean(details.commission),
+        commissionPaid: Boolean(details.commission),
+        commissionRecipientName: details.commission?.name ?? '',
+        commissionRecipientPhone: details.commission?.phone ?? '',
+        includeReceptionistBonus: details.includeReceptionistBonus,
+        receptionistBonusReason: details.receptionistBonusReason,
+      } : {}),
     });
-    setError('');
     setEditingReservation({ reservation, mode });
   }
 
@@ -1107,14 +1164,34 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       : mode === 'update'
         ? {
           action: mode,
-          roomId: reservationEditForm.roomId,
           clientId: reservationEditForm.clientId,
+          stayType: reservationEditForm.stayType,
           checkInDate: reservationEditForm.checkInDate,
-          checkOutDate: reservationEditForm.checkOutDate,
+          ...(reservationEditForm.stayType === 'OVERNIGHT'
+            ? { checkOutDate: reservationEditForm.checkOutDate }
+            : { checkInTime: reservationEditForm.checkInTime }),
           adults: reservationEditForm.adults,
           children: reservationEditForm.children,
-          ...(reservationEditForm.agreedRate ? { agreedRate: reservationEditForm.agreedRate } : {}),
           rateReason: reservationEditForm.rateReason,
+          ...(reservationEditForm.roomId ? {
+            roomId: reservationEditForm.roomId,
+            ...(reservationEditForm.agreedRate ? { agreedRate: reservationEditForm.agreedRate } : {}),
+            ...(reservationEditForm.stayType === 'OVERNIGHT' ? {
+              includeBreakfast: reservationEditForm.includeBreakfast,
+              ...(reservationEditForm.includeBreakfast ? {
+                breakfastDays: Math.min(Math.max(reservationEditForm.breakfastDays, 1), Math.max(nightsBetween(reservationEditForm.checkInDate, reservationEditForm.checkOutDate), 1)),
+                breakfastName: reservationEditForm.breakfastName,
+              } : {}),
+              includeReceptionistBonus: reservationEditForm.includeReceptionistBonus,
+              receptionistBonusReason: reservationEditForm.receptionistBonusReason,
+            } : {}),
+          } : {}),
+          ...(!reservationEditForm.commissionPaid ? { includeCommission: Boolean(reservationEditForm.includeCommission && reservationEditForm.roomId && reservationEditForm.stayType === 'OVERNIGHT') } : {}),
+          ...(reservationEditForm.includeCommission && reservationEditForm.commissionRecipientName.trim().length >= 2 && reservationEditForm.commissionRecipientPhone.trim().length >= 6 && (reservationEditForm.commissionPaid || (reservationEditForm.roomId && reservationEditForm.stayType === 'OVERNIGHT')) ? {
+            includeCommission: true,
+            commissionRecipientName: reservationEditForm.commissionRecipientName,
+            commissionRecipientPhone: reservationEditForm.commissionRecipientPhone,
+          } : {}),
         }
         : mode === 'extend'
           ? { action: mode, checkOutDate: reservationEditForm.checkOutDate }
@@ -1949,7 +2026,7 @@ function ReservationsSection({ data, clients, rooms, roomCatalog, availableRoomI
             {reservation.folio && can('folios.view') && <button className="reception-button" onClick={() => openFolio(reservation)}>Folio</button>}
             {reservation.status === 'CHECKED_IN' && can('reservations.update') && <button className="reception-button" onClick={() => move(reservation)}>Changer ch.</button>}
             {!reservation.room && ['PENDING', 'CONFIRMED'].includes(reservation.status) && can('reservations.update') && <button className="reception-button primary" onClick={() => assignRoom(reservation)}>Attribuer ch.</button>}
-            {reservation.room && reservation.stayType === 'OVERNIGHT' && ['PENDING', 'CONFIRMED'].includes(reservation.status) && can('reservations.update') && <button className="reception-button" onClick={() => edit(reservation)}>Modifier</button>}
+            {['PENDING', 'CONFIRMED'].includes(reservation.status) && can('reservations.update') && <button className="reception-button" onClick={() => edit(reservation)}>Modifier</button>}
             {reservation.status === 'PENDING' && <>{can('reservations.confirm') && <button className="reception-button" onClick={() => confirm(reservation)}>Confirmer</button>}{can('reservations.cancel') && <button className="reception-button danger" onClick={() => cancel(reservation)}>Annuler</button>}</>}
             {reservation.status === 'CONFIRMED' && <>{can('stays.checkin') && reservation.room && <button className="reception-button primary" onClick={() => checkIn(reservation)}>Check-in</button>}{can('reservations.cancel') && <button className="reception-button danger" onClick={() => cancel(reservation)}>Annuler</button>}</>}
             {reservation.status === 'CHECKED_IN' && <>{can('stays.extend') && <button className="reception-button" onClick={() => occupants(reservation)}>Occupants</button>}{reservation.stayType === 'OVERNIGHT' && can('stays.extend') && <button className="reception-button" onClick={() => extend(reservation)}>Prolonger</button>}{can('stays.checkout') && <button className="reception-button primary" onClick={() => checkOut(reservation)}>Check-out</button>}</>}
@@ -2143,21 +2220,42 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
     || room.reservations.some((item) => item.id !== reservation.id && dateRangesOverlap(item.checkInDate, item.checkOutDate, periodFrom, periodTo)),
   ).map((room) => room.id));
   const roomOptionState = (room: Room) => unavailableRoomIds.has(room.id) && room.id !== reservation.room?.id ? ' · indisponible' : '';
+  const stayType = mode === 'update' ? form.stayType : reservation.stayType;
   const outsideRateRange = Boolean(
     (mode === 'update' || mode === 'assign-room')
-    && reservation.stayType === 'OVERNIGHT'
+    && stayType === 'OVERNIGHT'
     && selectedRoom
     && form.agreedRate
     && isRateOutsideRange(form.agreedRate, selectedRoom.nightlyRateMin, selectedRoom.nightlyRateMax),
   );
+  const editNights = Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1);
+  const bonusAmount = mode === 'update' && stayType === 'OVERNIGHT' && selectedRoom
+    ? receptionistBonusEntitlement(form.agreedRate, selectedRoom.nightlyRateMax)
+    : 0;
   return <div className="reception-modal-backdrop" role="presentation"><form className="reception-modal reception-edit-modal" role="dialog" aria-modal="true" aria-labelledby="reception-edit-title" onSubmit={submit}><div className="reception-modal-head"><div><p>{reservation.reference} · {reservation.room ? `chambre ${reservation.room.number}` : 'sans chambre'}</p><h2 id="reception-edit-title">{titles[mode]}</h2></div><button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div>
     {mode === 'update' && <>
-      <label><span>Client</span><select value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} required>{!clients.some((item) => item.id === reservation.client.id) && <option value={reservation.client.id}>{reservation.client.name}</option>}{clients.map((client) => <option value={client.id} key={client.id}>{client.name}</option>)}</select></label>
-      <div className="reception-edit-dates"><label><span>Arrivée</span><DateInput value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value })} required /></label><label><span>Départ</span><DateInput value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /></label></div>
-      <label><span>Chambre disponible sur la période</span><select value={form.roomId} onChange={(event) => {
+      <label><span>Client</span><select value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} required>{!clients.some((item) => item.id === reservation.client.id) && <option value={reservation.client.id}>{reservation.client.name}</option>}{clients.map((client) => <option value={client.id} key={client.id}>{client.name}{client.phone ? ` · ${client.phone}` : ''}</option>)}</select></label>
+      <label><span>Type de séjour</span><select value={form.stayType} onChange={(event) => setForm({ ...form, stayType: event.target.value as 'SIESTA' | 'OVERNIGHT', agreedRate: selectedRoom ? (event.target.value === 'OVERNIGHT' ? selectedRoom.nightlyRateMin : (selectedRoom.siestaRateMin ?? '')) : '', rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })}><option value="OVERNIGHT">Nuitée(s)</option><option value="SIESTA">Sieste · durée fixe 3 h 30</option></select></label>
+      <div className="reception-edit-dates"><label><span>Date d’arrivée</span><DateInput value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value })} required /></label>{stayType === 'OVERNIGHT'
+        ? <label><span>Date de départ</span><DateInput value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /></label>
+        : <label><span>Heure prévue d’arrivée</span><input type="time" value={form.checkInTime} onChange={(event) => setForm({ ...form, checkInTime: event.target.value })} required /></label>}</div>
+      <label><span>Chambre</span><select value={form.roomId} onChange={(event) => {
         const room = rooms.find((item) => item.id === event.target.value);
-        setForm({ ...form, roomId: event.target.value, agreedRate: room && reservation.stayType === 'OVERNIGHT' ? room.nightlyRateMin : form.agreedRate, rateReason: '' });
-      }} required><option value="">Choisir une chambre</option>{reservation.room && !rooms.some((room) => room.id === reservation.room!.id) && <option value={reservation.room.id}>Chambre {reservation.room.number} · sélection actuelle</option>}{rooms.map((room) => <option value={room.id} key={room.id} disabled={unavailableRoomIds.has(room.id) && room.id !== reservation.room?.id}>{room.number} · {room.category}{roomOptionState(room)}</option>)}</select>{!roomAvailable && <small>La chambre actuelle n’est pas validée comme disponible pour les nouvelles dates.</small>}</label>
+        setForm({ ...form, roomId: event.target.value, agreedRate: room ? (stayType === 'OVERNIGHT' ? room.nightlyRateMin : (room.siestaRateMin ?? '')) : '', rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' });
+      }} required={Boolean(reservation.room)}><option value="">{reservation.room ? 'Choisir une chambre' : 'Attribuer plus tard'}</option>{reservation.room && !rooms.some((room) => room.id === reservation.room!.id) && <option value={reservation.room.id}>Chambre {reservation.room.number} · sélection actuelle</option>}{rooms.map((room) => <option value={room.id} key={room.id} disabled={unavailableRoomIds.has(room.id) && room.id !== reservation.room?.id}>{room.number} · {room.category}{roomOptionState(room)}</option>)}</select>{Boolean(form.roomId) && !roomAvailable && <small>La chambre actuelle n’est pas validée comme disponible pour les nouvelles dates.</small>}</label>
+      {form.roomId && <label><span>{stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value })} />{stayType === 'OVERNIGHT' && selectedRoom && <small>Tarif chambre : {roomNightlyRateLabel(selectedRoom, currency)}</small>}</label>}
+      {form.roomId && stayType === 'OVERNIGHT' && <>
+        <label className="reception-checkbox"><input type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? editNights : form.breakfastDays })} /><span>Associer le petit-déjeuner à la chambre</span></label>
+        {form.includeBreakfast && <><label><span>Nombre de jours de petit-déjeuner</span><select value={Math.min(form.breakfastDays, editNights)} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: editNights }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''}</option>)}</select></label><label><span>Nom du petit-déjeuner</span><input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required minLength={2} maxLength={160} /></label></>}
+      </>}
+      {(form.commissionPaid || (form.roomId && stayType === 'OVERNIGHT')) && <>
+        <label className="reception-checkbox"><input type="checkbox" checked={form.includeCommission} disabled={form.commissionPaid} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>{form.commissionPaid ? 'Commission déjà versée depuis la caisse' : `Verser la commission depuis la caisse (${formatInputMoney(Number(REFERRAL_COMMISSION_XAF), currency)})`}</span></label>
+        {form.includeCommission && <><label><span>Nom de la personne qui a apporté le client</span><input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required={!form.commissionPaid} minLength={2} maxLength={70} /></label><label><span>Téléphone de cette personne</span><input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required={!form.commissionPaid} minLength={6} maxLength={25} /></label></>}
+      </>}
+      {bonusAmount > 0 && <>
+        <label className="reception-checkbox"><input type="checkbox" checked={form.includeReceptionistBonus} onChange={(event) => setForm({ ...form, includeReceptionistBonus: event.target.checked, receptionistBonusReason: event.target.checked ? '' : form.receptionistBonusReason })} /><span>Accorder le bonus logement au réceptionniste ({formatInputMoney(String(bonusAmount), currency)})</span></label>
+        {!form.includeReceptionistBonus && <label><span>Motif de la dérogation au bonus</span><input type="text" maxLength={500} value={form.receptionistBonusReason} onChange={(event) => setForm({ ...form, receptionistBonusReason: event.target.value })} required /></label>}
+      </>}
     </>}
     {mode === 'assign-room' && <>
       <label><span>Chambre disponible</span><select value={form.roomId} onChange={(event) => {
@@ -2166,10 +2264,10 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
       }} required><option value="">Choisir une chambre</option>{rooms.map((room) => <option value={room.id} key={room.id} disabled={unavailableRoomIds.has(room.id)}>{room.number} · {room.category}{roomOptionState(room)}{reservation.stayType === 'OVERNIGHT' ? ` · ${roomNightlyRateLabel(room, currency)}` : ''}</option>)}</select></label>
       <label><span>{reservation.stayType === 'SIESTA' ? `Prix convenu (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value })} required /><small>{reservation.stayType === 'SIESTA' ? 'Montant total de la sieste.' : selectedRoom ? `Tarif chambre : ${roomNightlyRateLabel(selectedRoom, currency)}${selectedRoom.optionalMeal ? `. ${selectedRoom.optionalMeal.name} en option : ${formatInputMoney(selectedRoom.optionalMeal.price, currency)}.` : ''}` : 'Le tarif sera appliqué au folio.'}</small></label>
     </>}
-    {(mode === 'update' || mode === 'assign-room') && reservation.stayType === 'OVERNIGHT' && <label><span>Justification du tarif spécial</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required={outsideRateRange} placeholder="À renseigner si le tarif sort de la fourchette" /></label>}
+    {(mode === 'update' || mode === 'assign-room') && stayType === 'OVERNIGHT' && <label><span>Justification du tarif spécial</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required={outsideRateRange} placeholder="À renseigner si le tarif sort de la fourchette" /></label>}
     {mode !== 'extend' && <div className="reception-edit-dates"><label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label><label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label></div>}
     {mode === 'extend' && <label><span>Nouvelle date de départ</span><DateInput min={reservation.checkOutDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>L’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.</small></label>}
-    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(mode === 'assign-room' || mode === 'update') && (!form.roomId || (mode === 'assign-room' && Number(form.agreedRate) <= 0))}>{mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
+    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(mode === 'assign-room' && (!form.roomId || Number(form.agreedRate) <= 0)) || (mode === 'update' && Boolean(reservation.room) && !form.roomId)}>{mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
   </form></div>;
 }
 
