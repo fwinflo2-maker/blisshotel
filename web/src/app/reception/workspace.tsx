@@ -2639,11 +2639,64 @@ function FolioListSection({ data, filter, setFilter, open, openingId, currency, 
 }) {
   const filters: [string, string][] = [['all', 'Toutes'], ['unpaid', 'Impayées'], ['partial', 'Partielles'], ['paid', 'Payées'], ['invoiced', 'Facturées']];
   const labels: Record<string, string> = { paid: 'Payée', partial: 'Partielle', unpaid: 'Impayée' };
-  return <div className="reception-panel reception-table-panel">
-    <div className="reception-panel-heading"><div><p>Facturation de l’établissement</p><h2>Factures & folios</h2></div></div>
-    <div className="reception-period-filter"><span>Filtrer :</span>{filters.map(([value, label]) => <button key={value} type="button" className={`reception-chip${filter === value ? ' is-active' : ''}`} onClick={() => setFilter(value)}>{label}</button>)}</div>
-    {data.length ? <div className="reception-table-wrap"><table className="reception-table"><thead><tr><th>Référence / client</th><th>Créée par</th><th>Période</th><th>Facture / payeur</th><th>Règlement</th><th>Facturé / encaissé / dû</th><th></th></tr></thead><tbody>{data.map((item) => { const itemCurrency = item.invoice?.currency ?? currency; return <tr key={item.id}><td><strong>{item.reservation.reference}</strong><small>{item.reservation.client.name} · {item.reservation.room ? `ch. ${item.reservation.room}` : 'chambre à attribuer'}</small></td><td>{item.reservation.createdByName ?? '—'}</td><td>{item.reservation.stayType === 'SIESTA' ? 'Sieste · 3 h 30' : `${nightsBetween(item.reservation.checkInDate, item.reservation.checkOutDate)} nuitée(s)`}<small>{formatDate(item.reservation.checkInDate)} – {formatDate(item.reservation.checkOutDate)}</small></td><td>{item.invoice ? <>{item.invoice.number}<small>Payeur : {item.invoice.payerName ?? item.reservation.client.name}</small><small>Émise le {formatDateTime(item.invoice.issuedAt, timezone)}</small></> : '—'}</td><td><span className={`reception-status status-${item.paymentStatus}`}>{labels[item.paymentStatus]}</span></td><td><strong>{formatMoney(item.billed, itemCurrency)}</strong><small>Encaissé {formatMoney(item.paid, itemCurrency)} · Dû {formatMoney(item.balance, itemCurrency)}</small></td><td><button type="button" className="reception-button" disabled={openingId === item.id} onClick={() => open(item.id)}>{openingId === item.id ? 'Ouverture…' : 'Ouvrir'}</button></td></tr>; })}</tbody></table></div> : <EmptyState text="Aucun folio pour ce filtre." />}
-  </div>;
+  const [query, setQuery] = useState('');
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const plain = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const wanted = plain(query.trim());
+  const shown = wanted ? data.filter((item) => plain([item.reservation.client.name, item.reservation.reference, item.reservation.room ?? '', item.invoice?.number ?? '', item.invoice?.payerName ?? ''].join(' ')).includes(wanted)) : data;
+  const groups = [
+    { id: 'due', title: 'À encaisser', openByDefault: true, items: shown.filter((item) => item.paymentStatus !== 'paid') },
+    { id: 'paid', title: 'Réglées', openByDefault: false, items: shown.filter((item) => item.paymentStatus === 'paid') },
+  ].filter((group) => group.items.length);
+  const totalDue = shown.reduce((sum, item) => sum + Math.max(Number(item.balance), 0), 0);
+
+  return <>
+    <div className="reception-period-filter" role="group" aria-label="Filtres des factures"><span>Filtrer :</span>{filters.map(([value, label]) => <button key={value} type="button" className={`reception-chip${filter === value ? ' is-active' : ''}`} onClick={() => setFilter(value)}>{label}</button>)}</div>
+    <div className="reception-search-row">
+      <div className="reception-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client, chambre, référence ou n° de facture" aria-label="Rechercher une facture" /></div>
+      <span>{shown.length} folio(s) · reste à encaisser {formatMoney(totalDue, currency)}</span>
+    </div>
+    {!shown.length ? <div className="reception-panel"><EmptyState text={wanted ? 'Aucun folio ne correspond à la recherche.' : 'Aucun folio pour ce filtre.'} /></div> : <div className="reception-resa">
+      {groups.map((group) => {
+        const isOpen = toggled[group.id] ?? (group.openByDefault || filter !== 'all' || Boolean(wanted) || groups.length === 1);
+        const limit = limits[group.id] ?? RESERVATION_PAGE;
+        return <section key={group.id} className="reception-panel reception-resa-group">
+          <button type="button" className="reception-resa-group-head" aria-expanded={isOpen} onClick={() => setToggled((current) => ({ ...current, [group.id]: !isOpen }))}>
+            <h2>{group.title}</h2><b>{group.items.length}</b><span>{isOpen ? 'Replier' : 'Afficher'}</span>
+          </button>
+          {isOpen && <ul>
+            {group.items.slice(0, limit).map((item) => {
+              const itemCurrency = item.invoice?.currency ?? currency;
+              const isExpanded = expanded === item.id;
+              const due = Number(item.balance);
+              const stayLabel = item.reservation.stayType === 'SIESTA' ? 'Sieste · 3 h 30' : `${nightsBetween(item.reservation.checkInDate, item.reservation.checkOutDate)} nuitée(s)`;
+              return <li key={item.id} className={`reception-resa-row${isExpanded ? ' is-expanded' : ''}`}>
+                <div className={`reception-resa-room${item.reservation.room ? '' : ' is-empty'}`}><small>Ch.</small><strong>{item.reservation.room ?? '—'}</strong></div>
+                <div className="reception-resa-client"><strong>{item.reservation.client.name}</strong><small>{item.invoice?.number ?? item.reservation.reference}</small></div>
+                <div className="reception-resa-dates"><span>{formatDate(item.reservation.checkInDate)} → {formatDate(item.reservation.checkOutDate)}</span></div>
+                <div className="reception-resa-amount">{due > 0 ? <><strong className="is-due">{formatMoney(item.balance, itemCurrency)}</strong><small>à payer sur {formatMoney(item.billed, itemCurrency)}</small></> : <><strong>{formatMoney(item.billed, itemCurrency)}</strong><small>soldé</small></>}</div>
+                <div className="reception-resa-status"><span className={`reception-status status-${item.paymentStatus}`}>{labels[item.paymentStatus]}</span></div>
+                <div className="reception-resa-actions">
+                  <button type="button" className="reception-button primary" disabled={openingId === item.id} onClick={() => open(item.id)}>{openingId === item.id ? 'Ouverture…' : 'Ouvrir'}</button>
+                  <button type="button" className="reception-button" aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : item.id)}>{isExpanded ? 'Fermer' : 'Détails'}</button>
+                </div>
+                {isExpanded && <div className="reception-resa-detail"><dl>
+                  <div><dt>Référence</dt><dd>{item.reservation.reference}</dd></div>
+                  <div><dt>Séjour</dt><dd>{stayLabel}</dd></div>
+                  <div><dt>Facturé / encaissé / dû</dt><dd>{formatMoney(item.billed, itemCurrency)} / {formatMoney(item.paid, itemCurrency)} / {formatMoney(item.balance, itemCurrency)}</dd></div>
+                  <div><dt>Créée par</dt><dd>{item.reservation.createdByName ?? '—'}</dd></div>
+                  {item.invoice && <><div><dt>Facture</dt><dd>{item.invoice.number} · émise le {formatDateTime(item.invoice.issuedAt, timezone)}</dd></div><div><dt>Payeur</dt><dd>{item.invoice.payerName ?? item.reservation.client.name}</dd></div></>}
+                </dl></div>}
+              </li>;
+            })}
+          </ul>}
+          {isOpen && group.items.length > limit && <button type="button" className="reception-link-button reception-resa-more" onClick={() => setLimits((current) => ({ ...current, [group.id]: limit + RESERVATION_PAGE }))}>Afficher plus ({group.items.length - limit} restant(s))</button>}
+        </section>;
+      })}
+    </div>}
+  </>;
 }
 
 function StaysSection({ modify, editClient, overview, stays, permissions, currency, timezone, checkOut, extend, occupants, move, openFolio, refresh, navigate }: {
