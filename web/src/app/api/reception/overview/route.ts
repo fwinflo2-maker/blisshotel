@@ -279,6 +279,16 @@ export async function GET(request: Request) {
         expectedCheckOutAt: reservation.stay!.expectedCheckOutAt,
         overdue: reservation.stay!.expectedCheckOutAt! <= now,
       }));
+    const siestasToInvoice = (await db.folio.findMany({
+      where: { status: 'OPEN', invoice: { is: null }, lines: { some: {} }, reservation: { is: { stayType: 'SIESTA', status: 'CHECKED_OUT' } } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, reservation: { select: { reference: true, client: { select: { name: true } }, room: { select: { number: true } } } } },
+    })).map((folio) => ({
+      folioId: folio.id,
+      reference: folio.reservation.reference,
+      client: folio.reservation.client.name,
+      room: folio.reservation.room?.number ?? '—',
+    }));
     const personalActionCount = (action: string) => personalEvents.find((item) => item.action === action)?._count._all ?? 0;
     const actorIds = [...new Set(teamEvents.flatMap((event) => event.actorId ? [event.actorId] : []))];
     const actors = actorIds.length
@@ -342,6 +352,7 @@ export async function GET(request: Request) {
         overnights: activeStays.filter((reservation) => reservation.stayType === 'OVERNIGHT').length,
         expiring: siestaAlerts.filter((item) => !item.overdue).length,
         overdueSiestas: siestaAlerts.filter((item) => item.overdue).length,
+        siestasToInvoice,
         siestaAlerts,
       },
       personalActivity: {

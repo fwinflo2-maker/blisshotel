@@ -43,6 +43,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const created = await tx.invoice.create({
         data: { folioId: id, number, payerName, cashierName: scope.name, currency: 'XAF', totalAmount: total },
       });
+      // Départ déjà enregistré (sieste clôturée automatiquement) : la facture termine le folio.
+      if (folio.reservation.status === 'CHECKED_OUT') {
+        await tx.folio.update({ where: { id }, data: { status: 'CLOSED', closedAt: new Date() } });
+      }
       await tx.auditLog.create({
         data: {
           actorId: scope.userId,

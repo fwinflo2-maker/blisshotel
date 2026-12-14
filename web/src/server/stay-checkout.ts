@@ -44,23 +44,14 @@ async function closeSiesta(reservationId: string) {
       include: { lines: { select: { amount: true } }, payments: { select: { amount: true } }, invoice: true },
     });
     const totals = folio ? folioTotals(folio) : null;
-    // La facture permet d'encaisser le solde même après la clôture du folio.
-    if (folio && totals && !folio.invoice && totals.billed.gt(0)) {
-      await issueStayInvoice(tx, {
-        folioId: folio.id,
-        total: totals.billed,
-        payerName: reservation.client.name,
-        cashierName: 'Clôture automatique',
-        actorId: null,
-      });
-    }
-
+    // La facture n'est pas émise ici : la réception doit le faire, le folio reste ouvert jusque-là.
+    const invoiceDue = Boolean(folio && !folio.invoice && totals?.billed.gt(0));
     const departure = stay.expectedCheckOutAt;
     await tx.stay.update({ where: { id: stay.id }, data: { checkedOutAt: departure, checkOutRecordedAt: now } });
     await tx.reservation.update({ where: { id: reservationId }, data: { status: 'CHECKED_OUT', checkedOutAt: departure } });
     // Personne n'a vu partir le client : la chambre reste bloquée jusqu'à vérification par la réception.
     await tx.room.update({ where: { id: stay.roomId }, data: { status: 'DIRTY', housekeepingStatus: 'TO_INSPECT' } });
-    if (folio) await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: now } });
+    if (folio && !invoiceDue) await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: now } });
 
     const balance = totals?.balance.toFixed(2) ?? '0.00';
     await tx.auditLog.create({
@@ -69,13 +60,15 @@ async function closeSiesta(reservationId: string) {
         action: 'RECEPTION_STAY_CHECK_OUT',
         result: 'SUCCESS',
         targetId: reservationId,
-        details: { before: 'CHECKED_IN', after: 'CHECKED_OUT', automatic: true, balance },
+        details: { before: 'CHECKED_IN', after: 'CHECKED_OUT', automatic: true, balance, invoiceDue },
       },
     });
+    const receptionists = await tx.user.findMany({ where: { active: true, role: { is: { code: 'RECEPTIONIST' } } }, select: { id: true } });
+    const room = reservation.room?.number ?? '';
     await notifyReceptionStaff(
       tx,
-      [reservation.createdBy, stay.checkedInBy],
-      `Sieste terminée (${reservation.reference}) : départ enregistré automatiquement. Allez vérifier la chambre ${reservation.room?.number ?? ''} avant de la rendre disponible.${totals?.balance.gt(0) ? ` Solde à encaisser : ${balance} XAF.` : ''}`,
+      [reservation.createdBy, stay.checkedInBy, ...receptionists.map((user) => user.id)],
+      `${invoiceDue ? `FACTURE À ÉMETTRE · chambre ${room} · ${reservation.reference}. ` : ''}Sieste de ${reservation.client.name} terminée : départ enregistré automatiquement. Vérifiez la chambre ${room} avant de la rendre disponible.${totals?.balance.gt(0) ? ` Solde à encaisser : ${balance} XAF.` : ''}`,
     );
   });
 }

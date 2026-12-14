@@ -62,6 +62,7 @@ type Overview = {
     overnights: number;
     expiring: number;
     overdueSiestas: number;
+    siestasToInvoice: { folioId: string; reference: string; client: string; room: string }[];
     siestaAlerts: { id: string; reference: string; client: string; room: string; expectedCheckOutAt: string; overdue: boolean }[];
   };
   personalActivity: { clientsCreated: number; reservationsCreated: number; checkIns: number; checkOuts: number; payments: number; amountCollected: string };
@@ -1017,16 +1018,17 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       return;
     }
     const prompts = {
+      'check-out': `Confirmer le check-out de ${reservation.client.name} ?`,
       confirm: `Confirmer la réservation ${reservation.reference} ?`,
       cancel: `Annuler ${reservation.reference} ? Cette action ne supprime pas l’historique.`,
       'check-in': `Confirmer le check-in de ${reservation.client.name} en chambre ${reservation.room!.number} ? Vérifiez sa pièce d’identité sur sa fiche client avant de poursuivre.`,
     };
-    if (action === 'check-out') {
+    if (action === 'check-out' && reservation.stayType === 'SIESTA') {
       if (!presenceVerified) {
         setCheckoutTarget(reservation);
         return;
       }
-    } else if (!window.confirm(prompts[action])) return;
+    } else if (!lateCheckout && !window.confirm(prompts[action])) return;
     let requiresPayment = false;
     let requiresInvoice = false;
     await runAction(async () => {
@@ -1072,7 +1074,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       };
     const target = lateCheckoutTarget;
     setLateCheckoutTarget(null);
-    await reservationAction(target, 'check-out', lateCheckout, true);
+    await reservationAction(target, 'check-out', lateCheckout);
   }
 
   async function reactivateStay(reservationId: string, label: string) {
@@ -1491,6 +1493,11 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             <span className={`reception-cash-indicator${overview?.cashSession ? ' is-open' : ''}`}><Wallet size={15} />{overview?.cashSession ? 'Caisse ouverte' : 'Caisse fermée'}</span>
           </div>
           {error && <div ref={(node) => node?.scrollIntoView({ block: 'nearest' })} className="reception-alert is-error" role="alert"><ShieldAlert size={17} />{error}</div>}
+          {(overview?.permissions ?? []).includes('invoices.create') && overview?.stays.siestasToInvoice.map((item) => <div className="reception-alert is-error reception-invoice-due" role="alert" key={item.folioId}>
+            <FileText size={17} />
+            <span><strong>Facture obligatoire à émettre</strong> · chambre {item.room} · {item.client} ({item.reference}). La sieste est terminée.</span>
+            <button type="button" className="reception-button primary" disabled={busy} onClick={() => { navigate('folios'); void openFolioFromList(item.folioId); }}>Émettre la facture</button>
+          </div>)}
           {notice && <div className="reception-alert is-success" role="status"><Check size={16} />{notice}</div>}
           {busy && <div className="reception-loading" role="status" aria-live="polite">{busyMessage}</div>}
 
@@ -2416,29 +2423,25 @@ function CheckoutDialog({ reservation, currency, timezone, allowBalance, close, 
   const [left, setLeft] = useState(false);
   const [early, setEarly] = useState(false);
   const [openedAt] = useState(() => Date.now());
-  const siesta = reservation.stayType === 'SIESTA';
   const end = reservation.stay?.expectedCheckOutAt ?? reservation.plannedCheckOutAt;
   const minutesLeft = end ? Math.ceil((Date.parse(end) - openedAt) / 60_000) : 0;
   const isEarly = minutesLeft > 0;
   const balance = Number(reservation.folio?.balance ?? 0);
   // Sans visibilité sur le folio, le serveur reste seul juge.
-  const blocker = !reservation.folio ? null
-    : !siesta && !reservation.folio.invoiceNumber ? 'La facture n’est pas encore émise. Émettez-la depuis le folio avant le départ.'
-      : !allowBalance && balance > 0 ? `Il reste ${formatMoney(reservation.folio.balance, currency)} à encaisser avant le départ.`
-        : null;
+  const blocker = reservation.folio && !allowBalance && balance > 0 ? `Il reste ${formatMoney(reservation.folio.balance, currency)} à encaisser avant le départ.` : null;
   const duration = minutesLeft >= 60 ? `${Math.floor(minutesLeft / 60)} h ${String(minutesLeft % 60).padStart(2, '0')}` : `${minutesLeft} min`;
   return <div className="reception-modal-backdrop" role="presentation">
     <div className="reception-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
       <div className="reception-modal-head">
-        <div><p>{reservation.reference} · {siesta ? 'Sieste' : 'Nuitée'}</p><h2 id="checkout-title">Départ de {reservation.client.name} · chambre {reservation.room?.number ?? '—'}</h2></div>
+        <div><p>{reservation.reference} · Sieste</p><h2 id="checkout-title">Départ de {reservation.client.name} · chambre {reservation.room?.number ?? '—'}</h2></div>
         <button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button>
       </div>
       <div className="reception-alert is-error" role="alert"><ShieldAlert size={17} />Vérifiez avant d’agir : le check-out clôture le séjour et remet la chambre à la vente, même si le client est encore dedans.</div>
-      {isEarly && <div className="reception-alert is-info"><ShieldAlert size={17} />{siesta ? 'La sieste' : 'Le séjour'} n’est pas terminé{siesta ? 'e' : ''} : il reste {duration} (fin prévue {end ? formatDateTime(end, timezone) : '—'}).</div>}
+      {isEarly && <div className="reception-alert is-info"><ShieldAlert size={17} />La sieste n’est pas terminée : il reste {duration} (fin prévue {end ? formatDateTime(end, timezone) : '—'}).</div>}
       {blocker
         ? <p>{blocker}</p>
         : <>
-          {siesta && !reservation.folio?.invoiceNumber && <p>La facture sera émise automatiquement à la validation.</p>}
+          {!reservation.folio?.invoiceNumber && <p>La facture sera émise à la validation du départ.</p>}
           <PresenceCheck room={reservation.room?.number} checked={left} onChange={setLeft} />
           {isEarly && <label className="reception-checkout-check"><input type="checkbox" checked={early} onChange={(event) => setEarly(event.target.checked)} /><span>Le client confirme qu’il libère la chambre <strong>avant la fin prévue</strong>.</span></label>}
         </>}
@@ -2463,7 +2466,6 @@ function LateCheckoutDialog({ reservation, form, setForm, currency, today, canEx
   submit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const nightlyRate = reservation.nightlyRateInput ?? reservation.nightlyRate;
-  const [verified, setVerified] = useState(false);
   const addedNights = Math.max(0, Math.round((Date.parse(form.checkOutDate) - Date.parse(reservation.checkOutDate)) / 86_400_000) || 0);
   return <div className="reception-modal-backdrop" role="presentation">
     <form className="reception-modal reception-edit-modal reception-late-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="late-checkout-title" onSubmit={submit}>
@@ -2491,8 +2493,7 @@ function LateCheckoutDialog({ reservation, form, setForm, currency, today, canEx
         <label><span>Montant à ajouter ({currency})</span><input type="number" min="0" max="99999999.99" step="0.01" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} required /><small>Un montant de 0 est autorisé pour une entente sans frais.</small></label>
         <label><span>Justification de l’amende ou de l’entente</span><textarea rows={3} minLength={8} maxLength={500} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} required /></label>
       </>}
-      {form.decision !== 'extend' && <PresenceCheck room={reservation.room?.number} checked={verified} onChange={setVerified} />}
-      <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button type="submit" className="reception-button primary" disabled={form.decision !== 'extend' && !verified}>{form.decision === 'extend' ? 'Prolonger et facturer' : 'Confirmer et poursuivre'}</button></div>
+      <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button type="submit" className="reception-button primary">{form.decision === 'extend' ? 'Prolonger et facturer' : 'Confirmer et poursuivre'}</button></div>
     </form>
   </div>;
 }

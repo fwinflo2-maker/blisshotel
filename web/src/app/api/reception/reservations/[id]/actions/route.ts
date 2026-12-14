@@ -55,9 +55,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const parsed = actionSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Action de réservation invalide.' }, { status: 400 });
     const { action, actualCheckInAt: correctedArrival, correctionReason, lateCheckout, presenceVerified } = parsed.data;
-    if (action === 'check-out' && !presenceVerified) {
-      return NextResponse.json({ error: 'Vérifiez la chambre et confirmez le départ du client avant le check-out.' }, { status: 400 });
-    }
     const scope = await authorizedScope(requiredPermission[action]);
     if (correctedArrival) await authorizedScope('stays.checkin.correct');
     const configuration = await hotelConfiguration();
@@ -255,6 +252,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (reservation.status !== 'CHECKED_IN' || !reservation.roomId || !reservation.stay || !folio) {
         throw new AppError(409, 'Ce séjour ne peut pas être clôturé.');
       }
+      if (reservation.stayType === 'SIESTA' && !presenceVerified) {
+        throw new AppError(400, 'Vérifiez la chambre et confirmez le départ du client avant le check-out.');
+      }
       const now = new Date();
       const expectedCheckOutAt = reservation.stay.expectedCheckOutAt ?? reservation.plannedCheckOutAt;
       const isLateOvernightCheckOut = reservation.stayType === 'OVERNIGHT'
@@ -381,7 +381,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           action: 'RECEPTION_STAY_CHECK_OUT',
           result: 'SUCCESS',
           targetId: id,
-          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2), presenceVerified: true },
+          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2), presenceVerified: Boolean(presenceVerified) },
         },
       });
       return { status: 'CHECKED_OUT' };
