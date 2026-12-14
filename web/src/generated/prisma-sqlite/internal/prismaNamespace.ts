@@ -3872,6 +3872,8 @@ export const ReservationScalarFieldEnum = {
   rateReason: 'rateReason',
   receptionistBonusEligible: 'receptionistBonusEligible',
   receptionistBonusReason: 'receptionistBonusReason',
+  salesAgentName: 'salesAgentName',
+  salesAgentPhone: 'salesAgentPhone',
   totalAmount: 'totalAmount',
   createdBy: 'createdBy',
   createdByName: 'createdByName',

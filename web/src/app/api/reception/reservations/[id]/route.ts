@@ -33,6 +33,9 @@ const updateSchema = z.object({
   commissionRecipientName: z.string().trim().min(2).max(70).optional(),
   commissionRecipientPhone: z.string().trim().min(6).max(25).optional(),
   includeReceptionistBonus: z.boolean().optional(),
+  // Chaîne vide : retirer la commerciale.
+  salesAgentName: z.union([z.literal(''), z.string().trim().min(2).max(70)]).optional(),
+  salesAgentPhone: z.union([z.literal(''), z.string().trim().min(6).max(25)]).optional(),
   receptionistBonusReason: z.string().trim().max(500).optional(),
 }).refine((value) => value.action === 'extend'
   ? Boolean(value.checkOutDate) && !value.roomId && !value.clientId && !value.checkInDate && value.adults === undefined && value.children === undefined
@@ -70,6 +73,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         breakfastDays: breakfast ? await breakfastDaysFor(db, breakfast.amount, reservation.checkInDate, reservation.checkOutDate) : 1,
         breakfastName: breakfast?.description ?? 'Petit-déjeuner',
         commission: commission ? parseCommissionDescription(commission.description) : null,
+        salesAgentName: reservation.salesAgentName ?? '',
+        salesAgentPhone: reservation.salesAgentPhone ?? '',
         includeReceptionistBonus: reservation.receptionistBonusEligible,
         receptionistBonusReason: reservation.receptionistBonusReason ?? '',
       },
@@ -420,6 +425,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (commission && changes.includeCommission === false) {
         throw new AppError(409, 'La commission a déjà été sortie de la caisse ; elle ne peut pas être retirée ici.');
       }
+      const salesAgentName = changes.salesAgentName ?? before.salesAgentName;
+      const salesAgentPhone = changes.salesAgentPhone ?? before.salesAgentPhone;
+      if (Boolean(salesAgentName) !== Boolean(salesAgentPhone)) {
+        throw new AppError(400, 'Indiquez le nom et le téléphone de la commerciale.');
+      }
+      if (salesAgentName && (commission || changes.includeCommission)) {
+        throw new AppError(409, 'Une commission en caisse et une commerciale ne peuvent pas être associées à la même réservation.');
+      }
       const commissionLabel = () => `Commission réservation ${before.reference} · Bénéficiaire: ${changes.commissionRecipientName} · Tél: ${changes.commissionRecipientPhone}`;
       if (changes.includeCommission) {
         if (!changes.commissionRecipientName || !changes.commissionRecipientPhone) {
@@ -491,6 +504,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
               : {}),
           rateReason,
           ...(bonus ?? {}),
+          salesAgentName: salesAgentName || null,
+          salesAgentPhone: salesAgentPhone || null,
           totalAmount,
         },
         include: {

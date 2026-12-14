@@ -10,6 +10,7 @@ import { RevenueTrendChart, type TrendPoint } from '@/components/dashboard-chart
 import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-theme';
 import OperationsCenter from '@/features/workspace/operations-center';
 import OwnerClientRecords from '../proprietaire/owner-client-records';
+import SalesAgentsPanel from '@/features/sales-agents/sales-agents-panel';
 import ShiftReportsWorkspace from '@/features/shift-reports/shift-reports-workspace';
 import ReceptionistPerformance from '@/features/reception-performance/receptionist-performance';
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
@@ -34,7 +35,7 @@ type DirectionData = {
   alerts: string[];
   currency: string;
 };
-type View = 'overview' | 'operations' | 'clients' | 'shift-reports';
+type View = 'overview' | 'operations' | 'clients' | 'sales-agents' | 'shift-reports';
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export default function DirectionWorkspace({ name }: { name: string }) {
@@ -87,6 +88,7 @@ export default function DirectionWorkspace({ name }: { name: string }) {
     { id: 'overview', label: 'Cockpit de direction', icon: LayoutDashboard },
     { id: 'operations', label: 'Pilotage opérationnel', icon: ClipboardList },
     { id: 'clients', label: 'Clients et séjours', icon: Users },
+    { id: 'sales-agents', label: 'Commerciales', icon: Users },
     { id: 'shift-reports', label: 'Rapports de service', icon: FileText },
   ];
   const activeView = views.find((entry) => entry.id === view) ?? views[0];
@@ -145,7 +147,7 @@ export default function DirectionWorkspace({ name }: { name: string }) {
         </div>
         </div>
       </>}
-    </section> : view === 'operations' ? <OperationsCenter name={name} roleCode="GENERAL_MANAGER" embedded /> : view === 'clients' ? <section className="direction-content direction-content--embedded"><OwnerClientRecords /></section> : <section className="direction-content direction-content--embedded"><ShiftReportsWorkspace /></section>}
+    </section> : view === 'operations' ? <OperationsCenter name={name} roleCode="GENERAL_MANAGER" embedded /> : view === 'clients' ? <section className="direction-content direction-content--embedded"><OwnerClientRecords /></section> : view === 'sales-agents' ? <section className="direction-content direction-content--embedded"><SalesAgentsPanel /></section> : <section className="direction-content direction-content--embedded"><ShiftReportsWorkspace /></section>}
     </div>
   </div>;
 }

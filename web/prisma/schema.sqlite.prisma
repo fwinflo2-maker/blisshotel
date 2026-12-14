@@ -458,6 +458,8 @@ model Reservation {
   rateReason        String?           
   receptionistBonusEligible Boolean     @default(true)
   receptionistBonusReason   String?    
+  salesAgentName    String?           
+  salesAgentPhone   String?           
   totalAmount       Decimal           
   createdBy         String
   createdByName     String?           

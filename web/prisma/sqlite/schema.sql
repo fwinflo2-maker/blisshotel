@@ -249,6 +249,8 @@ CREATE TABLE "Reservation" (
     "rateReason" TEXT,
     "receptionistBonusEligible" BOOLEAN NOT NULL DEFAULT true,
     "receptionistBonusReason" TEXT,
+    "salesAgentName" TEXT,
+    "salesAgentPhone" TEXT,
     "totalAmount" DECIMAL NOT NULL,
     "createdBy" TEXT NOT NULL,
     "createdByName" TEXT,

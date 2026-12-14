@@ -11,6 +11,7 @@ import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
 import UserAvatar from '@/components/user-avatar';
 import PriorPaymentForm, { type PriorPaymentInput } from './prior-payment-form';
+import SalesAgentsPanel from '@/features/sales-agents/sales-agents-panel';
 import GroupedCommissionForm, { type GroupedCommissionInput } from './grouped-commission-form';
 import FolioCorrectionForm, { type FolioCorrectionInput } from './folio-correction-form';
 import { priorPaymentPrefix } from '@/features/reception/prior-payment';
@@ -27,7 +28,7 @@ import './past-reservation.css';
 import HistoricalReservationForm from '@/features/super-admin/historical-reservation-form';
 
 type HotelConfiguration = { id: number; name: string; currency: string; timezone: string; checkInTime: string | null; checkOutTime: string | null; allowCheckoutWithBalance: boolean };
-type Section = 'overview' | 'roomStatus' | 'operations' | 'reservations' | 'stays' | 'clients' | 'folios' | 'restaurantOrders' | 'planning' | 'cash' | 'activity' | 'notifications' | 'profile';
+type Section = 'overview' | 'roomStatus' | 'operations' | 'reservations' | 'stays' | 'clients' | 'folios' | 'restaurantOrders' | 'planning' | 'salesAgents' | 'cash' | 'activity' | 'notifications' | 'profile';
 type StatPeriod = 'day' | 'week' | 'month' | 'year';
 type PaymentMethod = { id: string; code: string; name: string };
 type RecentStayEvent = {
@@ -201,10 +202,13 @@ type ReservationEditForm = {
   commissionPaid: boolean;
   commissionRecipientName: string;
   commissionRecipientPhone: string;
+  fromSalesAgent: boolean;
+  salesAgentName: string;
+  salesAgentPhone: string;
   includeReceptionistBonus: boolean;
   receptionistBonusReason: string;
 };
-type ReservationEditDetails = Pick<ReservationEditForm, 'stayType' | 'checkInTime' | 'agreedRate' | 'rateReason' | 'includeBreakfast' | 'breakfastDays' | 'breakfastName' | 'includeReceptionistBonus' | 'receptionistBonusReason'> & {
+type ReservationEditDetails = Pick<ReservationEditForm, 'stayType' | 'checkInTime' | 'agreedRate' | 'rateReason' | 'includeBreakfast' | 'breakfastDays' | 'breakfastName' | 'includeReceptionistBonus' | 'receptionistBonusReason' | 'salesAgentName' | 'salesAgentPhone'> & {
   commission: { name: string; phone: string } | null;
 };
 const blankRegistrationFields = {
@@ -217,6 +221,9 @@ const blankRegistrationFields = {
   commissionPaid: false,
   commissionRecipientName: '',
   commissionRecipientPhone: '',
+  fromSalesAgent: false,
+  salesAgentName: '',
+  salesAgentPhone: '',
   includeReceptionistBonus: false,
   receptionistBonusReason: '',
 };
@@ -231,6 +238,7 @@ const navigation: { id: Section; label: string; icon: typeof BedDouble }[] = [
   { id: 'roomStatus', label: 'État des chambres', icon: BedDouble },
   { id: 'restaurantOrders', label: 'Commandes restaurant', icon: Utensils },
   { id: 'planning', label: 'Planning chambres', icon: BedDouble },
+  { id: 'salesAgents', label: 'Commerciales', icon: Users },
   { id: 'cash', label: 'Ma caisse', icon: Wallet },
   { id: 'activity', label: 'Mes opérations', icon: History },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -439,6 +447,9 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     receptionistBonusReason: '',
     commissionRecipientName: '',
     commissionRecipientPhone: '',
+    fromSalesAgent: false,
+    salesAgentName: '',
+    salesAgentPhone: '',
     breakfastName: 'Petit-déjeuner',
     adults: 1,
     children: 0,
@@ -989,13 +1000,15 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             : undefined,
           commissionRecipientName: reservation.includeCommission ? reservation.commissionRecipientName : undefined,
           commissionRecipientPhone: reservation.includeCommission ? reservation.commissionRecipientPhone : undefined,
+          salesAgentName: reservation.fromSalesAgent ? reservation.salesAgentName : undefined,
+          salesAgentPhone: reservation.fromSalesAgent ? reservation.salesAgentPhone : undefined,
           ...(hasRoom ? { roomId, agreedRate } : { agreedRate: '0' }),
           ...(reservationForm.stayType === 'OVERNIGHT' ? { checkOutDate } : {}),
           ...(reservationForm.stayType === 'SIESTA' && checkInTime ? { checkInTime } : {}),
           idempotencyKey: crypto.randomUUID(),
         }),
       });
-      setReservationForm((current) => ({ ...current, roomId: '', agreedRate: '', rateReason: '', includeBreakfast: false, breakfastDays: 1, includeCommission: false, includeReceptionistBonus: false, receptionistBonusReason: '', commissionRecipientName: '', commissionRecipientPhone: '', breakfastName: 'Petit-déjeuner' }));
+      setReservationForm((current) => ({ ...current, roomId: '', agreedRate: '', rateReason: '', includeBreakfast: false, breakfastDays: 1, includeCommission: false, includeReceptionistBonus: false, receptionistBonusReason: '', commissionRecipientName: '', commissionRecipientPhone: '', fromSalesAgent: false, salesAgentName: '', salesAgentPhone: '', breakfastName: 'Petit-déjeuner' }));
     }, hasRoom ? 'Réservation créée et folio initialisé.' : 'Réservation créée sans chambre ; tarif à définir à l’attribution.');
   }
 
@@ -1147,6 +1160,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         commissionPaid: Boolean(details.commission),
         commissionRecipientName: details.commission?.name ?? '',
         commissionRecipientPhone: details.commission?.phone ?? '',
+        fromSalesAgent: Boolean(details.salesAgentName),
         includeReceptionistBonus: details.includeReceptionistBonus,
         receptionistBonusReason: details.receptionistBonusReason,
       } : {}),
@@ -1206,6 +1220,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
               receptionistBonusReason: reservationEditForm.receptionistBonusReason,
             } : {}),
           } : {}),
+          salesAgentName: reservationEditForm.fromSalesAgent ? reservationEditForm.salesAgentName : '',
+          salesAgentPhone: reservationEditForm.fromSalesAgent ? reservationEditForm.salesAgentPhone : '',
           ...(!reservationEditForm.commissionPaid ? { includeCommission: Boolean(reservationEditForm.includeCommission && reservationEditForm.roomId && reservationEditForm.stayType === 'OVERNIGHT') } : {}),
           ...(reservationEditForm.includeCommission && reservationEditForm.commissionRecipientName.trim().length >= 2 && reservationEditForm.commissionRecipientPhone.trim().length >= 6 && (reservationEditForm.commissionPaid || (reservationEditForm.roomId && reservationEditForm.stayType === 'OVERNIGHT')) ? {
             includeCommission: true,
@@ -1676,6 +1692,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             }, `La chambre ${room.number} est maintenant disponible.`, `Mise à disposition de la chambre ${room.number}…`)}
             search={() => void runAction(() => loadRooms(planner.from, planner.to), 'Planning actualisé.')}
           />}
+          {section === 'salesAgents' && <div className="reception-panel"><SalesAgentsPanel /></div>}
           {section === 'cash' && <CashSection
             sessions={cashSessions}
             current={overview?.cashSession ?? null}
@@ -1909,8 +1926,8 @@ function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, av
   roomCatalog: Room[];
   availableRoomIds: Set<string>;
   availabilityError: string | null;
-  form: { clientId: string; roomId: string; checkInDate: string; checkOutDate: string; checkInTime: string; stayType: 'SIESTA' | 'OVERNIGHT'; agreedRate: string; rateReason: string; includeBreakfast: boolean; breakfastDays: number; includeCommission: boolean; includeReceptionistBonus: boolean; receptionistBonusReason: string; commissionRecipientName: string; commissionRecipientPhone: string; breakfastName: string; adults: number; children: number };
-  setForm: (value: { clientId: string; roomId: string; checkInDate: string; checkOutDate: string; checkInTime: string; stayType: 'SIESTA' | 'OVERNIGHT'; agreedRate: string; rateReason: string; includeBreakfast: boolean; breakfastDays: number; includeCommission: boolean; includeReceptionistBonus: boolean; receptionistBonusReason: string; commissionRecipientName: string; commissionRecipientPhone: string; breakfastName: string; adults: number; children: number }) => void;
+  form: { clientId: string; roomId: string; checkInDate: string; checkOutDate: string; checkInTime: string; stayType: 'SIESTA' | 'OVERNIGHT'; agreedRate: string; rateReason: string; includeBreakfast: boolean; breakfastDays: number; includeCommission: boolean; fromSalesAgent: boolean; salesAgentName: string; salesAgentPhone: string; includeReceptionistBonus: boolean; receptionistBonusReason: string; commissionRecipientName: string; commissionRecipientPhone: string; breakfastName: string; adults: number; children: number };
+  setForm: (value: { clientId: string; roomId: string; checkInDate: string; checkOutDate: string; checkInTime: string; stayType: 'SIESTA' | 'OVERNIGHT'; agreedRate: string; rateReason: string; includeBreakfast: boolean; breakfastDays: number; includeCommission: boolean; fromSalesAgent: boolean; salesAgentName: string; salesAgentPhone: string; includeReceptionistBonus: boolean; receptionistBonusReason: string; commissionRecipientName: string; commissionRecipientPhone: string; breakfastName: string; adults: number; children: number }) => void;
   newClientForm: { name: string; phone: string; email: string; nationality: string; address: string; idType: string; idNumber: string; notes: string };
   setNewClientForm: (value: { name: string; phone: string; email: string; nationality: string; address: string; idType: string; idNumber: string; notes: string }) => void;
   newClientScan: File | null;
@@ -2023,7 +2040,8 @@ function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, av
           {room.number} · {room.category} · {form.stayType === 'SIESTA' ? 'prix convenu' : roomNightlyRateLabel(room, currency)}{available ? '' : unavailableLabel}
         </option>;
       })}</select><small>{selectedRoom ? 'Tarif exigé dès maintenant.' : 'Sans chambre : le tarif sera saisi lors de l’attribution. Les chambres indisponibles sont désactivées.'}</small>{availabilityReady && availableRoomIds.size === 0 && <small>Aucune chambre n’est disponible sur cette période.</small>}</label>
-      {selectedRoom && <div className="reception-field"><span>{form.stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required />{form.stayType === 'OVERNIGHT' && <><small>{selectedRoom.nightlyRateMin === selectedRoom.nightlyRateMax ? `Tarif chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} par nuit.` : `Fourchette chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} – ${formatInputMoney(selectedRoom.nightlyRateMax, currency)} par nuit.`}</small>{<><span className="reception-checkbox"><input id="include-breakfast" type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1) : form.breakfastDays })} /><label htmlFor="include-breakfast">Associer le petit-déjeuner à la chambre (+{formatInputMoney(breakfastUnitPrice, currency)}/jour)</label></span>{form.includeBreakfast && <><label>Nombre de jours de petit-déjeuner<select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(stayNights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatInputMoney(breakfastUnitPrice * day, currency)}</option>)}</select></label><label>Nom du petit-déjeuner<input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required maxLength={160} /></label></>}</>}<span className="reception-checkbox"><input id="include-commission" type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><label htmlFor="include-commission">Verser la commission de cette réservation depuis la caisse ({formatInputMoney(commission, currency)})</label></span>{form.includeCommission && <><label>Nom de la personne qui a apporté le client<input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de cette personne<input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}<small>Commission apporteur : forfait de 5 000 XAF par réservation en nuitée lorsque la case est cochée. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 XAF.</small></>}{form.stayType === 'SIESTA' && (selectedRoom.siestaRateMin && selectedRoom.siestaRateMax ? <small>{selectedRoom.siestaRateMin === selectedRoom.siestaRateMax ? `Tarif sieste fixe : ${formatInputMoney(selectedRoom.siestaRateMin, currency)}.` : `Tarif sieste autorisé : ${formatInputMoney(selectedRoom.siestaRateMin, currency)} – ${formatInputMoney(selectedRoom.siestaRateMax, currency)}.`}</small> : <small>Aucun tarif de sieste configuré pour cette chambre.</small>)}</div>}
+      <div className="reception-field"><span className="reception-checkbox"><input id="from-sales-agent" type="checkbox" checked={form.fromSalesAgent} onChange={(event) => setForm({ ...form, fromSalesAgent: event.target.checked, ...(event.target.checked ? { includeCommission: false } : {}) })} /><label htmlFor="from-sales-agent">Client amené par une commerciale</label></span>{form.fromSalesAgent && <><label>Nom de la commerciale<input value={form.salesAgentName} onChange={(event) => setForm({ ...form, salesAgentName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de la commerciale<input type="tel" value={form.salesAgentPhone} onChange={(event) => setForm({ ...form, salesAgentPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}</div>
+      {selectedRoom && <div className="reception-field"><span>{form.stayType === 'SIESTA' ? `Prix de sieste (${currency})` : `Tarif chambre par nuit (${currency})`}</span><input type="number" min="0.01" step="0.01" value={form.agreedRate} onChange={(event) => setForm({ ...form, agreedRate: event.target.value, rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })} required />{form.stayType === 'OVERNIGHT' && <><small>{selectedRoom.nightlyRateMin === selectedRoom.nightlyRateMax ? `Tarif chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} par nuit.` : `Fourchette chambre : ${formatInputMoney(selectedRoom.nightlyRateMin, currency)} – ${formatInputMoney(selectedRoom.nightlyRateMax, currency)} par nuit.`}</small>{<><span className="reception-checkbox"><input id="include-breakfast" type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? Math.max(nightsBetween(form.checkInDate, form.checkOutDate), 1) : form.breakfastDays })} /><label htmlFor="include-breakfast">Associer le petit-déjeuner à la chambre (+{formatInputMoney(breakfastUnitPrice, currency)}/jour)</label></span>{form.includeBreakfast && <><label>Nombre de jours de petit-déjeuner<select value={breakfastDays || 1} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: Math.max(stayNights, 1) }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''} · {formatInputMoney(breakfastUnitPrice * day, currency)}</option>)}</select></label><label>Nom du petit-déjeuner<input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required maxLength={160} /></label></>}</>}{!form.fromSalesAgent && <><span className="reception-checkbox"><input id="include-commission" type="checkbox" checked={form.includeCommission} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><label htmlFor="include-commission">Verser la commission de cette réservation depuis la caisse ({formatInputMoney(commission, currency)})</label></span>{form.includeCommission && <><label>Nom de la personne qui a apporté le client<input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required minLength={2} maxLength={70} /></label><label>Téléphone de cette personne<input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}</>}<small>Commission apporteur : forfait de 5 000 XAF par réservation en nuitée lorsque la case est cochée. Bonus logement réceptionniste : 0 jusqu’à 20 000, 1 000 de 20 000,01 à 25 000, 1 500 de 25 000,01 à 30 000, 2 000 de 30 000,01 à 35 000, et 3 000 de 35 000,01 à 40 000 XAF.</small></>}{form.stayType === 'SIESTA' && (selectedRoom.siestaRateMin && selectedRoom.siestaRateMax ? <small>{selectedRoom.siestaRateMin === selectedRoom.siestaRateMax ? `Tarif sieste fixe : ${formatInputMoney(selectedRoom.siestaRateMin, currency)}.` : `Tarif sieste autorisé : ${formatInputMoney(selectedRoom.siestaRateMin, currency)} – ${formatInputMoney(selectedRoom.siestaRateMax, currency)}.`}</small> : <small>Aucun tarif de sieste configuré pour cette chambre.</small>)}</div>}
       <label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label>
       <label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label>
       <div className="reception-estimate"><span>{selectedRoom ? `Total estimé (${currency}) ${form.stayType === 'SIESTA' ? '· prix convenu' : `· ${nightsBetween(form.checkInDate, form.checkOutDate)} nuit(s)${form.includeBreakfast ? ` · petit déjeuner × ${breakfastDays} j` : ''}`}` : 'Hébergement · à définir à l’attribution'}</span><strong>{selectedRoom ? formatInputMoney(estimatedTotal, currency) : '—'}</strong></div>
@@ -2387,7 +2405,11 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
         <label className="reception-checkbox"><input type="checkbox" checked={form.includeBreakfast} onChange={(event) => setForm({ ...form, includeBreakfast: event.target.checked, breakfastDays: event.target.checked ? editNights : form.breakfastDays })} /><span>Associer le petit-déjeuner à la chambre</span></label>
         {form.includeBreakfast && <><label><span>Nombre de jours de petit-déjeuner</span><select value={Math.min(form.breakfastDays, editNights)} onChange={(event) => setForm({ ...form, breakfastDays: Number(event.target.value) })}>{Array.from({ length: editNights }, (_, index) => index + 1).map((day) => <option value={day} key={day}>{day} jour{day > 1 ? 's' : ''}</option>)}</select></label><label><span>Nom du petit-déjeuner</span><input value={form.breakfastName} onChange={(event) => setForm({ ...form, breakfastName: event.target.value })} required minLength={2} maxLength={160} /></label></>}
       </>}
-      {(form.commissionPaid || (form.roomId && stayType === 'OVERNIGHT')) && <>
+      {!form.commissionPaid && <>
+        <label className="reception-checkbox"><input type="checkbox" checked={form.fromSalesAgent} onChange={(event) => setForm({ ...form, fromSalesAgent: event.target.checked, ...(event.target.checked ? { includeCommission: false } : {}) })} /><span>Client amené par une commerciale</span></label>
+        {form.fromSalesAgent && <><label><span>Nom de la commerciale</span><input value={form.salesAgentName} onChange={(event) => setForm({ ...form, salesAgentName: event.target.value })} required minLength={2} maxLength={70} /></label><label><span>Téléphone de la commerciale</span><input type="tel" value={form.salesAgentPhone} onChange={(event) => setForm({ ...form, salesAgentPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}
+      </>}
+      {!form.fromSalesAgent && (form.commissionPaid || (form.roomId && stayType === 'OVERNIGHT')) && <>
         <label className="reception-checkbox"><input type="checkbox" checked={form.includeCommission} disabled={form.commissionPaid} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>{form.commissionPaid ? 'Commission déjà versée depuis la caisse' : `Verser la commission depuis la caisse (${formatInputMoney(Number(REFERRAL_COMMISSION_XAF), currency)})`}</span></label>
         {form.includeCommission && <><label><span>Nom de la personne qui a apporté le client</span><input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required={!form.commissionPaid} minLength={2} maxLength={70} /></label><label><span>Téléphone de cette personne</span><input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required={!form.commissionPaid} minLength={6} maxLength={25} /></label></>}
       </>}

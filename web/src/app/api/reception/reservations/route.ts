@@ -160,6 +160,8 @@ const createSchema = z.object({
   receptionistBonusReason: z.string().trim().max(500).optional(),
   commissionRecipientName: z.union([z.literal(''), z.string().trim().min(2).max(70)]).optional(),
   commissionRecipientPhone: z.union([z.literal(''), z.string().trim().min(6).max(25)]).optional(),
+  salesAgentName: z.string().trim().min(2).max(70).optional(),
+  salesAgentPhone: z.string().trim().min(6).max(25).optional(),
   breakfastName: z.string().trim().min(2).max(160).default('Petit-déjeuner'),
   adults: z.number().int().min(1).max(2147483647).default(1),
   children: z.number().int().min(0).max(2147483647).default(0),
@@ -182,6 +184,12 @@ const createSchema = z.object({
   }
   if (value.includeCommission && (!value.roomId || value.stayType !== 'OVERNIGHT')) {
     context.addIssue({ code: 'custom', path: ['includeCommission'], message: 'La commission est disponible uniquement avec une chambre en nuitée.' });
+  }
+  if (Boolean(value.salesAgentName) !== Boolean(value.salesAgentPhone)) {
+    context.addIssue({ code: 'custom', path: ['salesAgentName'], message: 'Indiquez le nom et le téléphone de la commerciale.' });
+  }
+  if (value.salesAgentName && value.includeCommission) {
+    context.addIssue({ code: 'custom', path: ['includeCommission'], message: 'Aucune commission en caisse pour un client amené par une commerciale.' });
   }
   if (value.includeCommission && ((!value.commissionRecipientName || value.commissionRecipientName.length < 2) || (!value.commissionRecipientPhone || value.commissionRecipientPhone.length < 6))) {
     context.addIssue({ code: 'custom', path: ['commissionRecipientName'], message: 'Indiquez le nom et le téléphone de la personne qui a apporté le client.' });
@@ -440,6 +448,8 @@ export async function POST(request: Request) {
           receptionistBonusEligible: bonusEntitlement.isZero() || input.includeReceptionistBonus,
           receptionistBonusReason: bonusReason,
           totalAmount: accommodationAmount,
+          salesAgentName: input.salesAgentName ?? null,
+          salesAgentPhone: input.salesAgentPhone ?? null,
           createdBy: scope.userId,
           createdByName: scope.name,
           folio: {
@@ -512,6 +522,7 @@ export async function POST(request: Request) {
             accommodationAmount: accommodationAmount.toFixed(2),
             breakfastAmount: breakfastPrice.toFixed(2),
             commissionDeductedFromCash: commissionAmount.toFixed(2),
+            salesAgentName: input.salesAgentName ?? null,
             receptionistBonusEntitlement: bonusEntitlement.toFixed(2),
             receptionistBonusToSettleByManagement: input.includeReceptionistBonus && bonusEntitlement.gt(0) ? bonusEntitlement.toFixed(2) : '0.00',
             receptionistBonusReason: bonusReason,

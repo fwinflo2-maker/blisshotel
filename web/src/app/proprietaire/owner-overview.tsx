@@ -3,6 +3,7 @@
 import { DateInput } from '@/components/date-input';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Activity, AlertTriangle, BedDouble, CalendarDays, CircleDollarSign, FileText, History, Landmark, LayoutDashboard, LogIn, LogOut, Printer, RefreshCw, ScrollText, TrendingDown, TrendingUp, Users, Utensils, Wallet } from 'lucide-react';
+import SalesAgentsPanel from '@/features/sales-agents/sales-agents-panel';
 import styles from './owner-overview.module.css';
 import { RevenueTrendChart } from '@/components/dashboard-charts';
 import ReceptionistPerformance from '@/features/reception-performance/receptionist-performance';
@@ -56,13 +57,14 @@ type PlatformOverview = {
   services: { database: string };
 };
 
-type Tab = 'overview' | 'finance' | 'team' | 'restaurant' | 'ledger';
+type Tab = 'overview' | 'finance' | 'team' | 'restaurant' | 'salesAgents' | 'ledger';
 
 const TABS: { key: Tab; label: string; icon: typeof Activity }[] = [
   { key: 'overview', label: 'Vue d’ensemble', icon: LayoutDashboard },
   { key: 'finance', label: 'Finances', icon: Landmark },
   { key: 'team', label: 'Équipe', icon: Users },
   { key: 'restaurant', label: 'Bar-restaurant', icon: Utensils },
+  { key: 'salesAgents', label: 'Commerciales', icon: Users },
   { key: 'ledger', label: 'Registre', icon: ScrollText },
 ];
 
@@ -193,6 +195,7 @@ export default function OwnerOverview({ name, theme, mode = 'owner', platformOve
     finance: data?.debts.length ?? 0,
     team: 0,
     restaurant: lowStock,
+    salesAgents: 0,
     ledger: data?.shiftReports.length ?? 0,
   };
 
@@ -414,6 +417,8 @@ export default function OwnerOverview({ name, theme, mode = 'owner', platformOve
             {data.restaurantStock.length ? <div className={styles.tableWrap}><table><thead><tr><th>Produit</th><th>Stock</th><th>Seuil</th><th>Dernier comptage</th></tr></thead><tbody>{data.restaurantStock.map((item) => { const low = item.quantity !== null && item.alertAt !== null && Number(item.quantity) <= Number(item.alertAt); return <tr key={item.id} className={low ? styles.rowWarn : ''}><td>{item.name}{low && <small>Sous le seuil d’alerte</small>}</td><td>{item.quantity === null ? 'Non compté' : `${item.quantity} ${item.unit ?? ''}`}</td><td>{item.alertAt === null ? '—' : `${item.alertAt} ${item.unit ?? ''}`}</td><td>{item.lastCount ? `${item.lastCount.by} · ${dateTime(item.lastCount.at, timezone)}` : '—'}</td></tr>; })}</tbody></table></div> : <p className={styles.note}>Aucun produit de bar inventorié.</p>}
           </Panel>
         </>}
+
+        {tab === 'salesAgents' && <SalesAgentsPanel />}
 
         {tab === 'ledger' && <>
           <BusinessActivityExplorer currency={data.hotel.currency} timezone={timezone} className={styles.unifiedCard} />

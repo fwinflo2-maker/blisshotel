@@ -457,6 +457,8 @@ model Reservation {
   rateReason        String?            @db.VarChar(500)
   receptionistBonusEligible Boolean     @default(true)
   receptionistBonusReason   String?     @db.VarChar(500)
+  salesAgentName    String?            @db.VarChar(70)
+  salesAgentPhone   String?            @db.VarChar(25)
   totalAmount       Decimal            @db.Decimal(10, 2)
   createdBy         String
   createdByName     String?            @db.VarChar(160)

@@ -40,6 +40,7 @@ export async function GET() {
       where: {
         stayType: 'OVERNIGHT',
         status: { not: 'CANCELLED' },
+        salesAgentName: null,
         createdAt: { gte: new Date(Date.now() - ELIGIBLE_DAYS * 24 * 60 * 60 * 1000) },
         room: { is: roomAssignmentWhere(scope) },
       },
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
       if (!cash) throw new AppError(409, 'Le paiement en espèces n’est pas activé dans cet établissement.');
 
       const reservations = await tx.reservation.findMany({
-        where: { id: { in: ids }, stayType: 'OVERNIGHT', status: { not: 'CANCELLED' }, room: { is: roomAssignmentWhere(scope) } },
+        where: { id: { in: ids }, stayType: 'OVERNIGHT', status: { not: 'CANCELLED' }, salesAgentName: null, room: { is: roomAssignmentWhere(scope) } },
         select: { id: true, reference: true },
       });
       if (reservations.length !== ids.length) throw new AppError(409, 'Une réservation sélectionnée n’est plus disponible.');

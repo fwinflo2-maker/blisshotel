@@ -62,6 +62,8 @@ export type ReservationMinAggregateOutputType = {
   rateReason: string | null
   receptionistBonusEligible: boolean | null
   receptionistBonusReason: string | null
+  salesAgentName: string | null
+  salesAgentPhone: string | null
   totalAmount: runtime.Decimal | null
   createdBy: string | null
   createdByName: string | null
@@ -91,6 +93,8 @@ export type ReservationMaxAggregateOutputType = {
   rateReason: string | null
   receptionistBonusEligible: boolean | null
   receptionistBonusReason: string | null
+  salesAgentName: string | null
+  salesAgentPhone: string | null
   totalAmount: runtime.Decimal | null
   createdBy: string | null
   createdByName: string | null
@@ -120,6 +124,8 @@ export type ReservationCountAggregateOutputType = {
   rateReason: number
   receptionistBonusEligible: number
   receptionistBonusReason: number
+  salesAgentName: number
+  salesAgentPhone: number
   totalAmount: number
   createdBy: number
   createdByName: number
@@ -167,6 +173,8 @@ export type ReservationMinAggregateInputType = {
   rateReason?: true
   receptionistBonusEligible?: true
   receptionistBonusReason?: true
+  salesAgentName?: true
+  salesAgentPhone?: true
   totalAmount?: true
   createdBy?: true
   createdByName?: true
@@ -196,6 +204,8 @@ export type ReservationMaxAggregateInputType = {
   rateReason?: true
   receptionistBonusEligible?: true
   receptionistBonusReason?: true
+  salesAgentName?: true
+  salesAgentPhone?: true
   totalAmount?: true
   createdBy?: true
   createdByName?: true
@@ -225,6 +235,8 @@ export type ReservationCountAggregateInputType = {
   rateReason?: true
   receptionistBonusEligible?: true
   receptionistBonusReason?: true
+  salesAgentName?: true
+  salesAgentPhone?: true
   totalAmount?: true
   createdBy?: true
   createdByName?: true
@@ -341,6 +353,8 @@ export type ReservationGroupByOutputType = {
   rateReason: string | null
   receptionistBonusEligible: boolean
   receptionistBonusReason: string | null
+  salesAgentName: string | null
+  salesAgentPhone: string | null
   totalAmount: runtime.Decimal
   createdBy: string
   createdByName: string | null
@@ -393,6 +407,8 @@ export type ReservationWhereInput = {
   rateReason?: Prisma.StringNullableFilter<"Reservation"> | string | null
   receptionistBonusEligible?: Prisma.BoolFilter<"Reservation"> | boolean
   receptionistBonusReason?: Prisma.StringNullableFilter<"Reservation"> | string | null
+  salesAgentName?: Prisma.StringNullableFilter<"Reservation"> | string | null
+  salesAgentPhone?: Prisma.StringNullableFilter<"Reservation"> | string | null
   totalAmount?: Prisma.DecimalFilter<"Reservation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFilter<"Reservation"> | string
   createdByName?: Prisma.StringNullableFilter<"Reservation"> | string | null
@@ -429,6 +445,8 @@ export type ReservationOrderByWithRelationInput = {
   rateReason?: Prisma.SortOrderInput | Prisma.SortOrder
   receptionistBonusEligible?: Prisma.SortOrder
   receptionistBonusReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesAgentName?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesAgentPhone?: Prisma.SortOrderInput | Prisma.SortOrder
   totalAmount?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
   createdByName?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -468,6 +486,8 @@ export type ReservationWhereUniqueInput = Prisma.AtLeast<{
   rateReason?: Prisma.StringNullableFilter<"Reservation"> | string | null
   receptionistBonusEligible?: Prisma.BoolFilter<"Reservation"> | boolean
   receptionistBonusReason?: Prisma.StringNullableFilter<"Reservation"> | string | null
+  salesAgentName?: Prisma.StringNullableFilter<"Reservation"> | string | null
+  salesAgentPhone?: Prisma.StringNullableFilter<"Reservation"> | string | null
   totalAmount?: Prisma.DecimalFilter<"Reservation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFilter<"Reservation"> | string
   createdByName?: Prisma.StringNullableFilter<"Reservation"> | string | null
@@ -504,6 +524,8 @@ export type ReservationOrderByWithAggregationInput = {
   rateReason?: Prisma.SortOrderInput | Prisma.SortOrder
   receptionistBonusEligible?: Prisma.SortOrder
   receptionistBonusReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesAgentName?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesAgentPhone?: Prisma.SortOrderInput | Prisma.SortOrder
   totalAmount?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
   createdByName?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -541,6 +563,8 @@ export type ReservationScalarWhereWithAggregatesInput = {
   rateReason?: Prisma.StringNullableWithAggregatesFilter<"Reservation"> | string | null
   receptionistBonusEligible?: Prisma.BoolWithAggregatesFilter<"Reservation"> | boolean
   receptionistBonusReason?: Prisma.StringNullableWithAggregatesFilter<"Reservation"> | string | null
+  salesAgentName?: Prisma.StringNullableWithAggregatesFilter<"Reservation"> | string | null
+  salesAgentPhone?: Prisma.StringNullableWithAggregatesFilter<"Reservation"> | string | null
   totalAmount?: Prisma.DecimalWithAggregatesFilter<"Reservation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringWithAggregatesFilter<"Reservation"> | string
   createdByName?: Prisma.StringNullableWithAggregatesFilter<"Reservation"> | string | null
@@ -568,6 +592,8 @@ export type ReservationCreateInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -603,6 +629,8 @@ export type ReservationUncheckedCreateInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -634,6 +662,8 @@ export type ReservationUpdateInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -669,6 +699,8 @@ export type ReservationUncheckedUpdateInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -702,6 +734,8 @@ export type ReservationCreateManyInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -729,6 +763,8 @@ export type ReservationUpdateManyMutationInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -757,6 +793,8 @@ export type ReservationUncheckedUpdateManyInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -796,6 +834,8 @@ export type ReservationCountOrderByAggregateInput = {
   rateReason?: Prisma.SortOrder
   receptionistBonusEligible?: Prisma.SortOrder
   receptionistBonusReason?: Prisma.SortOrder
+  salesAgentName?: Prisma.SortOrder
+  salesAgentPhone?: Prisma.SortOrder
   totalAmount?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
   createdByName?: Prisma.SortOrder
@@ -833,6 +873,8 @@ export type ReservationMaxOrderByAggregateInput = {
   rateReason?: Prisma.SortOrder
   receptionistBonusEligible?: Prisma.SortOrder
   receptionistBonusReason?: Prisma.SortOrder
+  salesAgentName?: Prisma.SortOrder
+  salesAgentPhone?: Prisma.SortOrder
   totalAmount?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
   createdByName?: Prisma.SortOrder
@@ -862,6 +904,8 @@ export type ReservationMinOrderByAggregateInput = {
   rateReason?: Prisma.SortOrder
   receptionistBonusEligible?: Prisma.SortOrder
   receptionistBonusReason?: Prisma.SortOrder
+  salesAgentName?: Prisma.SortOrder
+  salesAgentPhone?: Prisma.SortOrder
   totalAmount?: Prisma.SortOrder
   createdBy?: Prisma.SortOrder
   createdByName?: Prisma.SortOrder
@@ -1101,6 +1145,8 @@ export type ReservationCreateWithoutCreatorInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1135,6 +1181,8 @@ export type ReservationUncheckedCreateWithoutCreatorInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1195,6 +1243,8 @@ export type ReservationScalarWhereInput = {
   rateReason?: Prisma.StringNullableFilter<"Reservation"> | string | null
   receptionistBonusEligible?: Prisma.BoolFilter<"Reservation"> | boolean
   receptionistBonusReason?: Prisma.StringNullableFilter<"Reservation"> | string | null
+  salesAgentName?: Prisma.StringNullableFilter<"Reservation"> | string | null
+  salesAgentPhone?: Prisma.StringNullableFilter<"Reservation"> | string | null
   totalAmount?: Prisma.DecimalFilter<"Reservation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFilter<"Reservation"> | string
   createdByName?: Prisma.StringNullableFilter<"Reservation"> | string | null
@@ -1222,6 +1272,8 @@ export type ReservationCreateWithoutRoomInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1255,6 +1307,8 @@ export type ReservationUncheckedCreateWithoutRoomInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -1311,6 +1365,8 @@ export type ReservationCreateWithoutClientInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1344,6 +1400,8 @@ export type ReservationUncheckedCreateWithoutClientInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -1400,6 +1458,8 @@ export type ReservationCreateWithoutStayInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1434,6 +1494,8 @@ export type ReservationUncheckedCreateWithoutStayInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -1480,6 +1542,8 @@ export type ReservationUpdateWithoutStayInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1514,6 +1578,8 @@ export type ReservationUncheckedUpdateWithoutStayInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1544,6 +1610,8 @@ export type ReservationCreateWithoutFolioInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1578,6 +1646,8 @@ export type ReservationUncheckedCreateWithoutFolioInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -1624,6 +1694,8 @@ export type ReservationUpdateWithoutFolioInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1658,6 +1730,8 @@ export type ReservationUncheckedUpdateWithoutFolioInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1688,6 +1762,8 @@ export type ReservationCreateWithoutRestaurantOrdersInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1722,6 +1798,8 @@ export type ReservationUncheckedCreateWithoutRestaurantOrdersInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -1768,6 +1846,8 @@ export type ReservationUpdateWithoutRestaurantOrdersInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1802,6 +1882,8 @@ export type ReservationUncheckedUpdateWithoutRestaurantOrdersInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1832,6 +1914,8 @@ export type ReservationCreateWithoutHousekeepingTasksInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -1866,6 +1950,8 @@ export type ReservationUncheckedCreateWithoutHousekeepingTasksInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -1912,6 +1998,8 @@ export type ReservationUpdateWithoutHousekeepingTasksInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1946,6 +2034,8 @@ export type ReservationUncheckedUpdateWithoutHousekeepingTasksInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1978,6 +2068,8 @@ export type ReservationCreateManyCreatorInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: string | null
   createdAt?: Date | string
@@ -2004,6 +2096,8 @@ export type ReservationUpdateWithoutCreatorInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2038,6 +2132,8 @@ export type ReservationUncheckedUpdateWithoutCreatorInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2070,6 +2166,8 @@ export type ReservationUncheckedUpdateManyWithoutCreatorInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2097,6 +2195,8 @@ export type ReservationCreateManyRoomInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -2124,6 +2224,8 @@ export type ReservationUpdateWithoutRoomInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2157,6 +2259,8 @@ export type ReservationUncheckedUpdateWithoutRoomInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2189,6 +2293,8 @@ export type ReservationUncheckedUpdateManyWithoutRoomInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2217,6 +2323,8 @@ export type ReservationCreateManyClientInput = {
   rateReason?: string | null
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: string | null
+  salesAgentName?: string | null
+  salesAgentPhone?: string | null
   totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy: string
   createdByName?: string | null
@@ -2244,6 +2352,8 @@ export type ReservationUpdateWithoutClientInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2277,6 +2387,8 @@ export type ReservationUncheckedUpdateWithoutClientInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2309,6 +2421,8 @@ export type ReservationUncheckedUpdateManyWithoutClientInput = {
   rateReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receptionistBonusEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   receptionistBonusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesAgentPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdByName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2378,6 +2492,8 @@ export type ReservationSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   rateReason?: boolean
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: boolean
+  salesAgentName?: boolean
+  salesAgentPhone?: boolean
   totalAmount?: boolean
   createdBy?: boolean
   createdByName?: boolean
@@ -2415,6 +2531,8 @@ export type ReservationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   rateReason?: boolean
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: boolean
+  salesAgentName?: boolean
+  salesAgentPhone?: boolean
   totalAmount?: boolean
   createdBy?: boolean
   createdByName?: boolean
@@ -2447,6 +2565,8 @@ export type ReservationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   rateReason?: boolean
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: boolean
+  salesAgentName?: boolean
+  salesAgentPhone?: boolean
   totalAmount?: boolean
   createdBy?: boolean
   createdByName?: boolean
@@ -2479,6 +2599,8 @@ export type ReservationSelectScalar = {
   rateReason?: boolean
   receptionistBonusEligible?: boolean
   receptionistBonusReason?: boolean
+  salesAgentName?: boolean
+  salesAgentPhone?: boolean
   totalAmount?: boolean
   createdBy?: boolean
   createdByName?: boolean
@@ -2488,7 +2610,7 @@ export type ReservationSelectScalar = {
   checkedOutAt?: boolean
 }
 
-export type ReservationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "clientId" | "roomId" | "reference" | "idempotencyKey" | "status" | "stayType" | "plannedCheckInAt" | "plannedCheckOutAt" | "checkInDate" | "checkOutDate" | "adults" | "children" | "nightlyRate" | "inputNightlyRate" | "inputCurrency" | "rateReason" | "receptionistBonusEligible" | "receptionistBonusReason" | "totalAmount" | "createdBy" | "createdByName" | "createdAt" | "updatedAt" | "checkedInAt" | "checkedOutAt", ExtArgs["result"]["reservation"]>
+export type ReservationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "clientId" | "roomId" | "reference" | "idempotencyKey" | "status" | "stayType" | "plannedCheckInAt" | "plannedCheckOutAt" | "checkInDate" | "checkOutDate" | "adults" | "children" | "nightlyRate" | "inputNightlyRate" | "inputCurrency" | "rateReason" | "receptionistBonusEligible" | "receptionistBonusReason" | "salesAgentName" | "salesAgentPhone" | "totalAmount" | "createdBy" | "createdByName" | "createdAt" | "updatedAt" | "checkedInAt" | "checkedOutAt", ExtArgs["result"]["reservation"]>
 export type ReservationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   creator?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   client?: boolean | Prisma.ClientDefaultArgs<ExtArgs>
@@ -2541,6 +2663,8 @@ export type $ReservationPayload<ExtArgs extends runtime.Types.Extensions.Interna
     rateReason: string | null
     receptionistBonusEligible: boolean
     receptionistBonusReason: string | null
+    salesAgentName: string | null
+    salesAgentPhone: string | null
     totalAmount: runtime.Decimal
     createdBy: string
     createdByName: string | null
@@ -2997,6 +3121,8 @@ export interface ReservationFieldRefs {
   readonly rateReason: Prisma.FieldRef<"Reservation", 'String'>
   readonly receptionistBonusEligible: Prisma.FieldRef<"Reservation", 'Boolean'>
   readonly receptionistBonusReason: Prisma.FieldRef<"Reservation", 'String'>
+  readonly salesAgentName: Prisma.FieldRef<"Reservation", 'String'>
+  readonly salesAgentPhone: Prisma.FieldRef<"Reservation", 'String'>
   readonly totalAmount: Prisma.FieldRef<"Reservation", 'Decimal'>
   readonly createdBy: Prisma.FieldRef<"Reservation", 'String'>
   readonly createdByName: Prisma.FieldRef<"Reservation", 'String'>
