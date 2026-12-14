@@ -38,6 +38,7 @@ type Overview = {
   restaurantStock: { id: string; name: string; active: boolean; quantity: string | null; unit: string | null; alertAt: string | null; lastCount: { by: string; at: string } | null }[];
   receptionistPerformance: ReceptionistPerformanceData;
   shiftReports: ShiftReport[];
+  salesAgentDays: { date: string; entries: NonNullable<ShiftReport['summary']['salesAgents']> }[];
 };
 
 type PlatformOverview = {
@@ -332,6 +333,10 @@ export default function OwnerOverview({ name, theme, mode = 'owner', platformOve
             </div>
           </Panel>
 
+          <Panel kicker="Commerciales · jour par jour" title="Clients amenés par les commerciales" icon={Users}>
+            {data.salesAgentDays.length ? <div className={styles.tableWrap} style={{ maxHeight: 320, overflowY: 'auto' }}><table><thead><tr><th>Jour</th><th>Commerciale · client amené</th></tr></thead><tbody>{data.salesAgentDays.map((day) => <tr key={day.date}><td>{shortDay(day.date)}</td><td>{day.entries.length ? day.entries.map((entry) => <div key={entry.reference}><b>{entry.agentName}</b> ({entry.agentPhone}) · {entry.client}{entry.room ? ` · chambre ${entry.room}` : ''}</div>) : 'Aucune commerciale n’a apporté de client.'}</td></tr>)}</tbody></table></div> : <p className={styles.note}>Le suivi des commerciales commence le 14/12/2026.</p>}
+          </Panel>
+
           <Panel kicker={`Tendances · ${trendMode === 'day' ? 'par jour' : trendMode === 'week' ? 'par semaine' : trendMode === 'month' ? 'par mois' : 'par année'}`} title="Hébergement, facturation et bar-restaurant" icon={Activity}>
             <RevenueTrendChart data={trendPoints} currency={data.hotel.currency} />
             {trendPoints.length === 0 && <p className={styles.note}>Aucun mouvement enregistré sur cette période. Le graphique reste prêt à afficher les prochaines opérations.</p>}
@@ -423,7 +428,7 @@ export default function OwnerOverview({ name, theme, mode = 'owner', platformOve
         {tab === 'ledger' && <>
           <BusinessActivityExplorer currency={data.hotel.currency} timezone={timezone} className={styles.unifiedCard} />
           <Panel kicker={`Réception & bar-restaurant · ${data.shiftReports.length} rapport(s) sur la période`} title="Rapports de fin de service" icon={FileText}>
-            {data.shiftReports.length ? <div className={styles.tableWrap}><table><thead><tr><th>Service / date</th><th>Responsable</th><th>Clients réservés</th><th>Factures soldées</th><th>Paiements</th><th>Document</th></tr></thead><tbody>{data.shiftReports.map((report) => { const rooms = [...new Set(report.summary.reservations?.clients.flatMap((client) => client.rooms ?? []) ?? [])]; return <tr key={report.id}><td>{report.summary.department === 'BAR_RESTAURANT' ? 'Bar & restaurant · 08 h à 08 h le lendemain' : `Réception · ${report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}`}<small>Heures réelles : {dateTime(report.startedAt, timezone)} – {dateTime(report.endedAt, timezone)}</small></td><td>{report.user.name}</td><td>{report.summary.reservations?.clientsCount ?? '—'}{report.summary.reservations && <small>{report.summary.reservations.paidClients} payés · {report.summary.reservations.unpaidClients} non payés</small>}{rooms.length > 0 && <small>Chambres : {rooms.join(', ')}</small>}</td><td>{report.summary.invoicesSettled?.count ?? '—'}</td><td>{report.summary.payments.count}</td><td><button className={styles.printButton} type="button" onClick={() => setSelectedShiftReport(report)}><FileText size={13} />Voir / PDF</button></td></tr>; })}</tbody></table></div> : <p className={styles.note}>Aucun rapport de service sur cette période.</p>}
+            {data.shiftReports.length ? <div className={styles.tableWrap}><table><thead><tr><th>Service / date</th><th>Responsable</th><th>Clients réservés</th><th>Factures soldées</th><th>Paiements</th><th>Commerciales</th><th>Document</th></tr></thead><tbody>{data.shiftReports.map((report) => { const rooms = [...new Set(report.summary.reservations?.clients.flatMap((client) => client.rooms ?? []) ?? [])]; return <tr key={report.id}><td>{report.summary.department === 'BAR_RESTAURANT' ? 'Bar & restaurant · 08 h à 08 h le lendemain' : `Réception · ${report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}`}<small>Heures réelles : {dateTime(report.startedAt, timezone)} – {dateTime(report.endedAt, timezone)}</small></td><td>{report.user.name}</td><td>{report.summary.reservations?.clientsCount ?? '—'}{report.summary.reservations && <small>{report.summary.reservations.paidClients} payés · {report.summary.reservations.unpaidClients} non payés</small>}{rooms.length > 0 && <small>Chambres : {rooms.join(', ')}</small>}</td><td>{report.summary.invoicesSettled?.count ?? '—'}</td><td>{report.summary.payments.count}</td><td>{!report.summary.salesAgents ? '—' : report.summary.salesAgents.length ? report.summary.salesAgents.map((entry) => <div key={entry.reference}><b>{entry.agentName}</b> · client {entry.client}</div>) : 'Aucune'}</td><td><button className={styles.printButton} type="button" onClick={() => setSelectedShiftReport(report)}><FileText size={13} />Voir / PDF</button></td></tr>; })}</tbody></table></div> : <p className={styles.note}>Aucun rapport de service sur cette période.</p>}
           </Panel>
           <section className={styles.grid}>
             <Panel kicker="Journal d’audit" title="Opérations récentes" icon={Activity}>

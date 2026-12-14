@@ -8,6 +8,7 @@ import { categoryFamily } from '@/server/restaurant';
 import { hotelConfiguration } from '@/server/hotel';
 import { isReceivable } from '@/server/receivables';
 import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '@/server/reception';
+import { attachSalesAgents } from '@/server/sales-agents';
 import { shiftReportInclude, summarizeReservedClients } from '@/server/shift-reports';
 import { calculateCashDrawer } from '@/features/shift-reports/domain';
 import { nightlyRatePolicy } from '@/features/reception/domain';
@@ -606,9 +607,7 @@ export async function PATCH(request: Request) {
       }
       return { session: updated, report };
     });
-    return NextResponse.json({
-      session: sessionSummary(session.session),
-      report: {
+    const [report] = await attachSalesAgents([{
         ...session.report,
         shiftDate: session.report.shiftDate.toISOString().slice(0, 10),
         startedAt: session.report.startedAt.toISOString(),
@@ -626,8 +625,8 @@ export async function PATCH(request: Request) {
           amount: expense.amount.toFixed(2),
           createdAt: expense.createdAt.toISOString(),
         })),
-      },
-    });
+    }]);
+    return NextResponse.json({ session: sessionSummary(session.session), report });
   } catch (error) {
     if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
     throw error;

@@ -7,6 +7,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { getReceptionistPerformance } from '@/server/reception-performance';
 import { isPerformanceGranularity } from '@/features/reception-performance/domain';
+import { attachSalesAgents, salesAgentDays } from '@/server/sales-agents';
 import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
@@ -206,7 +207,8 @@ export async function GET(request: Request) {
       hotel: { name: configuration.name, currency: configuration.currency, timezone: configuration.timezone },
       period: { from: fromText, to: toText, previousFrom: previousFromDate.toISOString().slice(0, 10), previousTo: shiftDays(fromDate, -1).toISOString().slice(0, 10) },
       receptionistPerformance,
-      shiftReports: shiftReports.map(serializeShiftReport),
+      shiftReports: await attachSalesAgents(shiftReports.map(serializeShiftReport)),
+      salesAgentDays: await salesAgentDays(fromText, toText, configuration.timezone),
       finance: {
         invoiced: invoices._sum.totalAmount?.toFixed(2) ?? '0.00', invoiceCount: invoices._count.id,
         collected: (payments._sum.amount ?? new Prisma.Decimal(0)).add(restaurantPaid).toFixed(2), paymentCount: payments._count.id + lodgedPaid._count.id + nonLodgedPaid._count.id,

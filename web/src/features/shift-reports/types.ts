@@ -26,6 +26,8 @@ export type ShiftReport = {
       checkIns: { reference: string; clientName: string; roomNumber: string | null; recordedAt: string; registeredBy?: string; ownReservation?: boolean }[];
       checkOuts: { reference: string; clientName: string; roomNumber: string | null; recordedAt: string; registeredBy?: string; ownReservation?: boolean }[];
     };
+    /** Ajouté à la lecture aux rapports de réception (voir server/sales-agents). */
+    salesAgents?: { agentName: string; agentPhone: string; client: string; room: string | null; reference: string }[];
     crossOperations?: {
       count: number;
       entries: { kind: string; label: string; reference: string; clientName: string; roomNumber: string | null; registeredBy: string; amount: string | null; at: string }[];

@@ -159,6 +159,14 @@ export default function ShiftReportPrintDialog({
           </table>}
         </section>
 
+        {summary.salesAgents && <section className={styles.section}>
+          <div className={styles.sectionHeading}><span>CIAL</span><h2>Commerciales</h2></div>
+          {summary.salesAgents.length ? <table className={styles.table}>
+            <thead><tr><th>Commerciale · téléphone</th><th>Client / réservation</th><th>Chambre</th></tr></thead>
+            <tbody>{summary.salesAgents.map((entry) => <tr key={entry.reference}><td>{entry.agentName}<small>{entry.agentPhone}</small></td><td>{entry.client}<small>{entry.reference}</small></td><td>{entry.room ?? 'Non attribuée'}</td></tr>)}</tbody>
+          </table> : <p className={styles.empty}>Aucune commerciale n’a apporté de client pendant ce service.</p>}
+        </section>}
+
         {summary.commissions && <section className={styles.section}>
           <div className={styles.sectionHeading}><span>COM</span><h2>Commissions déduites de la caisse</h2></div>
           <div className={styles.metrics}><div><span>Total des commissions</span><strong>{formatMoney(summary.commissions.total, hotel.currency)}</strong></div><div><span>Nombre</span><strong>{summary.commissions.count}</strong></div><div><span>Enregistrées par</span><strong>{summary.commissions.registeredBy}</strong></div></div>

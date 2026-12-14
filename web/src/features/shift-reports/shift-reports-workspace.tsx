@@ -85,7 +85,7 @@ export default function ShiftReportsWorkspace() {
     {error && <div className="sa-alert is-error" role="alert">{error}</div>}
     {busy && <div className="sa-loading" role="status">Chargement des rapports…</div>}
     {!busy && reports.length ? <div className="sa-table-wrap"><table className="sa-table">
-      <thead><tr><th>Date / service</th><th>Responsable</th><th>Clôture</th><th>Paiements</th><th>Dépenses</th><th>Écart caisse</th><th>Document</th></tr></thead>
+      <thead><tr><th>Date / service</th><th>Responsable</th><th>Clôture</th><th>Paiements</th><th>Dépenses</th><th>Écart caisse</th><th>Commerciales</th><th>Document</th></tr></thead>
       <tbody>{reports.map((report) => <tr key={report.id}>
         <td><strong>{report.summary.department === 'BAR_RESTAURANT' ? 'Bar & restaurant · 08 h à 08 h le lendemain' : `Réception · ${report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}`}</strong><small>{report.shiftDate}</small><small>Heures réelles : {formatDateTime(report.startedAt, hotel.timezone)} – {formatDateTime(report.endedAt, hotel.timezone)}</small></td>
         <td>{report.user.name}</td>
@@ -93,6 +93,7 @@ export default function ShiftReportsWorkspace() {
         <td>{formatMoney(report.summary.payments.total, hotel.currency)}<small>{report.summary.payments.count} règlement(s)</small>{Number(report.summary.reservations?.unpaidTotal) > 0 && <small>Impayé (hors caisse) : {formatMoney(report.summary.reservations!.unpaidTotal!, hotel.currency)}</small>}</td>
         <td>{formatMoney(report.summary.cash.totalExpenses, hotel.currency)}<small>{report.expenses.length} dépense(s)</small></td>
         <td>{formatMoney(report.summary.cash.variance, hotel.currency)}</td>
+        <td>{!report.summary.salesAgents ? '—' : report.summary.salesAgents.length ? report.summary.salesAgents.map((entry) => <small key={entry.reference}><b>{entry.agentName}</b> · client {entry.client}</small>) : 'Aucune'}</td>
         <td><button className="sa-button subtle" type="button" onClick={() => setSelectedReport(report)}><FileText size={14} /> Voir / PDF</button></td>
       </tr>)}</tbody>
     </table></div> : !busy && <div className="sa-empty"><span><CalendarDays size={18} /></span><p>Aucun rapport de fin de service pour cette période.</p></div>}

@@ -5,6 +5,7 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { parseDateOnly } from '@/server/reception';
+import { attachSalesAgents } from '@/server/sales-agents';
 import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports';
 
 export const instant = false;
@@ -79,7 +80,7 @@ export async function GET(request: Request) {
     }) : [];
 
     return NextResponse.json({
-      reports: reports.map((report) => {
+      reports: await attachSalesAgents(reports.map((report) => {
         const serialized = serializeShiftReport(report);
         const summary = report.summary as unknown as { department?: string; operations?: { checkIns?: number; checkOuts?: number }; [key: string]: unknown };
         if (summary.department === 'BAR_RESTAURANT') return serialized;
@@ -103,7 +104,7 @@ export async function GET(request: Request) {
             stayOperations: { checkIns, checkOuts },
           },
         };
-      }),
+      })),
       total,
       page,
       pageSize: 25,
