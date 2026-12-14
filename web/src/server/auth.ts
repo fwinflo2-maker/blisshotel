@@ -1,10 +1,11 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
 import { createHash, randomBytes } from 'node:crypto';
 import { db } from './db';
 import type { Prisma } from '@prisma/client';
+import { SESSION_USER_HEADER } from '@/features/access/session-guard';
 import { AppError, assertPermission, assertPlatformAccess, roomAssignmentFilter, type Scope } from './policy';
 import { hotelAdminDelegablePermissions, permissionsWithEnabledFeatures, type PermissionCode } from '@/features/access/catalog';
 export const cookieName = process.env.NODE_ENV === 'production' ? '__Host-bliss-session' : 'bliss-session';
@@ -25,6 +26,10 @@ export async function currentSession() {
 export async function requireSession() {
   const session = await currentSession();
   if (!session) throw new AppError(401, 'Veuillez vous connecter.');
+  const displayedUser = (await headers()).get(SESSION_USER_HEADER);
+  if (displayedUser && displayedUser !== session.userId) {
+    throw new AppError(401, 'Un autre compte s’est connecté dans ce navigateur. Reconnectez-vous.');
+  }
   return session;
 }
 export async function pageSession() {

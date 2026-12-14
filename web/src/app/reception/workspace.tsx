@@ -19,6 +19,7 @@ import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
 import { useRouter } from 'next/navigation';
 import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTimeToUtc, nightsBetween, receptionistBonusEntitlement, REFERRAL_COMMISSION_XAF, siestaEndAt, timeRangesOverlap } from '@/features/reception/domain';
+import { guardSessionUser } from '@/features/access/session-guard';
 import ShiftReportPrintDialog from '@/features/shift-reports/shift-report-print-dialog';
 import type { ShiftExpenseDraft, ShiftReport, ShiftReportCloseInput } from '@/features/shift-reports/types';
 import './reception.css';
@@ -371,6 +372,8 @@ function capitalizeClientName(name: string) {
 export default function ReceptionWorkspace({ name, configuration, account }: { name: string; configuration: HotelConfiguration; account: { id: string; email: string; role: string; activeFrom: string | null; createdAt: string } }) {
   const router = useRouter();
   const { theme, toggleTheme } = useDashboardTheme();
+  // Déclaré avant tout chargement pour que le premier appel soit déjà protégé.
+  useEffect(() => guardSessionUser(account.id), [account.id]);
   const [section, setSection] = useState<Section>('overview');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -633,7 +636,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   }, []);
 
   const loadShiftReports = useCallback(async () => {
-    const data = await api<{ reports: ShiftReport[] }>('/api/shift-reports');
+    const data = await api<{ reports: ShiftReport[] }>('/api/shift-reports?scope=own');
     setShiftReports(data.reports);
   }, []);
 
@@ -1757,7 +1760,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       />}
       {clientDetail && <ClientDialog data={clientDetail} close={() => setClientDetail(null)} currency={configuration.currency} timezone={configuration.timezone} methods={overview?.paymentMethods ?? []} cashOpen={Boolean(overview?.cashSession)} canCollect={(overview?.permissions ?? []).includes('payments.collect')} onAdvance={(client, payload) => void collectClientAdvance(client, payload)} />}
       {receipt && <ReceiptDialog data={receipt} close={() => setReceipt(null)} currency={configuration.currency} timezone={configuration.timezone} />}
-      {selectedShiftReport && <ShiftReportPrintDialog report={selectedShiftReport} hotel={configuration} close={() => setSelectedShiftReport(null)} />}
+      {selectedShiftReport && <ShiftReportPrintDialog report={selectedShiftReport} hotel={configuration} allowCorrection={false} close={() => setSelectedShiftReport(null)} />}
       {invoicePrintOpen && selectedFolio?.invoice && <InvoicePrintDialog
         data={selectedFolio}
         hotelName={configuration.name}

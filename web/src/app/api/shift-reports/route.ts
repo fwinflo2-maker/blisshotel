@@ -38,7 +38,8 @@ export async function GET(request: Request) {
     const rawPage = Number(params.get('page') ?? 1);
     const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? Math.min(rawPage, 10000) : 1;
     const where = {
-      ...(!canViewAllReports ? { userId: session.userId } : {}),
+      // scope=own : l'écran « Ma caisse » ne montre jamais les rapports d'un collègue, quel que soit le rôle.
+      ...(!canViewAllReports || params.get('scope') === 'own' ? { userId: session.userId } : {}),
       ...(parsedShiftType?.success ? { shiftType: parsedShiftType.data } : {}),
       ...(from || to ? { shiftDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
     };

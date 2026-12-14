@@ -49,10 +49,13 @@ export default function ShiftReportPrintDialog({
   report,
   hotel,
   close,
+  allowCorrection = true,
 }: {
   report: ShiftReport;
   hotel: { name: string; currency: string; timezone: string };
   close: () => void;
+  /** Faux dans l'espace réception : la correction se fait depuis les espaces de direction. */
+  allowCorrection?: boolean;
 }) {
   useEffect(() => {
     document.body.dataset.printShiftReport = 'true';
@@ -67,13 +70,14 @@ export default function ShiftReportPrintDialog({
   const [saving, setSaving] = useState(false);
   const [corrected, setCorrected] = useState<{ countedAmount: string; variance: string; correction: CashCorrection } | null>(null);
   useEffect(() => {
+    if (!allowCorrection) return;
     let active = true;
     fetch(`/api/shift-reports/${report.id}`)
       .then((response) => response.ok ? response.json() : null)
       .then((data) => { if (active) setCanCorrect(Boolean(data?.canCorrect)); })
       .catch(() => {});
     return () => { active = false; };
-  }, [report.id]);
+  }, [report.id, allowCorrection]);
 
   async function saveCorrection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
