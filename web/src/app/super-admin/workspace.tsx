@@ -455,7 +455,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
 
         <section className="sa-content">
           <div className="sa-page-heading">
-            <div><p className="sa-eyebrow">{isOwnerWorkspace || isHotelAdminWorkspace ? 'Gestion de l’hôtel' : 'SUPER ADMIN · Contrôle global du logiciel'}</p><h1>{title}</h1><p className="sa-subtitle">{isHotelAdminWorkspace ? section === 'my-rooms' ? 'Suivi des chambres qui vous sont confiées dans BLISS HOTEL.' : 'Consultation des rapports de fin de service de la réception.' : section === 'overview' ? isOwnerWorkspace ? 'Vue d’ensemble de l’activité et des indicateurs de BLISS HOTEL.' : 'Santé technique, comptes, accès et sécurité de la plateforme BLISS HÔTEL.' : section === 'historical-reservations' ? 'Enregistrement rétroactif des séjours terminés et attribution à un réceptionniste.' : section === 'reception-history' ? 'Consultation des recettes, clients, séjours et opérations par réceptionniste.' : section === 'restaurant-history' ? 'Historique des commandes, encaissements, caisses, stocks et opérations du personnel Bar-Restaurant.' : section === 'stats' ? 'Indicateurs hôteliers : occupation, tarifs moyens, encaissements, créances et mix des paiements.' : isOwnerWorkspace ? 'Gestion des utilisateurs, de l’inventaire, des affectations et des accès de BLISS HOTEL.' : 'Contrôle technique et configuration de BLISS HÔTEL.'}</p></div>
+            <div><p className="sa-eyebrow">{isOwnerWorkspace || isHotelAdminWorkspace ? 'Gestion de l’hôtel' : 'SUPER ADMIN · Contrôle global du logiciel'}</p><h1>{title}</h1><p className="sa-subtitle">{section === 'reception-cancellations' ? 'Qui a annulé quelle réservation, et quand.' : isHotelAdminWorkspace ? section === 'my-rooms' ? 'Suivi des chambres qui vous sont confiées dans BLISS HOTEL.' : 'Consultation des rapports de fin de service de la réception.' : section === 'overview' ? isOwnerWorkspace ? 'Vue d’ensemble de l’activité et des indicateurs de BLISS HOTEL.' : 'Santé technique, comptes, accès et sécurité de la plateforme BLISS HÔTEL.' : section === 'historical-reservations' ? 'Enregistrement rétroactif des séjours terminés et attribution à un réceptionniste.' : section === 'reception-history' ? 'Consultation des recettes, clients, séjours et opérations par réceptionniste.' : section === 'restaurant-history' ? 'Historique des commandes, encaissements, caisses, stocks et opérations du personnel Bar-Restaurant.' : section === 'stats' ? 'Indicateurs hôteliers : occupation, tarifs moyens, encaissements, créances et mix des paiements.' : isOwnerWorkspace ? 'Gestion des utilisateurs, de l’inventaire, des affectations et des accès de BLISS HOTEL.' : 'Contrôle technique et configuration de BLISS HÔTEL.'}</p></div>
             {!isOwnerWorkspace && !isHotelAdminWorkspace && <span className="sa-environment"><i />{overview?.environment ?? '…'}</span>}
           </div>
           {error && <div className="sa-alert is-error" role="alert"><ShieldAlert size={17} />{error}</div>}
@@ -603,10 +603,26 @@ function ReceptionCancellationsSection({ events, total, page, changePage }: {
     CONFIRMED: 'Confirmée',
     CHECKED_IN: 'En séjour',
   };
-  return <div className="sa-panel sa-table-panel">
+  const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' });
+  const time = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' });
+  const days = new Map<string, ReceptionCancellation[]>();
+  for (const event of events) {
+    const key = day.format(new Date(event.createdAt));
+    days.set(key, [...(days.get(key) ?? []), event]);
+  }
+  return <div className="sa-panel sa-table-panel sa-cancel">
     <div className="sa-panel-heading"><div><p>Traçabilité · lecture seule</p><h2>Annulations de réservations <small>{total}</small></h2></div><ClipboardList size={18} /></div>
-    <p className="sa-subtitle">Les réservations annulées par un compte Réceptionniste restent conservées dans le système. Cet historique ne permet ni suppression définitive ni restauration.</p>
-    {events.length ? <div className="sa-table-wrap"><table className="sa-table"><thead><tr><th>Date et heure</th><th>Réceptionniste</th><th>Réservation / client</th><th>Chambre</th><th>Statut avant annulation</th></tr></thead><tbody>{events.map((event) => <tr key={event.id}><td>{formatDate(event.createdAt)}</td><td>{event.receptionist}</td><td>{event.reservation?.reference ?? 'Réservation non disponible'}<small>{event.reservation?.client.name ?? ''}</small></td><td>{event.reservation?.room?.number ?? '—'}</td><td>{event.previousStatus ? statusLabels[event.previousStatus] ?? event.previousStatus : '—'}</td></tr>)}</tbody></table></div> : <EmptyState text="Aucune annulation de réservation par un compte Réceptionniste n’a été journalisée." />}
+    <p className="sa-cancel-note">Les réservations annulées par un compte Réceptionniste restent conservées. Cet historique ne permet ni suppression définitive ni restauration.</p>
+    {events.length ? [...days].map(([label, items]) => <section key={label} className="sa-cancel-day">
+      <h3><span>{label}</span><b>{items.length}</b></h3>
+      <ul>{items.map((event) => <li key={event.id}>
+        <time dateTime={event.createdAt}>{time.format(new Date(event.createdAt))}</time>
+        <div className="sa-cancel-room"><small>Ch.</small><strong>{event.reservation?.room?.number ?? '—'}</strong></div>
+        <div className="sa-cancel-client"><strong>{event.reservation?.client.name ?? 'Réservation non disponible'}</strong><small>{event.reservation?.reference ?? ''}</small></div>
+        <div className="sa-cancel-by"><small>Annulée par</small><span>{event.receptionist}</span></div>
+        <span className="sa-cancel-status">{event.previousStatus ? `Était ${(statusLabels[event.previousStatus] ?? event.previousStatus).toLowerCase()}` : 'Statut inconnu'}</span>
+      </li>)}</ul>
+    </section>) : <EmptyState text="Aucune annulation de réservation par un compte Réceptionniste n’a été journalisée." />}
     <div className="sa-pagination"><span>Page {page} / {pages}</span><div><button className="sa-button" disabled={page <= 1} onClick={() => changePage(page - 1)}>Précédent</button><button className="sa-button" disabled={page >= pages} onClick={() => changePage(page + 1)}>Suivant</button></div></div>
   </div>;
 }

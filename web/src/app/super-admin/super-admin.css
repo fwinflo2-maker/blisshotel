@@ -545,3 +545,34 @@
 .sa-shell[data-audience="platform"][data-theme="dark"] .sa-panel-heading > div > p { color: #d7b277; }
 .sa-shell[data-audience="platform"][data-theme="dark"] .sa-environment { border-color: #4a3f2b; background: #2c271c; color: #e8c37f; }
 .sa-shell[data-audience="platform"] .sa-panel-heading { color: #a8814b; }
+
+/* Annulations Réception : une ligne par annulation, regroupées par jour. */
+.sa-cancel { container-type: inline-size; }
+.sa-cancel-note { margin: -6px 16px 14px; color: #6f8094; font-size: 12px; line-height: 1.5; }
+.sa-cancel-day h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 9px 16px; border-top: 1px solid #edf0f4; background: #fafbfd; color: #53677c; font-size: 12px; }
+.sa-cancel-day h3 span::first-letter { text-transform: uppercase; }
+.sa-cancel-day h3 b { padding: 2px 9px; border-radius: 999px; background: #fdeeea; color: #b04a34; font-size: 11px; }
+.sa-cancel-day ul { margin: 0; padding: 0; list-style: none; }
+.sa-cancel-day li { display: grid; grid-template-columns: 46px 50px minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 16px; border-top: 1px solid #edf0f4; }
+.sa-cancel-day time { color: #243a52; font-size: 12px; font-weight: 800; }
+.sa-cancel-room { display: grid; place-items: center; min-height: 40px; border-radius: 9px; background: #eaf3fb; color: #2f6fa5; }
+.sa-cancel-room small { font-size: 8px; font-weight: 800; text-transform: uppercase; }
+.sa-cancel-room strong { font-size: 14px; }
+.sa-cancel-client, .sa-cancel-by { min-width: 0; overflow-wrap: anywhere; }
+.sa-cancel-client strong { display: block; color: #18324a; font-size: 13px; }
+.sa-cancel-client small, .sa-cancel-by small { display: block; color: #8290a1; font-size: 11px; }
+.sa-cancel-by span { color: #30475e; font-size: 12px; font-weight: 700; }
+.sa-cancel-status { justify-self: end; padding: 4px 9px; border-radius: 999px; background: #f1f3f6; color: #5f7085; font-size: 11px; font-weight: 750; white-space: nowrap; }
+@container (max-width: 600px) {
+  .sa-cancel-day li { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .sa-cancel-day time { grid-column: 3; grid-row: 1; justify-self: end; }
+  .sa-cancel-room { grid-column: 1; grid-row: 1; }
+  .sa-cancel-client { grid-column: 2; grid-row: 1; }
+  .sa-cancel-by { grid-column: 2; grid-row: 2; }
+  .sa-cancel-status { grid-column: 3; grid-row: 2; }
+}
+.sa-shell[data-theme="dark"] .sa-cancel-day h3 { border-color: #344657; background: #1b2735; color: #c3cfdc; }
+.sa-shell[data-theme="dark"] .sa-cancel-day li { border-color: #344657; }
+.sa-shell[data-theme="dark"] .sa-cancel-day time, .sa-shell[data-theme="dark"] .sa-cancel-client strong, .sa-shell[data-theme="dark"] .sa-cancel-by span { color: #e8eef5; }
+.sa-shell[data-theme="dark"] .sa-cancel-room { background: #24394d; color: #9cc8ee; }
+.sa-shell[data-theme="dark"] .sa-cancel-status { background: #2c3c4e; color: #c5d4e2; }
