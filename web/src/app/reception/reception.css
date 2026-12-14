@@ -1003,3 +1003,5 @@
 @container (max-width: 760px) {
   .reception-shell .reception-cards .reception-activity-group th { display: block; width: auto; height: auto; padding: 4px 0; text-align: left; }
 }
+.reception-checkout-check { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0; padding: 10px 12px; border: 1px solid #e5eaf0; border-radius: 8px; font-size: 12px; line-height: 1.5; color: #18324a; cursor: pointer; }
+.reception-checkout-check input { flex: none; width: 17px; height: 17px; margin: 0; }

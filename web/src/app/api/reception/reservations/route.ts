@@ -10,6 +10,7 @@ import { countNights, folioTotals, hotelDateKey, lockAndCheckRoom, parseDateOnly
 import { DEFAULT_BREAKFAST_PRICE_XAF, isRateOutsideRange, nightlyRatePolicy, REFERRAL_COMMISSION_XAF, siestaEndAt } from '@/features/reception/domain';
 import { convertFromXaf, convertToXaf } from '@/server/currency';
 import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
+import { closeOverdueSiestas } from '@/server/stay-checkout';
 
 export const instant = false;
 
@@ -81,6 +82,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const scope = await authorizedScope('reservations.view');
+    await closeOverdueSiestas();
     const query = url.searchParams.get('q')?.trim() ?? '';
     const statusFilter = (url.searchParams.get('status')?.trim().toUpperCase().split(',') ?? [])
       .filter((value): value is 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'CHECKED_IN' | 'CHECKED_OUT' =>

@@ -10,6 +10,8 @@ import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionAuditActions } from '@/server/reception-audit';
 import { prefixEquals } from '@/server/sql-compat';
 
+import { closeOverdueSiestas } from '@/server/stay-checkout';
+
 export const instant = false;
 
 export async function GET(request: Request) {
@@ -17,6 +19,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const period = parsePeriod(url.searchParams.get('period'));
     const scope = await authorizedScope('dashboard.view');
+    await closeOverdueSiestas();
     if (scope.roleCode === 'HOTEL_ADMIN') return NextResponse.json({ error: 'Utilisez le tableau de bord de votre périmètre Administrateur Hôtel.' }, { status: 403 });
     const configuration = await hotelConfiguration();
 
@@ -259,7 +262,7 @@ export async function GET(request: Request) {
           id,
           number,
           floor,
-          state: !active || status === 'OUT_OF_SERVICE' ? 'Indisponible' : 'Prête',
+          state: !active || status === 'OUT_OF_SERVICE' ? 'Indisponible' : status === 'DIRTY' ? 'À vérifier' : 'Prête',
           priceMin: minimum.toFixed(2),
           priceMax: maximum.toFixed(2),
         };

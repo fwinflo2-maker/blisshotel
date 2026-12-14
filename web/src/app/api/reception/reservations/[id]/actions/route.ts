@@ -7,6 +7,7 @@ import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff } from '@/server/reception';
 import { canCheckout } from '@/features/reception/domain';
+import { issueStayInvoice } from '@/server/stay-checkout';
 import { siestaEndAt } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
 import { forUpdateClause } from '@/server/sql-compat';
@@ -17,6 +18,7 @@ const actionSchema = z.object({
   action: z.enum(['confirm', 'cancel', 'check-in', 'check-out', 'reactivate']),
   actualCheckInAt: z.string().datetime({ offset: true }).optional(),
   correctionReason: z.string().trim().min(8).max(500).optional(),
+  presenceVerified: z.literal(true).optional(),
   lateCheckout: z.discriminatedUnion('decision', [
     z.object({ decision: z.literal('next_night') }),
     z.object({
@@ -52,7 +54,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const parsed = actionSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Action de réservation invalide.' }, { status: 400 });
-    const { action, actualCheckInAt: correctedArrival, correctionReason, lateCheckout } = parsed.data;
+    const { action, actualCheckInAt: correctedArrival, correctionReason, lateCheckout, presenceVerified } = parsed.data;
+    if (action === 'check-out' && !presenceVerified) {
+      return NextResponse.json({ error: 'Vérifiez la chambre et confirmez le départ du client avant le check-out.' }, { status: 400 });
+    }
     const scope = await authorizedScope(requiredPermission[action]);
     if (correctedArrival) await authorizedScope('stays.checkin.correct');
     const configuration = await hotelConfiguration();
@@ -325,6 +330,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         }
       }
 
+      // Sieste : la facture est émise au départ, sans passage obligatoire par le folio.
+      if (!folio.invoice && reservation.stayType === 'SIESTA' && folioTotals(folio).billed.gt(0)) {
+        const client = await tx.client.findUniqueOrThrow({ where: { id: reservation.clientId }, select: { name: true } });
+        const invoice = await issueStayInvoice(tx, {
+          folioId: folio.id,
+          total: folioTotals(folio).billed,
+          payerName: client.name,
+          cashierName: scope.name,
+          actorId: scope.userId,
+        });
+        folio = { ...folio, invoice };
+      }
+
       if (!folio.invoice) {
         if (lateCheckoutRecorded) {
           return { status: before, requiresPayment: true, requiresInvoice: true, balance: folioTotals(folio).balance.toFixed(2) };
@@ -363,7 +381,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           action: 'RECEPTION_STAY_CHECK_OUT',
           result: 'SUCCESS',
           targetId: id,
-          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2) },
+          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2), presenceVerified: true },
         },
       });
       return { status: 'CHECKED_OUT' };

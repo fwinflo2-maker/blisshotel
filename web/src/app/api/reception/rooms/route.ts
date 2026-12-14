@@ -6,6 +6,7 @@ import { hotelDateKey, parseDateOnly } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
 import { DEFAULT_BREAKFAST_PRICE_XAF, nightlyRatePolicy } from '@/features/reception/domain';
 import { convertFromXaf } from '@/server/currency';
+import { closeOverdueSiestas } from '@/server/stay-checkout';
 
 export const instant = false;
 
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const scope = await authorizedScope('rooms.view');
+    await closeOverdueSiestas();
     const configuration = await hotelConfiguration();
     const startText = url.searchParams.get('from') ?? hotelDateKey(new Date(), configuration.timezone);
     const start = parseDateOnly(startText);
