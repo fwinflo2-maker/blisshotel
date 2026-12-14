@@ -390,6 +390,8 @@ export async function POST(request: Request) {
         const totalAmount = accommodationAmount.add(breakfastPrice).toDecimalPlaces(2);
         if (totalAmount.gt('99999999.99')) throw new AppError(400, 'Le montant total dépasse la limite comptable autorisée.');
 
+        // Le dossier reste au nom de son auteur ; il revient au réceptionniste seulement si la direction lui accorde le bonus.
+        const bonusGranted = input.includeReceptionistBonus && bonusEntitlement.gt(0);
         const isNewClient = !input.clientId;
         const client = input.clientId
           ? await tx.client.findUnique({ where: { id: input.clientId }, select: { id: true, name: true } })
@@ -402,8 +404,8 @@ export async function POST(request: Request) {
               address: input.client!.address || null,
               idType: input.client!.idType || null,
               idNumber: input.client!.idNumber || null,
-              createdBy: receptionist.id,
-              createdByName: receptionist.name,
+              createdBy: actor.id,
+              createdByName: actor.name,
               createdAt: checkedOutAt,
             },
             select: { id: true, name: true },
@@ -433,8 +435,8 @@ export async function POST(request: Request) {
             receptionistBonusEligible: bonusEntitlement.isZero() || input.includeReceptionistBonus,
             receptionistBonusReason: bonusReason,
             totalAmount,
-            createdBy: receptionist.id,
-            createdByName: receptionist.name,
+            createdBy: bonusGranted ? receptionist.id : actor.id,
+            createdByName: bonusGranted && actor.id !== receptionist.id ? `${receptionist.name} (saisie : ${actor.name})`.slice(0, 160) : actor.name,
             checkedInAt,
             checkedOutAt: input.paymentReceived ? checkedOutAt : null,
             createdAt: checkedOutAt,
@@ -444,8 +446,8 @@ export async function POST(request: Request) {
                 checkedInAt,
                 checkInRecordedAt: recordedAt,
                 expectedCheckOutAt: checkedOutAt,
-                ...(input.paymentReceived ? { checkedOutAt, checkOutRecordedAt: recordedAt, checkedOutBy: receptionist.id } : {}),
-                checkedInBy: receptionist.id,
+                ...(input.paymentReceived ? { checkedOutAt, checkOutRecordedAt: recordedAt, checkedOutBy: actor.id } : {}),
+                checkedInBy: actor.id,
               },
             },
             folio: {
@@ -458,14 +460,14 @@ export async function POST(request: Request) {
                         ? 'Sieste historique · 3 h 30'
                         : `Hébergement historique · ${nights} nuit${nights > 1 ? 's' : ''}`,
                       amount: accommodationAmount,
-                      createdBy: receptionist.id,
+                      createdBy: actor.id,
                       createdAt: checkedOutAt,
                     },
                     ...(breakfastPrice.gt(0) ? [{
                       type: 'SERVICE' as const,
                       description: input.breakfastName,
                       amount: breakfastPrice,
-                      createdBy: receptionist.id,
+                      createdBy: actor.id,
                       createdAt: checkedOutAt,
                     }] : []),
                   ],
@@ -480,15 +482,16 @@ export async function POST(request: Request) {
         }
 
         if (commissionAmount.gt(0) || input.paymentReceived) {
+          // La direction n'écrit jamais dans la caisse ouverte d'un réceptionniste.
           const [cashMethod, openCashSession] = await Promise.all([
             tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } }),
-            tx.cashSession.findFirst({ where: { userId: receptionist.id, status: 'OPEN' }, select: { id: true } }),
+            selfService ? tx.cashSession.findFirst({ where: { userId: actor.id, status: 'OPEN' }, select: { id: true } }) : null,
           ]);
           if (!cashMethod) throw new AppError(409, 'Le moyen de paiement Espèces n’est pas configuré.');
           if (selfService && !openCashSession) throw new AppError(409, 'Ouvrez votre caisse avant d’enregistrer l’encaissement.');
           const historicalCashSession = openCashSession ?? await tx.cashSession.create({
             data: {
-              userId: receptionist.id,
+              userId: actor.id,
               status: 'CLOSED',
               openingAmount: new Prisma.Decimal(0),
               countedAmount: new Prisma.Decimal(0),
@@ -505,7 +508,7 @@ export async function POST(request: Request) {
             await tx.payment.create({ data: {
               cashSessionId: cashSession.id,
               paymentMethodId: cashMethod.id,
-              receivedBy: receptionist.id,
+              receivedBy: actor.id,
               idempotencyKey: `HIST-COMMISSION-${reservation.id}`,
               amount: commissionAmount.neg(),
               description: `Commission réservation ${reservation.reference} · Bénéficiaire: ${input.commissionRecipientName} · Tél: ${input.commissionRecipientPhone}`,
@@ -518,7 +521,7 @@ export async function POST(request: Request) {
               folioId: reservation.folio.id,
               cashSessionId: cashSession.id,
               paymentMethodId: cashMethod.id,
-              receivedBy: receptionist.id,
+              receivedBy: actor.id,
               idempotencyKey: `HIST-PAYMENT-${reservation.id}`,
               amount: totalAmount,
               description: `Règlement du séjour ${reservation.reference} (saisie historique)`,
@@ -531,7 +534,7 @@ export async function POST(request: Request) {
 
         await tx.auditLog.create({
           data: {
-            actorId: receptionist.id,
+            actorId: actor.id,
             action: 'RECEPTION_RESERVATION_CREATE',
             result: 'SUCCESS',
             targetId: reservation.id,
@@ -549,7 +552,7 @@ export async function POST(request: Request) {
         });
         await tx.auditLog.create({
           data: {
-            actorId: receptionist.id,
+            actorId: actor.id,
             action: 'RECEPTION_STAY_CHECK_OUT',
             result: 'SUCCESS',
             targetId: reservation.id,
@@ -565,7 +568,7 @@ export async function POST(request: Request) {
         if (isNewClient) {
           await tx.auditLog.create({
             data: {
-              actorId: receptionist.id,
+              actorId: actor.id,
               action: 'RECEPTION_CLIENT_CREATE',
               result: 'SUCCESS',
               targetId: client.id,

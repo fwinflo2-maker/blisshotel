@@ -307,7 +307,7 @@ export default function HistoricalReservationForm({ selfService = false }: { sel
         {selectedRoom?.capacity && <p className="sa-help">Capacité maximale de la chambre : {selectedRoom.capacity} personne(s).</p>}
       </section>
 
-      <label className="sa-history-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>Je confirme que ces données correspondent à un séjour réellement effectué{selfService ? '.' : ' et que le réceptionniste sélectionné est celui à qui l’activité doit être attribuée.'}</span></label>
+      <label className="sa-history-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>Je confirme que ces données correspondent à un séjour réellement effectué{selfService ? '.' : '. La saisie et l’encaissement sont enregistrés à mon nom, hors de la caisse du réceptionniste.'}</span></label>
       <div className="sa-history-actions"><button className="sa-button primary" disabled={busy || options.receptionists.length === 0 || options.rooms.length === 0}>{busy ? 'Enregistrement…' : 'Enregistrer la réservation historique'}</button></div>
       {options.receptionists.length === 0 && <p className="sa-help">Aucun compte avec le rôle Réceptionniste n’est disponible. Créez ou réactivez un compte avant la saisie.</p>}
     </form>}
