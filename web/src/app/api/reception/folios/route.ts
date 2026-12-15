@@ -4,12 +4,14 @@ import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { folioTotals } from '@/server/reception';
+import { hotelConfiguration } from '@/server/hotel';
+import { periodStartInTimeZone } from '@/features/reception/domain';
 
 export const instant = false;
 
 const folioInclude = {
   lines: { select: { amount: true } },
-  payments: { select: { amount: true } },
+  payments: { select: { amount: true, createdAt: true } },
   invoice: { select: { id: true, number: true, payerName: true, currency: true, totalAmount: true, issuedAt: true } },
   reservation: {
     select: {
@@ -34,6 +36,12 @@ export async function GET(request: Request) {
     await authorizedScope('folios.view');
     const status = url.searchParams.get('status') ?? 'all';
     const query = url.searchParams.get('q')?.trim() ?? '';
+    const periodParam = url.searchParams.get('period') ?? 'all';
+    const period = periodParam === 'day' || periodParam === 'week' || periodParam === 'month' || periodParam === 'year' ? periodParam : null;
+    const configuration = period ? await hotelConfiguration() : null;
+    const rangeStart = configuration && period
+      ? periodStartInTimeZone(period, new Date(), configuration.timezone)
+      : null;
 
     const folios = await db.folio.findMany({
       where: {
@@ -48,7 +56,7 @@ export async function GET(request: Request) {
         ...(status === 'invoiced' ? { invoice: { isNot: {} } } : {}),
       },
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      take: rangeStart ? 2000 : 200,
       include: folioInclude,
     });
 
@@ -59,7 +67,14 @@ export async function GET(request: Request) {
         const paymentStatus = totals.balance.gt(0)
           ? (totals.paid.gt(0) ? 'partial' : 'unpaid')
           : 'paid';
+        const paidAt = folio.payments.reduce<Date | null>(
+          (latest, payment) => (!latest || payment.createdAt > latest ? payment.createdAt : latest),
+          null,
+        );
+        const activityAt = paidAt ?? folio.invoice?.issuedAt ?? folio.createdAt;
         return {
+          paidAt: paidAt?.toISOString() ?? null,
+          activityAt: activityAt.toISOString(),
           id: folio.id,
           status: folio.status,
           paymentStatus,
@@ -80,7 +95,8 @@ export async function GET(request: Request) {
           },
         };
       })
-      .filter((item) => status === 'all' || status === 'invoiced' || item.paymentStatus === status);
+      .filter((item) => (!rangeStart || new Date(item.activityAt) >= rangeStart)
+        && (status === 'all' || status === 'invoiced' || item.paymentStatus === status));
 
     return NextResponse.json({ folios: items });
   } catch (error) {

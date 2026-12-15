@@ -81,7 +81,7 @@ type Overview = {
 type Client = { id: string; name: string; phone: string | null; email: string | null; nationality?: string | null; address?: string | null; idType?: string | null; idNumber?: string | null; notes?: string | null; idDocumentName?: string | null; idDocumentUploadedAt?: string | null; idDocument?: { name: string; mime: string | null; size: number | null; uploadedAt: string | null; uploadedBy: string | null } | null; createdAt?: string; createdBy?: string | null; createdByName?: string | null; creator?: { name: string } | null; credit?: { total: string; payments: CreditPayment[] } | null; _count?: { reservations: number } };
 type ActivityEvent = { id: string; action: string; result: string; targetId: string | null; details: unknown; createdAt: string; mine: boolean; actor: string };
 type NotificationItem = { id: string; message: string; readAt: string | null; createdAt: string };
-type FolioListItem = { id: string; status: string; paymentStatus: 'paid' | 'partial' | 'unpaid'; billed: string; paid: string; balance: string; invoice: { id: string; number: string; payerName: string | null; currency: string; totalAmount: string; issuedAt: string } | null; reservation: { id: string; reference: string; status: string; stayType: 'SIESTA' | 'OVERNIGHT'; createdByName: string | null; checkInDate: string; checkOutDate: string; client: { id: string; name: string; phone: string | null }; room: string | null } };
+type FolioListItem = { id: string; status: string; paymentStatus: 'paid' | 'partial' | 'unpaid'; billed: string; paid: string; balance: string; paidAt: string | null; activityAt: string; invoice: { id: string; number: string; payerName: string | null; currency: string; totalAmount: string; issuedAt: string } | null; reservation: { id: string; reference: string; status: string; stayType: 'SIESTA' | 'OVERNIGHT'; createdByName: string | null; checkInDate: string; checkOutDate: string; client: { id: string; name: string; phone: string | null }; room: string | null } };
 type RestaurantOrder = { id: string; number: string; source: 'ROOM_SERVICE' | 'RESTAURANT'; status: string; receptionReadAt: string | null; guestName: string; createdByName: string; notes: string | null; totalAmount: string; createdAt: string; room: { id: string; number: string } | null; reservation: { id: string; reference: string; checkInDate: string; checkOutDate: string; client: { name: string; phone: string | null } } | null; lines: { id: string; name: string; category: string; billingUnit: string; quantity: number; unitPrice: string; lineTotal: string }[] };
 const restaurantOrderStatusLabels: Record<string, string> = {
   PENDING_RECEPTION: 'À confirmer par la réception',
@@ -399,6 +399,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   const [restaurantOrderUnreadCount, setRestaurantOrderUnreadCount] = useState(0);
   const restaurantOrderUnreadCountRef = useRef<number | null>(null);
   const [folioFilter, setFolioFilter] = useState('all');
+  const [folioPeriod, setFolioPeriod] = useState<'all' | StatPeriod>('all');
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [activityFilters, setActivityFilters] = useState({ scope: 'all', period: 'week' });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -598,8 +599,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     setStays(data.reservations);
   }, []);
 
-  const loadFolioList = useCallback(async (status = 'all') => {
-    const data = await api<{ folios: FolioListItem[] }>(`/api/reception/folios?status=${encodeURIComponent(status)}`);
+  const loadFolioList = useCallback(async (status = 'all', period: 'all' | StatPeriod = 'all') => {
+    const data = await api<{ folios: FolioListItem[] }>(`/api/reception/folios?status=${encodeURIComponent(status)}&period=${encodeURIComponent(period)}`);
     setFolioList(data.folios);
   }, []);
 
@@ -698,7 +699,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         await Promise.all([loadRooms(planner.from, planner.to), loadOverview(), loadStays()]);
       }
       if (section === 'cash') await Promise.all([loadCashSessions(), loadOverview(), loadShiftReports(), loadClients()]);
-      if (section === 'folios') await Promise.all([loadFolioList(folioFilter), loadOverview()]);
+      if (section === 'folios') await Promise.all([loadFolioList(folioFilter, folioPeriod), loadOverview()]);
       if (section === 'restaurantOrders') await loadRestaurantOrders();
       if (section === 'activity') await loadActivity(activityFilters);
       if (section === 'folios' && selectedFolioId) await loadFolio(selectedFolioId);
@@ -707,7 +708,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     } finally {
       if (showLoading) setBusy(false);
     }
-  }, [section, search, clientSearch, planner.from, planner.to, selectedFolio?.id, reservationFilter, folioFilter, activityFilters, loadOverview, loadReservations, loadClients, loadRooms, loadCashSessions, loadShiftReports, loadFolio, loadStays, loadFolioList, loadRestaurantOrders, loadActivity, loadNotifications, title]);
+  }, [section, search, clientSearch, planner.from, planner.to, selectedFolio?.id, reservationFilter, folioFilter, folioPeriod, activityFilters, loadOverview, loadReservations, loadClients, loadRooms, loadCashSessions, loadShiftReports, loadFolio, loadStays, loadFolioList, loadRestaurantOrders, loadActivity, loadNotifications, title]);
 
   useEffect(() => {
     // Keep the selected workspace section synchronized with persisted hotel data.
@@ -1609,6 +1610,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
               data={folioList}
               filter={folioFilter}
               setFilter={setFolioFilter}
+              period={folioPeriod}
+              setPeriod={setFolioPeriod}
               open={(folioId) => void openFolioFromList(folioId)}
               openingId={folioOpeningId}
               currency={configuration.currency}
@@ -2748,16 +2751,19 @@ function InvoicePrintDialog({ data, hotelName, timezone, close }: {
   );
 }
 
-function FolioListSection({ data, filter, setFilter, open, openingId, currency, timezone }: {
+function FolioListSection({ data, filter, setFilter, period, setPeriod, open, openingId, currency, timezone }: {
   data: FolioListItem[];
   filter: string;
   setFilter: (next: string) => void;
+  period: 'all' | StatPeriod;
+  setPeriod: (next: 'all' | StatPeriod) => void;
   open: (folioId: string) => void;
   openingId: string | null;
   currency: string;
   timezone: string;
 }) {
   const filters: [string, string][] = [['all', 'Toutes'], ['unpaid', 'Impayées'], ['partial', 'Partielles'], ['paid', 'Payées'], ['invoiced', 'Facturées']];
+  const periodFilters: ['all' | StatPeriod, string][] = [['all', 'Toutes'], ['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']];
   const labels: Record<string, string> = { paid: 'Payée', partial: 'Partielle', unpaid: 'Impayée' };
   const [query, setQuery] = useState('');
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -2774,6 +2780,7 @@ function FolioListSection({ data, filter, setFilter, open, openingId, currency, 
 
   return <>
     <div className="reception-period-filter" role="group" aria-label="Filtres des factures"><span>Filtrer :</span>{filters.map(([value, label]) => <button key={value} type="button" className={`reception-chip${filter === value ? ' is-active' : ''}`} onClick={() => setFilter(value)}>{label}</button>)}</div>
+    <div className="reception-period-filter" role="group" aria-label="Période des factures"><span>Période :</span>{periodFilters.map(([value, label]) => <button key={value} type="button" className={`reception-chip${period === value ? ' is-active' : ''}`} onClick={() => setPeriod(value)}>{label}</button>)}</div>
     <div className="reception-search-row">
       <div className="reception-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client, chambre, référence ou n° de facture" aria-label="Rechercher une facture" /></div>
       <span>{shown.length} folio(s) · reste à encaisser {formatMoney(totalDue, currency)}</span>
@@ -2808,6 +2815,7 @@ function FolioListSection({ data, filter, setFilter, open, openingId, currency, 
                   <div><dt>Facturé / encaissé / dû</dt><dd>{formatMoney(item.billed, itemCurrency)} / {formatMoney(item.paid, itemCurrency)} / {formatMoney(item.balance, itemCurrency)}</dd></div>
                   <div><dt>Créée par</dt><dd>{item.reservation.createdByName ?? '—'}</dd></div>
                   {item.invoice && <><div><dt>Facture</dt><dd>{item.invoice.number} · émise le {formatDateTime(item.invoice.issuedAt, timezone)}</dd></div><div><dt>Payeur</dt><dd>{item.invoice.payerName ?? item.reservation.client.name}</dd></div></>}
+                  {item.paidAt && <div><dt>Dernier règlement</dt><dd>{formatDateTime(item.paidAt, timezone)}</dd></div>}
                 </dl></div>}
               </li>;
             })}
