@@ -135,10 +135,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const today = hotelDateKey(new Date(), configuration.timezone);
         const checkInDate = reservation.checkInDate.toISOString().slice(0, 10);
         const earliestCheckIn = new Date(Date.parse(`${today}T00:00:00.000Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+        // Une sieste peut être enregistrée le jour même ou avec un jour de retard.
+        const earliestSiestaCheckIn = new Date(Date.parse(`${today}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
         if (reservation.stayType === 'SIESTA'
-          ? today !== checkInDate
+          ? checkInDate > today || checkInDate < earliestSiestaCheckIn
           : checkInDate > today || checkInDate < earliestCheckIn) {
-          throw new AppError(409, 'Le check-in est autorisé à la date prévue ou jusqu’à 7 jours après l’arrivée.');
+          throw new AppError(409, reservation.stayType === 'SIESTA'
+            ? 'Le check-in d’une sieste est autorisé le jour même ou le lendemain.'
+            : 'Le check-in est autorisé à la date prévue ou jusqu’à 7 jours après l’arrivée.');
         }
 
         const recordedAt = new Date();

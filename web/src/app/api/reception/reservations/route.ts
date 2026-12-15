@@ -289,8 +289,10 @@ export async function POST(request: Request) {
         ? new Date(Date.parse(`${endDay}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10)
         : endDay;
       checkOutDate = parseDateOnly(checkoutDay);
-      if (input.checkInDate < today) {
-        return NextResponse.json({ error: 'Une sieste ne peut pas être réservée dans le passé.' }, { status: 400 });
+      // Une sieste peut être enregistrée le jour même ou avec un jour de retard.
+      const earliestSiestaCheckIn = new Date(Date.parse(`${today}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
+      if (input.checkInDate < earliestSiestaCheckIn) {
+        return NextResponse.json({ error: 'Une sieste ne peut être enregistrée que le jour même ou la veille.' }, { status: 400 });
       }
     }
     retryContext = {

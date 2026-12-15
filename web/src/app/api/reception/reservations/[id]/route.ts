@@ -316,8 +316,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
         const endDay = hotelDateKey(plannedCheckOutAt, configuration.timezone);
         checkOutDate = parseDateOnly(endDay === day ? new Date(Date.parse(`${day}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10) : endDay);
-        if (day !== before.checkInDate.toISOString().slice(0, 10) && day < hotelDateKey(new Date(), configuration.timezone)) {
-          throw new AppError(400, 'Une sieste ne peut pas être réservée dans le passé.');
+        const siestaToday = hotelDateKey(new Date(), configuration.timezone);
+        const earliestSiestaDay = new Date(Date.parse(`${siestaToday}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
+        if (day !== before.checkInDate.toISOString().slice(0, 10) && day < earliestSiestaDay) {
+          throw new AppError(400, 'Une sieste ne peut être déplacée que dans la limite d’un jour de retard.');
         }
       } else {
         plannedCheckInAt = parseHotelDateTime(`${checkInDate.toISOString().slice(0, 10)}T${configuration.checkOutTime}`, configuration.timezone);
