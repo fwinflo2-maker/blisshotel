@@ -37,7 +37,7 @@ type AccountingData = {
 
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-type AccountingSection = 'overview' | 'stats' | 'receivables' | 'payments' | 'expenses' | 'restaurant' | 'carte' | 'inventory' | 'clients' | 'shift-reports';
+type AccountingSection = 'overview' | 'stats' | 'receivables' | 'payments' | 'expenses' | 'restaurant' | 'restaurant-overview' | 'restaurant-depots' | 'restaurant-team' | 'inventory-accounting' | 'carte' | 'inventory' | 'clients' | 'shift-reports';
 const sectionMeta: Record<AccountingSection, { title: string; subtitle: string }> = {
   overview: { title: 'Vue d’ensemble comptable', subtitle: 'Encaissements, factures, dépenses et résultat estimé de la période.' },
   stats: { title: 'Statistiques hôtelières', subtitle: 'Occupation, tarifs moyens, encaissements, créances et mix des paiements.' },
@@ -45,6 +45,10 @@ const sectionMeta: Record<AccountingSection, { title: string; subtitle: string }
   payments: { title: 'Paiements & caisses', subtitle: 'Encaissements récents et clôtures de caisse de la période.' },
   expenses: { title: 'Dépenses', subtitle: 'Dépenses signalées par la réception sur la période.' },
   restaurant: { title: 'Bar & restaurant', subtitle: 'Dépôts, achats, transferts, ventes et encaissements du bar-restaurant.' },
+  'restaurant-overview': { title: 'Bar & restaurant', subtitle: 'Ventes, encaissements et activité du bar-restaurant.' },
+  'restaurant-depots': { title: 'Dépôts & transferts', subtitle: 'Achats et transferts du dépôt principal au dépôt ventes.' },
+  'restaurant-team': { title: 'Équipe bar & resto', subtitle: 'Gestion des comptes de l’équipe du bar-restaurant.' },
+  'inventory-accounting': { title: 'Inventaire comptable Bliss Hôtel', subtitle: 'État valorisé des stocks, des comptages et des mouvements.' },
   carte: { title: 'Carte & produits', subtitle: 'Gestion des plats, boissons et tarifs du bar-restaurant.' },
   inventory: { title: 'Stocks', subtitle: 'Comptages, mouvements et alertes des produits du bar-restaurant.' },
   clients: { title: 'Clients et séjours', subtitle: 'Fiches clients et historique des séjours.' },
@@ -56,7 +60,7 @@ const navItems: { id: AccountingSection; href: string; label: string; icon: type
   { id: 'receivables', href: '/comptabilite/creances', label: 'Créances clients', icon: ChartNoAxesCombined },
   { id: 'payments', href: '/comptabilite/paiements', label: 'Paiements & caisses', icon: Banknote },
   { id: 'expenses', href: '/comptabilite/depenses', label: 'Dépenses', icon: ReceiptText },
-  { id: 'restaurant', href: '/comptabilite/bar-restaurant', label: 'Bar & restaurant', icon: Utensils },
+  { id: 'restaurant-overview', href: '/comptabilite/bar-restaurant', label: 'Bar & restaurant', icon: Utensils },
   { id: 'clients', href: '/comptabilite/clients', label: 'Clients et séjours', icon: Building2 },
   { id: 'shift-reports', href: '/comptabilite/rapports-de-service', label: 'Rapports de service', icon: FileText },
 ];
@@ -145,17 +149,59 @@ export default function AccountingWorkspace({ name, section = 'overview' }: { na
      <aside className="accounting-sidebar"><p className="accounting-sidebar-label">ESPACE COMPTABLE</p><nav className="accounting-sidebar-nav" aria-label="Navigation comptable">
        {navItems.map(({ id, href, label, icon: Icon }) => <Link key={id} href={href} className={section === id || (id === 'overview' && pathname === '/comptabilite') ? 'is-current' : ''} aria-current={section === id ? 'page' : undefined}><Icon size={17} /><span>{label}</span></Link>)}
        <p className="accounting-sidebar-label accounting-sidebar-secondary">BAR &amp; RESTAURANT</p>
-       <Link href="/comptabilite/bar-restaurant" className={pathname === '/comptabilite/bar-restaurant' ? 'is-current' : ''} aria-current={pathname === '/comptabilite/bar-restaurant' ? 'page' : undefined}><ArrowLeftRight size={17} /><span>Dépôts &amp; transferts</span></Link>
-       <Link href="/comptabilite/bar-restaurant#equipe-bar"><Users size={17} /><span>Équipe bar &amp; resto</span></Link>
+       <Link href="/comptabilite/depots-restaurant" className={section === 'restaurant-depots' ? 'is-current' : ''} aria-current={section === 'restaurant-depots' ? 'page' : undefined}><ArrowLeftRight size={17} /><span>Dépôts &amp; transferts</span></Link>
+       <Link href="/comptabilite/equipe-bar" className={section === 'restaurant-team' ? 'is-current' : ''} aria-current={section === 'restaurant-team' ? 'page' : undefined}><Users size={17} /><span>Équipe bar &amp; resto</span></Link>
        <Link href="/comptabilite/carte-produits" className={pathname === '/comptabilite/carte-produits' ? 'is-current' : ''} aria-current={pathname === '/comptabilite/carte-produits' ? 'page' : undefined}><Utensils size={17} /><span>Carte &amp; produits</span></Link>
        <Link href="/comptabilite/inventaire" className={pathname === '/comptabilite/inventaire' ? 'is-current' : ''} aria-current={pathname === '/comptabilite/inventaire' ? 'page' : undefined}><PackageOpen size={17} /><span>Stocks</span></Link>
-       <Link href="/comptabilite/bar-restaurant#etat-comptable-bliss" className={pathname === '/comptabilite/bar-restaurant' ? 'is-current' : ''}><PackageOpen size={17} /><span>Inventaire comptable Bliss Hôtel</span></Link>
+       <Link href="/comptabilite/inventaire-comptable" className={section === 'inventory-accounting' ? 'is-current' : ''} aria-current={section === 'inventory-accounting' ? 'page' : undefined}><PackageOpen size={17} /><span>Inventaire comptable Bliss Hôtel</span></Link>
      </nav><div className="accounting-sidebar-user"><span className="accounting-sidebar-user-name">{name}<small>Comptable</small></span><ProfileLauncher name={name} className="accounting-profile-launcher" /><button className="accounting-sidebar-logout" onClick={() => void logout()}><LogOut size={16} /><span>Déconnexion</span></button></div><div className="accounting-sidebar-footer"><span className="accounting-status-dot" />Données actualisées à la demande</div></aside>
      <section className="accounting-content"><div className="accounting-title"><div><p>CONTRÔLE FINANCIER</p><h1>{sectionMeta[section].title}</h1><span>{sectionMeta[section].subtitle}</span></div><div className="accounting-actions"><button className="accounting-refresh" disabled={busy} onClick={() => void load()}><RefreshCw size={15} />Actualiser</button><button className="accounting-refresh" onClick={exportReport} disabled={!data}><Download size={15} />Exporter CSV</button><button className="accounting-refresh" onClick={() => window.print()} disabled={!data}><Printer size={15} />Imprimer</button></div></div>
       <div className="accounting-presets" aria-label="Périodes rapides">{([['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']] as const).map(([value, label]) => <button type="button" key={value} className={periodPreset === value ? 'is-active' : ''} onClick={() => setPreset(value)}>{label}</button>)}</div><form className="accounting-period" onSubmit={(event) => { event.preventDefault(); void load(); }}><CalendarDays size={17} /><label>Du<DateInput min={historyMin} max={today} value={from} onChange={(event) => { setFrom(event.target.value); setPeriodPreset('custom'); }} required /></label><label>Au<DateInput min={historyMin} max={today} value={to} onChange={(event) => { setTo(event.target.value); setPeriodPreset('custom'); }} required /></label><button>Appliquer</button></form>
       {error && <div className="accounting-error" role="alert">{error}</div>}{busy && <p className="accounting-loading">Chargement des données…</p>}
-      {section === 'restaurant' && <RestaurantStockManager />}
-      {section === 'restaurant' && !summary && <><RestaurantDepots /><RestaurantTeam /></>}
+      {section === 'restaurant-depots' && <RestaurantDepots />}
+      {section === 'restaurant-team' && <RestaurantTeam />}
+      {section === 'inventory' && !summary && <RestaurantStockManager />}
+      {summary && section === 'restaurant-overview' && <section className="accounting-panel">
+        <div className="accounting-panel-title"><div><p>BAR &amp; RESTAURANT · PÉRIODE SÉLECTIONNÉE</p><h2>Ventes, encaissements et clientèle</h2></div><Utensils size={18} /></div>
+        <div className="accounting-restaurant-summary">
+          <div><span>Commandes servies</span><strong>{data?.restaurant.servedCount} · {money(data?.restaurant.salesAmount ?? '0')}</strong></div>
+          <div><span>Ventes non rejetées</span><strong>{data?.restaurant.orderCount} · {money(data?.restaurant.totalOrderAmount ?? '0')}</strong></div>
+          <div><span>Clients logés · ventes servies</span><strong>{data?.restaurant.lodgedSales.orders} · {money(data?.restaurant.lodgedSales.amount ?? '0')}</strong></div>
+          <div><span>Clients non logés · ventes servies</span><strong>{data?.restaurant.nonLodgedSales.orders} · {money(data?.restaurant.nonLodgedSales.amount ?? '0')}</strong></div>
+          <div><span>Encaissements directs</span><strong>{money(data?.restaurant.paidAmount ?? '0')}</strong></div>
+        </div>
+        {data?.restaurant.salesByServer.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Serveuse</th><th>Commandes servies</th><th>Ventes</th><th>Encaissements directs</th></tr></thead><tbody>{data.restaurant.salesByServer.map((server) => <tr key={server.name}><td>{server.name}</td><td>{server.served}</td><td>{money(server.sales)}</td><td>{money(server.collected)}</td></tr>)}</tbody></table></div> : <p className="accounting-empty">Aucune vente servie sur cette période.</p>}
+        {data?.restaurant.orders.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Date</th><th>Commande / client</th><th>Articles</th><th>Serveuse</th><th>Statut / paiement</th><th>Montant</th></tr></thead><tbody>{data.restaurant.orders.map((order) => <tr key={order.id}><td>{new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.createdAt))}</td><td>{order.number} · {order.guestName}<small>{order.room ? `Chambre ${order.room}` : 'Client non logé'}</small></td><td>{order.lines.map((line) => `${line.name} × ${line.quantity}`).join(', ')}</td><td>{order.createdByName}</td><td>{order.status}{order.paidAt && <small>Payé par {order.paidByName} · {order.paymentMethod?.name}</small>}</td><td><strong>{money(order.totalAmount)}</strong></td></tr>)}</tbody></table></div> : <p className="accounting-empty">Aucune commande restaurant sur cette période.</p>}
+        <p className="accounting-note">La gestion des dépôts, de l’équipe, de la carte et des comptages se trouve dans les pages dédiées du menu « Bar &amp; restaurant ».</p>
+      </section>}
+      {summary && section === 'inventory-accounting' && <section className="accounting-panel">
+        <div className="accounting-panel-title"><div><p>ÉTAT COMPTABLE · BLISS HÔTEL</p><h2>Inventaire du bar &amp; restaurant</h2></div><PackageOpen size={18} /></div>
+        <div className="accounting-inventory-summary">
+          <div><span>Valeur dépôt principal</span><strong>{money(summary.inventory.mainValue)}</strong></div>
+          <div><span>Valeur dépôt ventes</span><strong>{money(summary.inventory.salesValue)}</strong></div>
+          <div><span>Valeur totale</span><strong>{money(summary.inventory.totalValue)}</strong></div>
+          <div><span>Stocks à vérifier</span><strong>{summary.inventory.lowStockCount + summary.inventory.uncountedCount}</strong></div>
+        </div>
+        <div className="accounting-result-grid">
+          <div><span>Achats sur la période</span><strong>{money(summary.inventory.purchaseAmount)}</strong><small>{summary.inventory.purchaseQuantity} article(s)</small></div>
+          <div><span>Ventes bar</span><strong>{summary.inventory.salesQuantity}</strong><small>quantité débitée</small></div>
+          <div><span>Pertes</span><strong>{summary.inventory.lossQuantity}</strong><small>quantité enregistrée</small></div>
+          <div><span>Consommation interne</span><strong>{summary.inventory.internalUseQuantity}</strong><small>{summary.inventory.countCount} comptage(s), {summary.inventory.transferCount} mouvement(s) de transfert</small></div>
+        </div>
+        {barInventory.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Produit</th><th>Dépôt principal</th><th>Dépôt ventes</th><th>Prix d’achat</th><th>Valeur en stock</th><th>Comptages période</th></tr></thead><tbody>{barInventory.map((item) => {
+          const totalQuantity = Number(item.mainQuantity ?? 0) + Number(item.quantity ?? 0);
+          return <tr key={item.id}>
+            <td><strong>{item.name}</strong>{item.deleted && <small>Produit retiré de la carte</small>}</td>
+            <td>{item.mainQuantity ?? '—'} {item.unit ?? ''}</td>
+            <td>{item.quantity ?? '—'} {item.unit ?? ''}</td>
+            <td>{item.purchasePrice ? money(item.purchasePrice) : '—'}</td>
+            <td>{item.purchasePrice ? money((totalQuantity * Number(item.purchasePrice)).toFixed(2)) : '—'}</td>
+            <td>{item.counts.length}</td>
+          </tr>;
+        })}</tbody></table></div> : <p className="accounting-empty">Aucun produit suivi dans l’inventaire comptable.</p>}
+        <p className="accounting-note">La valorisation utilise le dernier coût d’achat connu. Consultez « Stocks » pour enregistrer un comptage physique ou un mouvement.</p>
+        <Link className="accounting-refresh accounting-inventory-jump" href="/comptabilite/inventaire"><PackageOpen size={15} />Ouvrir la gestion des stocks</Link>
+      </section>}
        {summary && <>{section === 'overview' && <><BusinessActivityExplorer /><div id="accounting-summary" className="accounting-cards">
         <article><ReceiptText /><span>Factures émises</span><strong>{summary.invoicesCount}</strong><small>{money(summary.invoicedAmount)} facturés sur la période</small></article>
         <article><Wallet /><span>Paiements enregistrés</span><strong>{summary.paymentsCount}</strong><small>{money(summary.collectedAmount)} encaissés sur la période</small></article>

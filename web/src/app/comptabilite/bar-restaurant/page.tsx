@@ -9,5 +9,5 @@ export default async function AccountingRestaurantPage() {
   if (session.user.platformAdmin) redirect('/super-admin');
   if (session.user.role?.code !== 'ACCOUNTANT') redirect('/acces-refuse');
   await pageScope('accounting.view');
-  return <AccountingWorkspace name={session.user.name} section="restaurant" />;
+  return <AccountingWorkspace name={session.user.name} section="restaurant-overview" />;
 }
