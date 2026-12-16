@@ -112,7 +112,7 @@ export default function RestaurantDepots() {
   }
 
   return <>
-    <section className="accounting-panel">
+    <section id="etat-comptable-bliss" className="accounting-panel">
       <div className="accounting-panel-title"><div><p>ÉTAT COMPTABLE · BLISS HÔTEL</p><h2>Inventaire du bar &amp; restaurant</h2></div><Warehouse size={18} /></div>
       {data && <div className="accounting-inventory-summary">
         <div><span>Valeur dépôt principal</span><strong>{money(data.depots.MAIN.valuation)}</strong></div>
