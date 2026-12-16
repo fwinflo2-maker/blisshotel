@@ -97,7 +97,7 @@ export default function RestaurantStockManager() {
         <div className={countedToday < inventoryItems.length ? 'has-alert' : ''}><span>Comptés aujourd’hui</span><strong>{countedToday} / {inventoryItems.length}</strong></div>
       </div>
     </section>
-    <section className="accounting-panel">
+    <section id="etat-comptable-bliss" className="accounting-panel">
       <div className="accounting-panel-title"><div><p>COMPTAGE PHYSIQUE</p><h2>Quantités réellement présentes</h2></div></div>
       {inventoryItems.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Produit</th><th>Stock actuel</th><th>Quantité comptée</th><th>Unité</th><th>Seuil d’alerte</th><th>Observation</th><th></th></tr></thead><tbody>{inventoryItems.map((item) => {
         const draft = drafts[item.id] ?? { quantity: '', unit: item.stockUnit ?? defaultStockUnit(item.category), alertAt: item.stockAlertAt ?? '', note: '' };
