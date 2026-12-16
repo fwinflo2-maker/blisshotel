@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizedScope } from '@/server/auth';
@@ -149,16 +150,51 @@ export async function POST(request: Request) {
       if (!method) throw new AppError(400, 'Ce moyen de paiement n’est pas activé dans cet établissement.');
 
       if (input.folioId) {
-        const folio = await tx.folio.findFirst({
-          where: { id: input.folioId, OR: [{ status: 'OPEN' }, { status: 'CLOSED', invoice: { isNot: {} } }] },
+        let folio = await tx.folio.findFirst({
+          where: { id: input.folioId, OR: [{ status: 'OPEN' }, { status: 'CLOSED' }] },
           include: {
             lines: { select: { amount: true } },
             payments: { select: { amount: true } },
-            invoice: { select: { number: true, totalAmount: true } },
+            invoice: { select: { number: true, totalAmount: true, payerName: true, cashierName: true } },
             reservation: { select: { createdBy: true, reference: true, client: { select: { name: true } } } },
           },
         });
         if (!folio) throw new AppError(409, 'Ce folio ne comporte pas de facture à encaisser.');
+        if (!folio.invoice) {
+          if (folio.status !== 'CLOSED') throw new AppError(409, 'Émettez d’abord la facture de ce folio.');
+          const billed = folioTotals(folio).billed;
+          if (!billed.gt(0)) throw new AppError(409, 'Le folio ne contient aucun montant à facturer.');
+          const number = `BH-${new Date().getFullYear()}-${randomBytes(4).toString('hex').toUpperCase()}`;
+          const payerName = folio.reservation.client.name;
+          const invoice = await tx.invoice.create({
+            data: {
+              folioId: input.folioId,
+              number,
+              payerName,
+              cashierName: scope.name,
+              currency: 'XAF',
+              totalAmount: billed,
+            },
+            select: { number: true, totalAmount: true, payerName: true, cashierName: true },
+          });
+          folio = { ...folio, invoice };
+          await tx.auditLog.create({
+            data: {
+              actorId: scope.userId,
+              action: 'RECEPTION_INVOICE_ISSUE',
+              result: 'SUCCESS',
+              targetId: invoice.number,
+              details: {
+                folioId: input.folioId,
+                number,
+                payerName,
+                currency: 'XAF',
+                totalAmount: billed.toFixed(2),
+                recoveredClosedFolio: true,
+              },
+            },
+          });
+        }
         const balance = invoicedFolioTotals(folio, folio.invoice).balance;
         if (amount.gt(balance)) throw new AppError(409, `Le montant dépasse le solde restant de ${balance.toFixed(2)}.`);
 
