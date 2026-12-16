@@ -10,6 +10,11 @@ type StockMovement = { id: string; type: 'SUPPLY' | 'SALE' | 'LOSS' | 'INTERNAL_
 type StockMovementType = 'SUPPLY' | 'LOSS' | 'INTERNAL_USE';
 
 const categoryLabels: Record<MenuCategory, string> = { FOOD: 'Plats', DRINK: 'Boissons', BREAKFAST: 'Petit-déjeuner', SOFT_DRINK: 'Boissons gazeuses', JUICE: 'Jus', WATER: 'Eaux', BEER: 'Bières', WINE: 'Vins', WHISKY: 'Whiskys', SPIRIT: 'Spiritueux', COCKTAIL: 'Cocktails', STARTER: 'Entrées', DESSERT: 'Desserts', OTHER: 'Autres produits' };
+const inventoryGroups: { name: string; categories: MenuCategory[] }[] = [
+  { name: 'Bar', categories: ['DRINK', 'SOFT_DRINK', 'JUICE', 'WATER', 'BEER', 'WINE', 'WHISKY', 'SPIRIT', 'COCKTAIL'] },
+  { name: 'Restaurant', categories: ['FOOD', 'STARTER', 'DESSERT', 'BREAKFAST'] },
+  { name: 'Autres produits', categories: ['OTHER'] },
+];
 const stockMovementLabels: Record<StockMovement['type'], string> = { SUPPLY: 'Approvisionnement', SALE: 'Vente', LOSS: 'Perte', INTERNAL_USE: 'Consommation interne', ADJUSTMENT: 'Ajustement', COUNT: 'Inventaire physique', REVERSAL: 'Annulation', TRANSFER_OUT: 'Transfert sortant', TRANSFER_IN: 'Transfert reçu' };
 const defaultStockUnit = (category: MenuCategory) => ['DRINK', 'SOFT_DRINK', 'JUICE', 'WATER', 'BEER', 'WINE', 'WHISKY', 'SPIRIT', 'COCKTAIL'].includes(category) ? 'bouteille(s)' : 'unité(s)';
 
@@ -99,21 +104,29 @@ export default function RestaurantStockManager() {
     </section>
     <section id="etat-comptable-bliss" className="accounting-panel">
       <div className="accounting-panel-title"><div><p>COMPTAGE PHYSIQUE</p><h2>Quantités réellement présentes</h2></div></div>
-      {inventoryItems.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Produit</th><th>Stock actuel</th><th>Quantité comptée</th><th>Unité</th><th>Seuil d’alerte</th><th>Observation</th><th></th></tr></thead><tbody>{inventoryItems.map((item) => {
-        const draft = drafts[item.id] ?? { quantity: '', unit: item.stockUnit ?? defaultStockUnit(item.category), alertAt: item.stockAlertAt ?? '', note: '' };
-        const low = item.stockQuantity !== null && item.stockAlertAt !== null && Number(item.stockQuantity) <= Number(item.stockAlertAt);
-        const state = item.stockQuantity === null ? 'is-uncounted' : Number(item.stockQuantity) <= 0 || low ? 'is-empty' : 'is-available';
-        const stateLabel = item.stockQuantity === null ? 'À inventorier' : Number(item.stockQuantity) <= 0 ? 'Épuisé' : low ? 'Stock faible' : 'Disponible';
-        return <tr key={item.id}>
-          <td><strong>{item.name}</strong><small>{categoryLabels[item.category]}</small></td>
-          <td><strong>{item.stockQuantity ?? '—'} {item.stockUnit ?? ''}</strong><small><span className={`accounting-stock-status ${state}`}>{stateLabel}</span></small>{item.todayCount && <small>Compté aujourd’hui à {new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.todayCount.createdAt))} · {item.todayCount.countedBy}</small>}</td>
-          <td><input className="accounting-cell-input" type="number" min="0" step="0.01" placeholder="Quantité" value={draft.quantity} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, quantity: event.target.value } }))} /></td>
-          <td><input className="accounting-cell-input accounting-cell-input-sm" value={draft.unit} maxLength={30} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, unit: event.target.value } }))} /></td>
-          <td><input className="accounting-cell-input accounting-cell-input-sm" type="number" min="0" step="0.01" placeholder="—" value={draft.alertAt} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, alertAt: event.target.value } }))} /></td>
-          <td><input className="accounting-cell-input" value={draft.note} maxLength={500} placeholder="Facultatif" onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, note: event.target.value } }))} /></td>
-          <td><button type="button" className="accounting-btn accounting-btn-primary" disabled={busy} onClick={() => saveStockCount(item)}>Enregistrer</button></td>
-        </tr>;
-      })}</tbody></table></div> : <p className="accounting-empty">Aucun produit n’est configuré pour le suivi de stock. Ajoutez des produits dans « Carte & produits ».</p>}
+      {inventoryItems.length ? inventoryGroups.map((group) => {
+        const groupItems = inventoryItems.filter((item) => group.categories.includes(item.category));
+        if (!groupItems.length) return null;
+        return <section className="accounting-panel" key={group.name}>
+          <div className="accounting-panel-title"><div><p>INVENTAIRE PHYSIQUE</p><h3>{group.name} · {groupItems.length} produit(s)</h3></div></div>
+          <div className="accounting-table-wrap"><table><thead><tr><th>Catégorie</th><th>Produit</th><th>Stock actuel</th><th>Quantité comptée</th><th>Unité</th><th>Seuil d’alerte</th><th>Observation</th><th></th></tr></thead><tbody>{groupItems.map((item) => {
+            const draft = drafts[item.id] ?? { quantity: '', unit: item.stockUnit ?? defaultStockUnit(item.category), alertAt: item.stockAlertAt ?? '', note: '' };
+            const low = item.stockQuantity !== null && item.stockAlertAt !== null && Number(item.stockQuantity) <= Number(item.stockAlertAt);
+            const state = item.stockQuantity === null ? 'is-uncounted' : Number(item.stockQuantity) <= 0 || low ? 'is-empty' : 'is-available';
+            const stateLabel = item.stockQuantity === null ? 'À inventorier' : Number(item.stockQuantity) <= 0 ? 'Épuisé' : low ? 'Stock faible' : 'Disponible';
+            return <tr key={item.id}>
+              <td>{categoryLabels[item.category]}</td>
+              <td><strong>{item.name}</strong></td>
+              <td><strong>{item.stockQuantity ?? '—'} {item.stockUnit ?? ''}</strong><small><span className={`accounting-stock-status ${state}`}>{stateLabel}</span></small>{item.todayCount && <small>Compté aujourd’hui à {new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.todayCount.createdAt))} · {item.todayCount.countedBy}</small>}</td>
+              <td><input className="accounting-cell-input" type="number" min="0" step="0.01" placeholder="Quantité" value={draft.quantity} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, quantity: event.target.value } }))} /></td>
+              <td><input className="accounting-cell-input accounting-cell-input-sm" value={draft.unit} maxLength={30} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, unit: event.target.value } }))} /></td>
+              <td><input className="accounting-cell-input accounting-cell-input-sm" type="number" min="0" step="0.01" placeholder="—" value={draft.alertAt} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, alertAt: event.target.value } }))} /></td>
+              <td><input className="accounting-cell-input" value={draft.note} maxLength={500} placeholder="Facultatif" onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: { ...draft, note: event.target.value } }))} /></td>
+              <td><button type="button" className="accounting-btn accounting-btn-primary" disabled={busy} onClick={() => saveStockCount(item)}>Enregistrer</button></td>
+            </tr>;
+          })}</tbody></table></div>
+        </section>;
+      }) : <p className="accounting-empty">Aucun produit n’est configuré pour le suivi de stock. Ajoutez des produits dans « Carte & produits ».</p>}
     </section>
     <section className="accounting-panel">
       <div className="accounting-panel-title"><div><p>MOUVEMENTS</p><h2>Dépôt ventes : entrées directes, pertes et consommation interne</h2></div></div>
