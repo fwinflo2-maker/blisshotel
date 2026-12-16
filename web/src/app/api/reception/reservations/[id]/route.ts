@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizedScope } from '@/server/auth';
-import { AppError } from '@/server/policy';
+import { AppError, type Scope } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { countNights, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff, parseDateOnly, parseHotelDateTime } from '@/server/reception';
@@ -10,6 +10,7 @@ import { isRateOutsideRange, nightlyRatePolicy, REFERRAL_COMMISSION_XAF, siestaE
 import { receptionistBonusEntitlement } from '@/server/receptionist-bonuses';
 import { breakfastDaysFor, breakfastUnitPrice, commissionKey, findBreakfastLine, parseCommissionDescription } from '@/server/reservation-edit';
 import { convertToXaf } from '@/server/currency';
+import { applyFolioCorrection } from '@/server/folio-correction';
 import { forUpdateClause } from '@/server/sql-compat';
 
 export const instant = false;
@@ -83,6 +84,57 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
     throw error;
   }
+}
+
+/**
+ * Commerciale et commission apporteur : une fois la commission sortie de caisse,
+ * seuls le nom et le téléphone du bénéficiaire restent corrigeables.
+ */
+async function syncReservationAgentAndCommission(
+  tx: Prisma.TransactionClient,
+  scope: Scope,
+  reservation: { id: string; reference: string; stayType: 'SIESTA' | 'OVERNIGHT' },
+  agent: { salesAgentName: string | null; salesAgentPhone: string | null },
+  input: {
+    includeCommission?: boolean;
+    commissionRecipientName?: string;
+    commissionRecipientPhone?: string;
+  },
+) {
+  const commission = await tx.payment.findFirst({ where: { idempotencyKey: commissionKey(reservation.id) } });
+  if (commission && input.includeCommission === false) {
+    throw new AppError(409, 'La commission a déjà été sortie de la caisse ; elle ne peut pas être retirée ici.');
+  }
+  const salesAgentName = agent.salesAgentName;
+  const salesAgentPhone = agent.salesAgentPhone;
+  if (Boolean(salesAgentName) !== Boolean(salesAgentPhone)) {
+    throw new AppError(400, 'Indiquez le nom et le téléphone de la commerciale.');
+  }
+  if (salesAgentName && (commission || input.includeCommission)) {
+    throw new AppError(409, 'Une commission en caisse et une commerciale ne peuvent pas être associées à la même réservation.');
+  }
+  if (!input.includeCommission) return;
+  if (!input.commissionRecipientName || !input.commissionRecipientPhone) {
+    throw new AppError(400, 'Indiquez le nom et le téléphone de la personne qui a apporté le client.');
+  }
+  const description = `Commission réservation ${reservation.reference} · Bénéficiaire: ${input.commissionRecipientName} · Tél: ${input.commissionRecipientPhone}`;
+  if (commission) {
+    await tx.payment.update({ where: { id: commission.id }, data: { description } });
+    return;
+  }
+  if (reservation.stayType !== 'OVERNIGHT') throw new AppError(400, 'La commission est disponible uniquement avec une chambre en nuitée.');
+  const cashMethod = await tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } });
+  const cashSession = await tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } });
+  if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour débiter la commission.');
+  await tx.payment.create({ data: {
+    cashSessionId: cashSession.id,
+    paymentMethodId: cashMethod.id,
+    receivedBy: scope.userId,
+    idempotencyKey: commissionKey(reservation.id),
+    amount: new Prisma.Decimal(REFERRAL_COMMISSION_XAF).neg(),
+    description,
+    reference: reservation.reference,
+  } });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -287,6 +339,125 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         };
       }
 
+      // Séjour terminé : client, occupants, commerciale, commission et hébergement
+      // (nuits/tarif) restent corrigeables. L'hébergement passe par la correction de
+      // folio : la facture garde son numéro et prend le nouveau total.
+      if (action === 'update' && before.status === 'CHECKED_OUT') {
+        const blockedFields = ([
+          ['stayType', changes.stayType],
+          ['checkInDate', changes.checkInDate],
+          ['checkInTime', changes.checkInTime],
+          ['roomId', changes.roomId],
+          ['includeBreakfast', changes.includeBreakfast],
+          ['breakfastDays', changes.breakfastDays],
+          ['breakfastName', changes.breakfastName],
+          ['includeReceptionistBonus', changes.includeReceptionistBonus],
+          ['receptionistBonusReason', changes.receptionistBonusReason],
+        ] as const).filter(([, value]) => value !== undefined).map(([name]) => name);
+        if (blockedFields.length) {
+          throw new AppError(400, `Après le départ, ces champs ne sont plus modifiables : ${blockedFields.join(', ')}. Les montants se corrigent depuis le folio.`);
+        }
+        if (before.stayType !== 'OVERNIGHT' && (changes.checkOutDate || changes.agreedRate)) {
+          throw new AppError(409, 'Une sieste terminée ne peut plus changer de dates ni de tarif.');
+        }
+        const newCheckOutDate = changes.checkOutDate ? parseDateOnly(changes.checkOutDate) : before.checkOutDate;
+        const newNights = countNights(before.checkInDate, newCheckOutDate);
+        if (newNights < 1 || newNights > 365) throw new AppError(400, 'La période doit durer de 1 à 365 nuits.');
+        const newNightlyRate = convertedAgreedRate ?? before.nightlyRate;
+        const stayChanged = newNights !== countNights(before.checkInDate, before.checkOutDate) || !newNightlyRate.equals(before.nightlyRate);
+        if (stayChanged && !folio) throw new AppError(409, 'Ce séjour n’a pas de folio à corriger.');
+
+        if (changes.clientId) {
+          const client = await tx.client.findFirst({ where: { id: changes.clientId }, select: { id: true } });
+          if (!client) throw new AppError(404, 'Client introuvable.');
+        }
+        const adults = changes.adults ?? before.adults;
+        const children = changes.children ?? before.children;
+        if (before.room?.category.capacity != null && adults + children > before.room.category.capacity) {
+          throw new AppError(400, 'Le nombre d’occupants dépasse la capacité de la chambre.');
+        }
+
+        const salesAgentName = changes.salesAgentName === undefined ? before.salesAgentName : changes.salesAgentName || null;
+        const salesAgentPhone = changes.salesAgentPhone === undefined ? before.salesAgentPhone : changes.salesAgentPhone || null;
+        await syncReservationAgentAndCommission(tx, scope, { id, reference: before.reference, stayType: before.stayType }, { salesAgentName, salesAgentPhone }, changes);
+
+        const newRateReason = changes.rateReason === undefined ? before.rateReason : changes.rateReason.trim() || null;
+        const clientChanged = Boolean(changes.clientId) && changes.clientId !== before.clientId;
+        const occupantsChanged = adults !== before.adults || children !== before.children;
+        const agentChanged = salesAgentName !== before.salesAgentName || salesAgentPhone !== before.salesAgentPhone;
+        const rateReasonChanged = newRateReason !== before.rateReason;
+        if (!stayChanged && !clientChanged && !occupantsChanged && !agentChanged && !rateReasonChanged && !changes.includeCommission) {
+          throw new AppError(400, 'Aucune modification à enregistrer.');
+        }
+
+        if (stayChanged && folio) {
+          const correctionReason = (changes.rateReason ?? '').trim();
+          await applyFolioCorrection(tx, scope, {
+            folioId: folio.id,
+            lines: [],
+            stay: { nights: newNights, nightlyRate: newNightlyRate.toFixed(2) },
+            reason: correctionReason.length >= 3 ? correctionReason : 'Correction après le départ',
+          });
+        }
+        await tx.reservation.update({
+          where: { id },
+          data: {
+            ...(clientChanged ? { clientId: changes.clientId } : {}),
+            adults,
+            children,
+            salesAgentName,
+            salesAgentPhone,
+            rateReason: newRateReason,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: scope.userId,
+            action: 'RECEPTION_RESERVATION_UPDATE',
+            result: 'SUCCESS',
+            targetId: id,
+            details: {
+              before: {
+                clientId: before.clientId,
+                checkOutDate: before.checkOutDate.toISOString().slice(0, 10),
+                nightlyRate: before.nightlyRate.toFixed(2),
+                adults: before.adults,
+                children: before.children,
+                salesAgentName: before.salesAgentName,
+              },
+              after: {
+                clientId: changes.clientId ?? before.clientId,
+                checkOutDate: newCheckOutDate.toISOString().slice(0, 10),
+                nightlyRate: newNightlyRate.toFixed(2),
+                adults,
+                children,
+                salesAgentName,
+              },
+              completedStay: true,
+              invoiceNumber: folio?.invoice?.number ?? null,
+            },
+          },
+        });
+        const updated = await tx.reservation.findUniqueOrThrow({
+          where: { id },
+          include: { room: { include: { category: true } }, client: { select: { id: true, name: true } } },
+        });
+        return {
+          id: updated.id,
+          reference: updated.reference,
+          status: updated.status,
+          client: updated.client,
+          room: updated.room
+            ? { id: updated.room.id, number: updated.room.number, category: updated.room.category.name }
+            : null,
+          checkInDate: updated.checkInDate.toISOString().slice(0, 10),
+          checkOutDate: updated.checkOutDate.toISOString().slice(0, 10),
+          adults: updated.adults,
+          children: updated.children,
+          totalAmount: updated.totalAmount.toFixed(2),
+        };
+      }
+
       const inHouse = before.status === 'CHECKED_IN';
       if (!inHouse && !['PENDING', 'CONFIRMED'].includes(before.status)) throw new AppError(409, 'Une réservation terminée ou annulée ne peut plus être modifiée.');
       // Un client présent a souvent déjà payé : la modification reste permise tant que la facture n’est pas émise.
@@ -422,42 +593,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         };
       }
 
-      // Commission apporteur : une fois sortie de caisse, seuls le nom et le téléphone sont corrigeables.
-      const commission = await tx.payment.findFirst({ where: { idempotencyKey: commissionKey(id) } });
-      if (commission && changes.includeCommission === false) {
-        throw new AppError(409, 'La commission a déjà été sortie de la caisse ; elle ne peut pas être retirée ici.');
-      }
+      // Commerciale et commission apporteur : mêmes règles qu'à la création.
       const salesAgentName = changes.salesAgentName ?? before.salesAgentName;
       const salesAgentPhone = changes.salesAgentPhone ?? before.salesAgentPhone;
-      if (Boolean(salesAgentName) !== Boolean(salesAgentPhone)) {
-        throw new AppError(400, 'Indiquez le nom et le téléphone de la commerciale.');
-      }
-      if (salesAgentName && (commission || changes.includeCommission)) {
-        throw new AppError(409, 'Une commission en caisse et une commerciale ne peuvent pas être associées à la même réservation.');
-      }
-      const commissionLabel = () => `Commission réservation ${before.reference} · Bénéficiaire: ${changes.commissionRecipientName} · Tél: ${changes.commissionRecipientPhone}`;
-      if (changes.includeCommission) {
-        if (!changes.commissionRecipientName || !changes.commissionRecipientPhone) {
-          throw new AppError(400, 'Indiquez le nom et le téléphone de la personne qui a apporté le client.');
-        }
-        if (commission) {
-          await tx.payment.update({ where: { id: commission.id }, data: { description: commissionLabel() } });
-        } else {
-          if (stayType !== 'OVERNIGHT') throw new AppError(400, 'La commission est disponible uniquement avec une chambre en nuitée.');
-          const cashMethod = await tx.paymentMethod.findFirst({ where: { code: 'CASH', active: true }, select: { id: true } });
-          const cashSession = await tx.cashSession.findFirst({ where: { userId: scope.userId, status: 'OPEN' }, select: { id: true } });
-          if (!cashMethod || !cashSession) throw new AppError(409, 'Une caisse de réception ouverte est nécessaire pour débiter la commission.');
-          await tx.payment.create({ data: {
-            cashSessionId: cashSession.id,
-            paymentMethodId: cashMethod.id,
-            receivedBy: scope.userId,
-            idempotencyKey: commissionKey(id),
-            amount: new Prisma.Decimal(REFERRAL_COMMISSION_XAF).neg(),
-            description: commissionLabel(),
-            reference: before.reference,
-          } });
-        }
-      }
+      await syncReservationAgentAndCommission(tx, scope, { id, reference: before.reference, stayType }, { salesAgentName, salesAgentPhone }, changes);
 
       // Petit-déjeuner : la ligne existante est lue avant que le journal ne soit réécrit.
       const breakfast = folio ? await findBreakfastLine(tx, id, folio.id) : null;
