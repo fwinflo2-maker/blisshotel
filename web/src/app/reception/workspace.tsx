@@ -340,6 +340,10 @@ function daysBetween(from: string, to: string) {
   return Array.from({ length: count }, (_, index) => addDays(from, index));
 }
 
+function reservationBillingLocked(reservation: Reservation) {
+  return Boolean(reservation.folio?.invoiceNumber || (reservation.status !== 'CHECKED_IN' && Number(reservation.folio?.paid ?? 0) > 0));
+}
+
 function statusLabel(status: string) {
   const labels: Record<string, string> = {
     PENDING: 'À confirmer',
@@ -457,6 +461,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   });
   const [planner, setPlanner] = useState({ from: '', to: '' });
   const [editingReservation, setEditingReservation] = useState<EditingReservation | null>(null);
+  const [commissionTarget, setCommissionTarget] = useState<Reservation | null>(null);
   const [lateCheckoutTarget, setLateCheckoutTarget] = useState<Reservation | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<Reservation | null>(null);
   const [lateCheckoutForm, setLateCheckoutForm] = useState<LateCheckoutFormState>({
@@ -1162,6 +1167,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         commissionRecipientName: details.commission?.name ?? '',
         commissionRecipientPhone: details.commission?.phone ?? '',
         fromSalesAgent: Boolean(details.salesAgentName),
+        salesAgentName: details.salesAgentName ?? '',
+        salesAgentPhone: details.salesAgentPhone ?? '',
         includeReceptionistBonus: details.includeReceptionistBonus,
         receptionistBonusReason: details.receptionistBonusReason,
       } : {}),
@@ -1182,6 +1189,28 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     event.preventDefault();
     if (!editingReservation) return;
     const { reservation, mode } = editingReservation;
+    if (mode === 'update' && reservationBillingLocked(reservation)) {
+      if (reservationEditForm.commissionPaid) {
+        setError('La commission de cette réservation a déjà été versée.');
+        return;
+      }
+      if (reservationEditForm.fromSalesAgent || reservation.stayType !== 'OVERNIGHT' || !reservation.room) {
+        setError('Cette réservation ne peut pas recevoir de commission en caisse.');
+        return;
+      }
+      const recipientName = reservationEditForm.commissionRecipientName.trim();
+      const recipientPhone = reservationEditForm.commissionRecipientPhone.trim();
+      if (!reservationEditForm.includeCommission || recipientName.length < 2 || recipientPhone.length < 6) {
+        setError('Avec une facture ou un paiement existant, cochez la commission et renseignez le nom et le téléphone du bénéficiaire.');
+        return;
+      }
+      await runAction(async () => {
+        await api(`/api/reception/reservations/${reservation.id}/commission`, { method: 'POST', body: JSON.stringify({ recipientName, recipientPhone }) });
+        await loadCashSessions();
+      }, 'Commission versée et déduite de votre caisse.');
+      setEditingReservation(null);
+      return;
+    }
     const body = mode === 'assign-room'
       ? {
         action: 'update' as const,
@@ -1398,6 +1427,24 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     return saved;
   }
 
+  function beginCommission(reservation: Reservation) {
+    setError('');
+    setCommissionTarget(reservation);
+  }
+
+  async function submitReservationCommission(input: { recipientName: string; recipientPhone: string }) {
+    if (!commissionTarget) return false;
+    const target = commissionTarget;
+    if (!window.confirm(`Verser la commission de ${formatInputMoney(Number(REFERRAL_COMMISSION_XAF), configuration.currency)} à ${input.recipientName} pour ${target.reference} ?`)) return false;
+    let saved = false;
+    await runAction(async () => {
+      await api(`/api/reception/reservations/${target.id}/commission`, { method: 'POST', body: JSON.stringify(input) });
+      saved = true;
+      await loadCashSessions();
+    }, 'Commission versée et déduite de votre caisse.');
+    return saved;
+  }
+
   async function openCashSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await runAction(async () => {
@@ -1557,6 +1604,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             extend={(item) => beginReservationEdit(item, 'extend')}
             occupants={(item) => beginReservationEdit(item, 'occupants')}
             openFolio={(item) => void openFolio(item)}
+            payCommission={beginCommission}
             history={(item) => void openReservationHistory(item)}
             move={(item) => beginMove(item)}
             currency={configuration.currency}
@@ -1778,6 +1826,12 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         close={() => setEditingReservation(null)}
         submit={saveReservationEdit}
       />}
+      {commissionTarget && <ReservationCommissionDialog
+        reservation={commissionTarget}
+        currency={configuration.currency}
+        close={() => setCommissionTarget(null)}
+        submit={submitReservationCommission}
+      />}
       {clientDetail && <ClientDialog data={clientDetail} close={() => setClientDetail(null)} currency={configuration.currency} timezone={configuration.timezone} methods={overview?.paymentMethods ?? []} cashOpen={Boolean(overview?.cashSession)} canCollect={(overview?.permissions ?? []).includes('payments.collect')} onAdvance={(client, payload) => void collectClientAdvance(client, payload)} />}
       {receipt && <ReceiptDialog data={receipt} close={() => setReceipt(null)} currency={configuration.currency} timezone={configuration.timezone} />}
       {selectedShiftReport && <ShiftReportPrintDialog report={selectedShiftReport} hotel={configuration} allowCorrection={false} close={() => setSelectedShiftReport(null)} />}
@@ -1921,7 +1975,7 @@ function receptionActionLabel(action: string) {
   return labels[action] ?? 'Opération réception';
 }
 
-function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, availableRoomIds, availabilityError, form, setForm, newClientForm, setNewClientForm, newClientScan, setNewClientScan, createClient, canCreateClient, permissions, search, setSearch, submitSearch, filters, setFilters, create, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move, currency, timezone, checkOutTime, today }: {
+function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, availableRoomIds, availabilityError, form, setForm, newClientForm, setNewClientForm, newClientScan, setNewClientScan, createClient, canCreateClient, permissions, search, setSearch, submitSearch, filters, setFilters, create, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, payCommission, history, move, currency, timezone, checkOutTime, today }: {
   editClient: (reservation: Reservation) => void;
   data: Reservation[];
   clients: Client[];
@@ -1953,6 +2007,7 @@ function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, av
   extend: (reservation: Reservation) => void;
   occupants: (reservation: Reservation) => void;
   openFolio: (reservation: Reservation) => void;
+  payCommission: (reservation: Reservation) => void;
   history: (reservation: Reservation) => void;
   move: (reservation: Reservation) => void;
   currency: string;
@@ -2075,7 +2130,7 @@ function ReservationsSection({ editClient, data, clients, rooms, roomCatalog, av
       <span>{data.length} réservation(s) affichée(s)</span>
     </form>
 
-    <ReservationList editClient={editClient} data={data} unfiltered={!search && !filters.status && filters.period === 'all'} currency={currency} timezone={timezone} today={today} can={can} confirm={confirm} cancel={cancel} checkIn={checkIn} checkOut={checkOut} edit={edit} assignRoom={assignRoom} extend={extend} occupants={occupants} openFolio={openFolio} history={history} move={move} />
+    <ReservationList editClient={editClient} data={data} unfiltered={!search && !filters.status && filters.period === 'all'} currency={currency} timezone={timezone} today={today} can={can} confirm={confirm} cancel={cancel} checkIn={checkIn} checkOut={checkOut} edit={edit} assignRoom={assignRoom} extend={extend} occupants={occupants} openFolio={openFolio} payCommission={payCommission} history={history} move={move} />
   </>;
 }
 
@@ -2113,10 +2168,10 @@ const reservationGroups: { id: string; title: string; statuses: string[]; openBy
 
 type ReservationAction = (reservation: Reservation) => void;
 
-function ReservationList({ editClient, data, unfiltered, currency, timezone, today, can, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, history, move }: {
+function ReservationList({ editClient, data, unfiltered, currency, timezone, today, can, confirm, cancel, checkIn, checkOut, edit, assignRoom, extend, occupants, openFolio, payCommission, history, move }: {
   editClient: ReservationAction; data: Reservation[]; unfiltered: boolean; currency: string; timezone: string; today?: string; can: (permission: string) => boolean;
   confirm: ReservationAction; cancel: ReservationAction; checkIn: ReservationAction; checkOut: ReservationAction; edit: ReservationAction; assignRoom: ReservationAction;
-  extend: ReservationAction; occupants: ReservationAction; openFolio: ReservationAction; history: ReservationAction; move: ReservationAction;
+  extend: ReservationAction; occupants: ReservationAction; openFolio: ReservationAction; payCommission: ReservationAction; history: ReservationAction; move: ReservationAction;
 }) {
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [limits, setLimits] = useState<Record<string, number>>({});
@@ -2142,6 +2197,7 @@ function ReservationList({ editClient, data, unfiltered, currency, timezone, tod
       { label: 'Prolonger', run: extend, show: present && reservation.stayType === 'OVERNIGHT' && can('stays.extend') },
       { label: 'Changer ch.', run: move, show: present && can('reservations.update') },
       { label: 'Occupants', run: occupants, show: present && can('stays.extend') },
+      { label: 'Commission', run: payCommission, show: can('payments.collect') && reservation.stayType === 'OVERNIGHT' && reservation.status !== 'CANCELLED' && Boolean(reservation.room) },
       { label: 'Modifier', run: edit, show: (waiting || present) && can('reservations.update') },
       { label: 'Fiche client', run: editClient, show: !['CANCELLED'].includes(reservation.status) && can('clients.update') },
       { label: 'Historique', run: history, show: true },
@@ -2353,6 +2409,19 @@ function PlanningSection({ data, currency, from, to, setPlanner, search, canRele
   </>;
 }
 
+function CommissionEditFields({ form, setForm, currency, eligible }: {
+  form: ReservationEditForm;
+  setForm: (value: ReservationEditForm) => void;
+  currency: string;
+  eligible: boolean;
+}) {
+  if (form.fromSalesAgent || !(form.commissionPaid || eligible)) return null;
+  return <>
+    <label className="reception-checkbox"><input type="checkbox" checked={form.includeCommission} disabled={form.commissionPaid} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>{form.commissionPaid ? 'Commission déjà versée depuis la caisse' : `Verser la commission depuis la caisse (${formatInputMoney(Number(REFERRAL_COMMISSION_XAF), currency)})`}</span></label>
+    {form.includeCommission && <><label><span>Nom de la personne qui a apporté le client</span><input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required={!form.commissionPaid} minLength={2} maxLength={70} /></label><label><span>Téléphone de cette personne</span><input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required={!form.commissionPaid} minLength={6} maxLength={25} /></label></>}
+  </>;
+}
+
 function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, close, submit }: {
   data: EditingReservation;
   form: ReservationEditForm;
@@ -2392,8 +2461,15 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
   const bonusAmount = mode === 'update' && stayType === 'OVERNIGHT' && selectedRoom
     ? receptionistBonusEntitlement(form.agreedRate, selectedRoom.nightlyRateMax)
     : 0;
+  const billingLocked = mode === 'update' && reservationBillingLocked(reservation);
+  const commissionActionable = !form.commissionPaid && !form.fromSalesAgent && reservation.stayType === 'OVERNIGHT' && Boolean(reservation.room);
   return <div className="reception-modal-backdrop" role="presentation"><form className="reception-modal reception-edit-modal" role="dialog" aria-modal="true" aria-labelledby="reception-edit-title" onSubmit={submit}><div className="reception-modal-head"><div><p>{reservation.reference} · {reservation.room ? `chambre ${reservation.room.number}` : 'sans chambre'}</p><h2 id="reception-edit-title">{titles[mode]}</h2></div><button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div>
-    {mode === 'update' && <>
+    {mode === 'update' && billingLocked && <>
+      <div className="reception-alert is-info" role="alert"><ShieldAlert size={17} />Une facture ou un paiement existe déjà : la réservation et la facture ne peuvent plus être modifiées. Seule la commission peut encore être activée, prélevée sur votre caisse.</div>
+      <CommissionEditFields form={form} setForm={setForm} currency={currency} eligible={reservation.stayType === 'OVERNIGHT' && Boolean(reservation.room)} />
+      {!commissionActionable && !form.commissionPaid && <p className="reception-note">Cette réservation ne peut pas recevoir de commission en caisse (sieste, commerciale associée ou chambre non attribuée).</p>}
+    </>}
+    {mode === 'update' && !billingLocked && <>
       <label><span>Client</span><select value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} required>{!clients.some((item) => item.id === reservation.client.id) && <option value={reservation.client.id}>{reservation.client.name}</option>}{clients.map((client) => <option value={client.id} key={client.id}>{client.name}{client.phone ? ` · ${client.phone}` : ''}</option>)}</select></label>
       <label><span>Type de séjour</span><select value={form.stayType} onChange={(event) => setForm({ ...form, stayType: event.target.value as 'SIESTA' | 'OVERNIGHT', agreedRate: selectedRoom ? (event.target.value === 'OVERNIGHT' ? selectedRoom.nightlyRateMin : (selectedRoom.siestaRateMin ?? '')) : '', rateReason: '', includeReceptionistBonus: false, receptionistBonusReason: '' })}><option value="OVERNIGHT">Nuitée(s)</option><option value="SIESTA">Sieste · durée fixe 3 h 30</option></select></label>
       <div className="reception-edit-dates"><label><span>Date d’arrivée</span><DateInput value={form.checkInDate} onChange={(event) => setForm({ ...form, checkInDate: event.target.value })} required /></label>{stayType === 'OVERNIGHT'
@@ -2412,10 +2488,7 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
         <label className="reception-checkbox"><input type="checkbox" checked={form.fromSalesAgent} onChange={(event) => setForm({ ...form, fromSalesAgent: event.target.checked, ...(event.target.checked ? { includeCommission: false } : {}) })} /><span>Client amené par une commerciale</span></label>
         {form.fromSalesAgent && <><label><span>Nom de la commerciale</span><input value={form.salesAgentName} onChange={(event) => setForm({ ...form, salesAgentName: event.target.value })} required minLength={2} maxLength={70} /></label><label><span>Téléphone de la commerciale</span><input type="tel" value={form.salesAgentPhone} onChange={(event) => setForm({ ...form, salesAgentPhone: event.target.value })} required minLength={6} maxLength={25} /></label></>}
       </>}
-      {!form.fromSalesAgent && (form.commissionPaid || (form.roomId && stayType === 'OVERNIGHT')) && <>
-        <label className="reception-checkbox"><input type="checkbox" checked={form.includeCommission} disabled={form.commissionPaid} onChange={(event) => setForm({ ...form, includeCommission: event.target.checked })} /><span>{form.commissionPaid ? 'Commission déjà versée depuis la caisse' : `Verser la commission depuis la caisse (${formatInputMoney(Number(REFERRAL_COMMISSION_XAF), currency)})`}</span></label>
-        {form.includeCommission && <><label><span>Nom de la personne qui a apporté le client</span><input value={form.commissionRecipientName} onChange={(event) => setForm({ ...form, commissionRecipientName: event.target.value })} required={!form.commissionPaid} minLength={2} maxLength={70} /></label><label><span>Téléphone de cette personne</span><input type="tel" value={form.commissionRecipientPhone} onChange={(event) => setForm({ ...form, commissionRecipientPhone: event.target.value })} required={!form.commissionPaid} minLength={6} maxLength={25} /></label></>}
-      </>}
+      <CommissionEditFields form={form} setForm={setForm} currency={currency} eligible={Boolean(form.roomId && stayType === 'OVERNIGHT')} />
       {bonusAmount > 0 && <>
         <label className="reception-checkbox"><input type="checkbox" checked={form.includeReceptionistBonus} onChange={(event) => setForm({ ...form, includeReceptionistBonus: event.target.checked, receptionistBonusReason: event.target.checked ? '' : form.receptionistBonusReason })} /><span>Accorder le bonus logement au réceptionniste ({formatInputMoney(String(bonusAmount), currency)})</span></label>
         {!form.includeReceptionistBonus && <label><span>Motif de la dérogation au bonus</span><input type="text" maxLength={500} value={form.receptionistBonusReason} onChange={(event) => setForm({ ...form, receptionistBonusReason: event.target.value })} required /></label>}
@@ -2431,7 +2504,7 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
     {(mode === 'update' || mode === 'assign-room') && stayType === 'OVERNIGHT' && <label><span>Justification du tarif spécial</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required={outsideRateRange} placeholder="À renseigner si le tarif sort de la fourchette" /></label>}
     {mode !== 'extend' && <div className="reception-edit-dates"><label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label><label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label></div>}
     {mode === 'extend' && <label><span>Nouvelle date de départ</span><DateInput min={reservation.checkOutDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>L’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.</small></label>}
-    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(mode === 'assign-room' && (!form.roomId || Number(form.agreedRate) <= 0)) || (mode === 'update' && Boolean(reservation.room) && !form.roomId)}>{mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
+    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(billingLocked && (!form.includeCommission || !commissionActionable)) || (mode === 'assign-room' && (!form.roomId || Number(form.agreedRate) <= 0)) || (mode === 'update' && !billingLocked && Boolean(reservation.room) && !form.roomId)}>{billingLocked ? 'Verser la commission' : mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
   </form></div>;
 }
 
@@ -3012,6 +3085,26 @@ function ClientEditDialog({ form, setForm, client, idScan, setIdScan, close, sub
     <label><span>Informations complémentaires</span><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} maxLength={500} rows={2} /></label>
     <p className="reception-note">Le créateur d’origine reste {client.createdByName ?? client.creator?.name ?? 'inconnu'} : cette mention n’est jamais écrasée.</p>
     <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary">Enregistrer</button></div>
+  </form></div>;
+}
+
+function ReservationCommissionDialog({ reservation, currency, close, submit }: {
+  reservation: Reservation;
+  currency: string;
+  close: () => void;
+  submit: (input: { recipientName: string; recipientPhone: string }) => Promise<boolean>;
+}) {
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  return <div className="reception-modal-backdrop" role="presentation"><form className="reception-modal reception-edit-modal" role="dialog" aria-modal="true" aria-labelledby="reception-commission-title" onSubmit={(event) => {
+    event.preventDefault();
+    void submit({ recipientName, recipientPhone }).then((saved) => { if (saved) close(); });
+  }}>
+    <div className="reception-modal-head"><div><p>{reservation.reference} · {reservation.client.name}</p><h2 id="reception-commission-title">Verser la commission apporteur</h2></div><button type="button" className="reception-icon-button" onClick={close} aria-label="Fermer"><X size={18} /></button></div>
+    <p className="reception-note">La commission de {formatInputMoney(Number(REFERRAL_COMMISSION_XAF), currency)} sera déduite de votre caisse ouverte. La facture et les règlements du client ne changent pas.</p>
+    <label><span>Nom de la personne qui a apporté le client</span><input value={recipientName} onChange={(event) => setRecipientName(event.target.value)} required minLength={2} maxLength={70} /></label>
+    <label><span>Téléphone de cette personne</span><input type="tel" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} required minLength={6} maxLength={25} /></label>
+    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary">Verser la commission</button></div>
   </form></div>;
 }
 
