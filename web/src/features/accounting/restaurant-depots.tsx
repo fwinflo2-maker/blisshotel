@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Plus, Trash2, Warehouse } from 'lucide-react';
+import { ArrowLeftRight, PackageOpen, Plus, Trash2, Warehouse } from 'lucide-react';
 
 type Operation = 'PURCHASE' | 'TO_SALES' | 'TO_MAIN';
 type Depot = 'MAIN' | 'SALES';
@@ -52,6 +52,14 @@ export default function RestaurantDepots() {
   const available = (item: DepotItem | undefined, depot: Depot | null) => !item || !depot ? null : depot === 'MAIN' ? item.mainStockQuantity : item.stockQuantity;
   const selectable = sourceDepot ? items.filter((item) => Number(available(item, sourceDepot) ?? 0) > 0) : items;
   const purchaseTotal = operation === 'PURCHASE' ? lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitCost) || 0), 0) : 0;
+  const trackedItems = items.filter((item) => item.mainStockQuantity !== null || item.stockQuantity !== null);
+  const lowStockItems = items.filter((item) => item.stockQuantity !== null
+    && item.stockAlertAt !== null
+    && Number(item.stockQuantity) <= Number(item.stockAlertAt));
+  const emptyStockItems = items.filter((item) => item.stockQuantity !== null && Number(item.stockQuantity) <= 0);
+  const periodPurchases = data?.movements.filter((movement) => movement.type === 'SUPPLY') ?? [];
+  const periodTransfers = data?.movements.filter((movement) => movement.type === 'TRANSFER_IN' || movement.type === 'TRANSFER_OUT') ?? [];
+  const purchaseAmount = periodPurchases.reduce((sum, movement) => sum + Number(movement.quantity) * Number(movement.unitCost ?? 0), 0);
 
   function changeOperation(next: Operation) {
     setOperation(next); setLines([emptyLine()]); setError(''); setNotice('');
@@ -104,6 +112,42 @@ export default function RestaurantDepots() {
   }
 
   return <>
+    <section className="accounting-panel">
+      <div className="accounting-panel-title"><div><p>ÉTAT COMPTABLE · BLISS HÔTEL</p><h2>Inventaire du bar &amp; restaurant</h2></div><Warehouse size={18} /></div>
+      {data && <div className="accounting-inventory-summary">
+        <div><span>Valeur dépôt principal</span><strong>{money(data.depots.MAIN.valuation)}</strong></div>
+        <div><span>Valeur dépôt ventes</span><strong>{money(data.depots.SALES.valuation)}</strong></div>
+        <div className={lowStockItems.length || emptyStockItems.length ? 'has-alert' : ''}><span>Stocks à vérifier</span><strong>{lowStockItems.length + emptyStockItems.length}</strong></div>
+        <div><span>Produits suivis</span><strong>{trackedItems.length}</strong></div>
+      </div>}
+      {data && <div className="accounting-restaurant-summary">
+        <div><span>Achats affichés</span><strong>{money(purchaseAmount)}</strong></div>
+        <div><span>Mouvements d’achat</span><strong>{periodPurchases.length}</strong></div>
+        <div><span>Transferts affichés</span><strong>{periodTransfers.length}</strong></div>
+        <div><span>Stocks épuisés</span><strong>{emptyStockItems.length}</strong></div>
+      </div>}
+      <p className="accounting-note">Cet état comptable se trouve dans « Bar &amp; restaurant ». Il couvre les achats, les transferts, les stocks du dépôt principal, les stocks du dépôt ventes et les produits à vérifier.</p>
+      {trackedItems.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Produit</th><th>Dépôt principal</th><th>Dépôt ventes</th><th>Prix d’achat</th><th>Valeur totale</th><th>État</th></tr></thead><tbody>{trackedItems.map((item) => {
+        const mainQuantity = Number(item.mainStockQuantity ?? 0);
+        const salesQuantity = Number(item.stockQuantity ?? 0);
+        const totalQuantity = mainQuantity + salesQuantity;
+        const low = item.stockAlertAt !== null && item.stockQuantity !== null && salesQuantity <= Number(item.stockAlertAt);
+        const empty = item.stockQuantity !== null && salesQuantity <= 0;
+        const state = empty ? 'Épuisé' : low ? 'Stock faible' : 'Disponible';
+        const stateClass = empty ? 'is-empty' : low ? 'is-low' : 'is-available';
+        return <tr key={item.id}>
+          <td><strong>{item.name}</strong>{item.code && !item.code.startsWith('PRD-') && <small>{item.code}</small>}</td>
+          <td>{qty(item.mainStockQuantity, item.stockUnit)}</td>
+          <td>{qty(item.stockQuantity, item.stockUnit)}</td>
+          <td>{money(item.purchasePrice)}</td>
+          <td>{item.purchasePrice ? money(totalQuantity * Number(item.purchasePrice)) : '—'}</td>
+          <td><span className={`accounting-stock-status ${stateClass}`}>{state}</span></td>
+        </tr>;
+      })}</tbody></table></div> : <p className="accounting-empty">Aucun stock n’est encore suivi. Enregistrez un achat ou configurez un inventaire.</p>}
+      <div className="accounting-form-actions">
+        <a className="accounting-refresh accounting-inventory-jump" href="/comptabilite/inventaire"><PackageOpen className="h-4 w-4" />Gérer l’inventaire comptable</a>
+      </div>
+    </section>
     <section className="accounting-panel">
       <div className="accounting-panel-title"><div><p>BAR & RESTAURANT · DÉPÔTS</p><h2>Dépôt principal et dépôt ventes Blisshotel</h2></div><Warehouse size={18} /></div>
       {data && <div className="accounting-inventory-summary">
