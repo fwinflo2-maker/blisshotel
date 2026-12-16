@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { PackageOpen } from 'lucide-react';
+import { PackageOpen, Search } from 'lucide-react';
 
 type MenuCategory = 'FOOD' | 'DRINK' | 'BREAKFAST' | 'SOFT_DRINK' | 'JUICE' | 'WATER' | 'BEER' | 'WINE' | 'WHISKY' | 'SPIRIT' | 'COCKTAIL' | 'STARTER' | 'DESSERT' | 'OTHER';
 type StockCountSnapshot = { quantity: string; previousQuantity: string | null; countedBy: string; createdAt: string; note: string | null };
@@ -30,6 +30,7 @@ export default function RestaurantStockManager() {
   const [items, setItems] = useState<StockItem[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [drafts, setDrafts] = useState<Record<string, { quantity: string; unit: string; alertAt: string; note: string }>>({});
+  const [productSearch, setProductSearch] = useState('');
   const [movementForm, setMovementForm] = useState({ menuItemId: '', type: 'SUPPLY' as StockMovementType, quantity: '', note: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,6 +41,9 @@ export default function RestaurantStockManager() {
   const trackedCount = inventoryItems.filter((item) => item.stockQuantity !== null).length;
   const needsAttention = inventoryItems.filter((item) => item.stockQuantity === null || Number(item.stockQuantity) <= 0 || (item.stockAlertAt !== null && Number(item.stockQuantity) <= Number(item.stockAlertAt))).length;
   const countedToday = inventoryItems.filter((item) => item.todayCount !== null).length;
+  const normalizedSearch = productSearch.trim().toLocaleLowerCase('fr-FR');
+  const matchesProduct = (item: StockItem, groupName: string) => !normalizedSearch || `${groupName} ${item.name} ${categoryLabels[item.category]}`.toLocaleLowerCase('fr-FR').includes(normalizedSearch);
+  const visibleInventoryCount = inventoryGroups.reduce((count, group) => count + inventoryItems.filter((item) => group.categories.includes(item.category) && matchesProduct(item, group.name)).length, 0);
 
   const load = useCallback(async () => {
     try {
@@ -102,14 +106,22 @@ export default function RestaurantStockManager() {
         <div className={countedToday < inventoryItems.length ? 'has-alert' : ''}><span>Comptés aujourd’hui</span><strong>{countedToday} / {inventoryItems.length}</strong></div>
       </div>
     </section>
-    <section id="etat-comptable-bliss" className="accounting-panel">
+    <section id="etat-comptable-bliss" className="accounting-panel accounting-inventory-counts">
       <div className="accounting-panel-title"><div><p>COMPTAGE PHYSIQUE</p><h2>Quantités réellement présentes</h2></div></div>
+      <div className="accounting-inventory-toolbar">
+        <label className="accounting-inventory-search">
+          <Search size={16} aria-hidden="true" />
+          <span className="accounting-sr-only">Rechercher un produit ou une catégorie</span>
+          <input type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Rechercher un produit ou une catégorie" />
+        </label>
+        <span className="accounting-inventory-result-count" aria-live="polite">{visibleInventoryCount} produit(s)</span>
+      </div>
       {inventoryItems.length ? inventoryGroups.map((group) => {
-        const groupItems = inventoryItems.filter((item) => group.categories.includes(item.category));
+        const groupItems = inventoryItems.filter((item) => group.categories.includes(item.category) && matchesProduct(item, group.name));
         if (!groupItems.length) return null;
-        return <section className="accounting-panel" key={group.name}>
+        return <section className="accounting-panel accounting-inventory-group" key={group.name}>
           <div className="accounting-panel-title"><div><p>INVENTAIRE PHYSIQUE</p><h3>{group.name} · {groupItems.length} produit(s)</h3></div></div>
-          <div className="accounting-table-wrap"><table><thead><tr><th>Catégorie</th><th>Produit</th><th>Stock actuel</th><th>Quantité comptée</th><th>Unité</th><th>Seuil d’alerte</th><th>Observation</th><th></th></tr></thead><tbody>{groupItems.map((item) => {
+          <div className="accounting-table-wrap"><table className="accounting-inventory-count-table"><thead><tr><th>Catégorie</th><th>Produit</th><th>Stock actuel</th><th>Quantité comptée</th><th>Unité</th><th>Seuil d’alerte</th><th>Observation</th><th>Action</th></tr></thead><tbody>{groupItems.map((item) => {
             const draft = drafts[item.id] ?? { quantity: '', unit: item.stockUnit ?? defaultStockUnit(item.category), alertAt: item.stockAlertAt ?? '', note: '' };
             const low = item.stockQuantity !== null && item.stockAlertAt !== null && Number(item.stockQuantity) <= Number(item.stockAlertAt);
             const state = item.stockQuantity === null ? 'is-uncounted' : Number(item.stockQuantity) <= 0 || low ? 'is-empty' : 'is-available';
@@ -127,6 +139,7 @@ export default function RestaurantStockManager() {
           })}</tbody></table></div>
         </section>;
       }) : <p className="accounting-empty">Aucun produit n’est configuré pour le suivi de stock. Ajoutez des produits dans « Carte & produits ».</p>}
+      {inventoryItems.length > 0 && visibleInventoryCount === 0 && <p className="accounting-empty">Aucun produit ne correspond à « {productSearch} ».</p>}
     </section>
     <section className="accounting-panel">
       <div className="accounting-panel-title"><div><p>MOUVEMENTS</p><h2>Dépôt ventes : entrées directes, pertes et consommation interne</h2></div></div>

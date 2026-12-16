@@ -89,11 +89,13 @@
 .accounting-status-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--a-good); }
 
 /* ---------- Titre de page ---------- */
-.accounting-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 28px; }
+.accounting-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 24px; }
 .accounting-title p, .accounting-panel-title p { margin: 0 0 6px; color: var(--a-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-.accounting-title h1 { margin: 0; color: var(--a-ink); font-size: clamp(26px, 2.6vw, 34px); font-weight: 650; letter-spacing: -.035em; line-height: 1.1; }
-.accounting-title span { display: block; margin-top: 8px; color: var(--a-muted); font-size: 13px; }
+.accounting-title > div:first-child { min-width: 0; }
+.accounting-title h1 { margin: 0; color: var(--a-ink); font-size: clamp(24px, 2.2vw, 30px); font-weight: 650; letter-spacing: -.035em; line-height: 1.1; }
+.accounting-title span { display: block; max-width: 760px; margin-top: 7px; color: var(--a-muted); font-size: 12.5px; line-height: 1.5; }
 .accounting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.accounting-actions .accounting-refresh { min-height: 40px; }
 
 /* ---------- Période ---------- */
 .accounting-period { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding: 10px 12px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-surface); color: var(--a-muted); }
@@ -123,6 +125,23 @@
 .accounting-inventory-panel[id], .accounting-content [id] { scroll-margin-top: 90px; }
 .accounting-inventory-jump { flex: none; text-decoration: none; }
 .accounting-inventory-caption { margin: 0 0 12px; color: var(--a-muted); font-size: 12px; line-height: 1.55; }
+.accounting-inventory-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 16px; }
+.accounting-inventory-search { position: relative; display: flex; flex: 1 1 280px; align-items: center; gap: 9px; max-width: 520px; min-height: 42px; padding: 0 12px; border: 1px solid var(--a-line); border-radius: 10px; background: var(--a-surface); color: var(--a-muted); transition: border-color .15s ease, box-shadow .15s ease; }
+.accounting-inventory-search:focus-within { border-color: var(--a-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-accent) 12%, transparent); }
+.accounting-inventory-search svg { flex: none; color: var(--a-faint); }
+.accounting-inventory-search input { width: 100%; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--a-ink); font: inherit; font-size: 12.5px; }
+.accounting-inventory-search input::placeholder { color: var(--a-faint); }
+.accounting-inventory-result-count { color: var(--a-muted); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.accounting-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.accounting-panel.accounting-inventory-group { margin: 12px 0 0; padding: 15px; border-color: var(--a-line); border-radius: 12px; background: var(--a-subtle); box-shadow: none; }
+.accounting-inventory-group .accounting-panel-title { align-items: center; margin-bottom: 12px; }
+.accounting-inventory-group .accounting-panel-title h3 { margin: 0; color: var(--a-ink); font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+.accounting-inventory-count-table { min-width: 900px; }
+.accounting-inventory-count-table th:last-child, .accounting-inventory-count-table td:last-child { position: sticky; right: 0; width: 130px; min-width: 130px; text-align: right; }
+.accounting-inventory-count-table th:last-child { z-index: 2; background: var(--a-subtle); }
+.accounting-inventory-count-table td:last-child { z-index: 1; background: var(--a-surface); box-shadow: -8px 0 12px -10px var(--a-ink); }
+.accounting-inventory-count-table tbody tr:hover td:last-child { background: var(--a-subtle); }
+.accounting-inventory-count-table .accounting-btn-primary { min-width: 112px; min-height: 40px; }
 
 /* ---------- Tableaux ---------- */
 .accounting-table-wrap { overflow-x: auto; border: 1px solid var(--a-line); border-radius: 11px; }
@@ -239,6 +258,9 @@
   .accounting-form-grid { grid-template-columns: 1fr; }
   .accounting-form-actions { grid-column: auto; }
   .accounting-layout .accounting-content { padding: 24px 16px 44px; }
+  .accounting-title { align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+  .accounting-actions { width: 100%; }
+  .accounting-actions .accounting-refresh { flex: 1 1 130px; justify-content: center; }
   .accounting-content [id] { scroll-margin-top: 128px; }
 }
 @media (max-width: 560px) {
@@ -251,6 +273,10 @@
   .accounting-cards article { padding: 16px; }
   .accounting-cards article > strong { font-size: 20px; }
   .accounting-panel { padding: 16px; }
+  .accounting-inventory-toolbar { align-items: stretch; }
+  .accounting-inventory-search { flex-basis: 100%; max-width: none; }
+  .accounting-inventory-result-count { text-align: right; }
+  .accounting-panel.accounting-inventory-group { padding: 12px; }
   .accounting-inventory-summary, .accounting-result-grid, .accounting-aging-grid, .accounting-result-compare { grid-template-columns: 1fr; }
   .accounting-restaurant-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .accounting-chart-panel .barRow { grid-template-columns: minmax(90px, .8fr) minmax(55px, 1.5fr) minmax(60px, .7fr); gap: 7px; }
@@ -267,6 +293,7 @@
   .accounting-table-wrap { overflow: visible; }
   .accounting-table-wrap table { font-size: 9px; }
   .accounting-table-wrap th, .accounting-table-wrap td { padding: 5px 6px; white-space: normal; }
+  .accounting-inventory-count-table th:last-child, .accounting-inventory-count-table td:last-child { position: static; box-shadow: none; }
 }
 
 /* ---------- Composants partagés, harmonisés dans l’espace comptable ---------- */
