@@ -2806,7 +2806,7 @@ function FolioListSection({ data, filter, setFilter, period, setPeriod, open, op
                 <div className="reception-resa-amount">{due > 0 ? <><strong className="is-due">{formatMoney(item.balance, itemCurrency)}</strong><small>à payer sur {formatMoney(item.billed, itemCurrency)}</small></> : <><strong>{formatMoney(item.billed, itemCurrency)}</strong><small>soldé</small></>}</div>
                 <div className="reception-resa-status"><span className={`reception-status status-${item.paymentStatus}`}>{labels[item.paymentStatus]}</span></div>
                 <div className="reception-resa-actions">
-                  <button type="button" className="reception-button primary" disabled={openingId === item.id} onClick={() => open(item.id)}>{openingId === item.id ? 'Ouverture…' : 'Ouvrir'}</button>
+                  <button type="button" className="reception-button primary" disabled={openingId === item.id} onClick={() => open(item.id)}>{openingId === item.id ? 'Ouverture…' : item.invoice && due > 0 ? 'Encaisser' : 'Ouvrir'}</button>
                   <button type="button" className="reception-button" aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : item.id)}>{isExpanded ? 'Fermer' : 'Détails'}</button>
                 </div>
                 {isExpanded && <div className="reception-resa-detail"><dl>

@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
-import { folioTotals } from '@/server/reception';
+import { invoicedFolioTotals } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
 import { convertFromXaf } from '@/server/currency';
 
@@ -30,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       },
     });
     if (!folio) throw new AppError(404, 'Folio introuvable.');
-    const totals = folioTotals(folio);
+    const totals = invoicedFolioTotals(folio, folio.invoice);
     const configuration = await hotelConfiguration();
     const paymentAmount = await convertFromXaf(totals.balance, configuration.currency);
     const creditPayments = (await db.payment.findMany({

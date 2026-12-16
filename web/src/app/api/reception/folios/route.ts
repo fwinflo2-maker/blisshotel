@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
-import { folioTotals } from '@/server/reception';
+import { invoicedFolioTotals } from '@/server/reception';
 import { hotelConfiguration } from '@/server/hotel';
 import { periodStartInTimeZone } from '@/features/reception/domain';
 
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
     const items = folios
       .filter((folio) => folio.reservation && folio.reservation.status !== 'CANCELLED')
       .map((folio) => {
-        const totals = folioTotals(folio);
+        const totals = invoicedFolioTotals(folio, folio.invoice);
         const paymentStatus = totals.balance.gt(0)
           ? (totals.paid.gt(0) ? 'partial' : 'unpaid')
           : 'paid';

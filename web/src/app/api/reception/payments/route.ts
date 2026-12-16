@@ -5,7 +5,7 @@ import { authorizedScope } from '@/server/auth';
 import { AppError, assertOwnCashSession } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
-import { folioTotals, notifyReceptionStaff } from '@/server/reception';
+import { folioTotals, invoicedFolioTotals, notifyReceptionStaff } from '@/server/reception';
 import { isSamePaymentRequest } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
 import { forUpdateClause } from '@/server/sql-compat';
@@ -154,12 +154,12 @@ export async function POST(request: Request) {
           include: {
             lines: { select: { amount: true } },
             payments: { select: { amount: true } },
-            invoice: { select: { number: true } },
+            invoice: { select: { number: true, totalAmount: true } },
             reservation: { select: { createdBy: true, reference: true, client: { select: { name: true } } } },
           },
         });
         if (!folio) throw new AppError(409, 'Ce folio ne comporte pas de facture à encaisser.');
-        const balance = folioTotals(folio).balance;
+        const balance = invoicedFolioTotals(folio, folio.invoice).balance;
         if (amount.gt(balance)) throw new AppError(409, `Le montant dépasse le solde restant de ${balance.toFixed(2)}.`);
 
         const payment = await tx.payment.create({
@@ -176,10 +176,13 @@ export async function POST(request: Request) {
           },
           include: { paymentMethod: { select: { name: true, code: true } } },
         });
-        const afterTotals = folioTotals({
-          lines: folio.lines,
-          payments: [...folio.payments, { amount }],
-        });
+        const afterTotals = invoicedFolioTotals(
+          {
+            lines: folio.lines,
+            payments: [...folio.payments, { amount }],
+          },
+          folio.invoice,
+        );
         await tx.auditLog.create({
           data: {
             actorId: scope.userId,

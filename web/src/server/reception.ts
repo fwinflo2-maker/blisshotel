@@ -136,6 +136,19 @@ export function folioTotals(folio: { lines: { amount: Prisma.Decimal }[]; paymen
   return { billed, paid, balance: Prisma.Decimal.max(billed.sub(paid), 0) };
 }
 
+export function invoicedFolioTotals(
+  folio: { lines: { amount: Prisma.Decimal }[]; payments: { amount: Prisma.Decimal }[] },
+  invoice: { totalAmount: Prisma.Decimal } | null,
+) {
+  if (!invoice) return folioTotals(folio);
+  const paid = folio.payments.reduce((total, payment) => total.add(payment.amount), new Prisma.Decimal(0));
+  return {
+    billed: invoice.totalAmount,
+    paid,
+    balance: Prisma.Decimal.max(invoice.totalAmount.sub(paid), 0),
+  };
+}
+
 export function parsePeriod(value: string | null): StatPeriod {
   return value === 'week' || value === 'month' || value === 'year' ? value : 'day';
 }

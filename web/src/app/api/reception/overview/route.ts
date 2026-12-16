@@ -4,7 +4,7 @@ import { authorizedScope } from '@/server/auth';
 import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
-import { folioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime, parsePeriod, periodRange } from '@/server/reception';
+import { folioTotals, invoicedFolioTotals, hotelDateKey, parseDateOnly, parseHotelDateTime, parsePeriod, periodRange } from '@/server/reception';
 import { convertFromXaf } from '@/server/currency';
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionAuditActions } from '@/server/reception-audit';
@@ -185,7 +185,7 @@ export async function GET(request: Request) {
       if (effectiveStatus === 'DIRTY') rooms.dirty += 1;
       if (effectiveStatus === 'OUT_OF_SERVICE') rooms.outOfService += 1;
     }
-    const unsettledFolios = allFolios.map((folio) => ({ folio, ...folioTotals(folio) })).filter(({ balance }) => balance.gt(0));
+    const unsettledFolios = allFolios.map((folio) => ({ folio, ...invoicedFolioTotals(folio, folio.invoice) })).filter(({ balance }) => balance.gt(0));
     const pendingAmount = unsettledFolios.reduce((sum, { balance }) => sum.add(balance), new Prisma.Decimal(0));
     const unpaidFolios = unsettledFolios.filter(({ folio }) => folio.lines.some((line) => line.restaurantOrderId)).slice(0, 8).map(({ folio, balance }) => ({
       id: folio.id,
