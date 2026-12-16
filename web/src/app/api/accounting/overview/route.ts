@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     const previousFrom = new Date(from.getTime() - (until.getTime() - from.getTime()));
 
     const expenseWhere = { report: { is: { shiftDate: { gte: fromDate, lt: endDate } } } };
-    const [invoices, payments, openFolios, cashSessions, recentPayments, expenseAggregate, recentExpenses, restaurantOrders, restaurantStock, restaurantServed, restaurantSalesTotals, paidRestaurantTotals, paidRestaurantOrders, restaurantByServerRows, directCollectedByServer, lodgedRestaurantSales, nonLodgedRestaurantSales, previousInvoices, previousPayments, previousRestaurantPaid] = await Promise.all([
+    const [invoices, payments, openFolios, cashSessions, recentPayments, expenseAggregate, recentExpenses, restaurantOrders, restaurantStock, restaurantStockMovements, restaurantServed, restaurantSalesTotals, paidRestaurantTotals, paidRestaurantOrders, restaurantByServerRows, directCollectedByServer, lodgedRestaurantSales, nonLodgedRestaurantSales, previousInvoices, previousPayments, previousRestaurantPaid] = await Promise.all([
       db.invoice.aggregate({ where: { issuedAt: { gte: from, lt: until } }, _count: { id: true }, _sum: { totalAmount: true } }),
       db.payment.aggregate({ where: { createdAt: { gte: from, lt: until }, restaurantOrderId: null, OR: [{ amount: { gt: 0 } }, { folioId: { not: null } }] }, _count: { id: true }, _sum: { amount: true } }),
       db.folio.findMany({ include: { lines: { select: { amount: true } }, payments: { select: { amount: true } }, invoice: { select: { issuedAt: true } }, reservation: { select: { client: { select: { name: true } } } } } }).then((folios) => folios.filter(isReceivable)),
@@ -63,7 +63,8 @@ export async function GET(request: Request) {
         },
       }),
       db.restaurantOrder.findMany({ where: { createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, take: 200, select: { id: true, number: true, guestName: true, source: true, status: true, totalAmount: true, createdAt: true, createdByName: true, paidAt: true, paidByName: true, paymentMethod: { select: { id: true, code: true, name: true } }, room: { select: { number: true } }, lines: { select: { name: true, category: true, quantity: true, lineTotal: true } } } }),
-      db.restaurantMenuItem.findMany({ where: { billingUnit: 'ITEM', category: { in: ['DRINK', 'SOFT_DRINK', 'JUICE', 'WATER', 'BEER', 'WINE', 'WHISKY', 'SPIRIT', 'COCKTAIL'] }, OR: [{ deletedAt: null }, { stockCounts: { some: { createdAt: { gte: from, lt: until } } } }] }, select: { id: true, name: true, category: true, deletedAt: true, stockQuantity: true, stockUnit: true, stockAlertAt: true, stockCounts: { where: { createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, select: { countedQuantity: true, previousQuantity: true, countedByName: true, createdAt: true, note: true } } }, orderBy: [{ category: 'asc' }, { name: 'asc' }] }),
+      db.restaurantMenuItem.findMany({ where: { billingUnit: 'ITEM', OR: [{ deletedAt: null }, { stockCounts: { some: { createdAt: { gte: from, lt: until } } } }, { stockQuantity: { not: null } }, { mainStockQuantity: { not: null } }] }, select: { id: true, name: true, category: true, deletedAt: true, stockQuantity: true, mainStockQuantity: true, purchasePrice: true, stockUnit: true, stockAlertAt: true, stockCounts: { where: { createdAt: { gte: from, lt: until } }, orderBy: { createdAt: 'desc' }, select: { countedQuantity: true, previousQuantity: true, countedByName: true, createdAt: true, note: true } } }, orderBy: [{ category: 'asc' }, { name: 'asc' }] }),
+      db.restaurantStockMovement.findMany({ where: { createdAt: { gte: from, lt: until } }, select: { id: true, type: true, depot: true, quantity: true, unitCost: true, createdAt: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: 'SERVED' }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.restaurantOrder.aggregate({ where: { createdAt: { gte: from, lt: until }, status: { not: 'REJECTED' } }, _sum: { totalAmount: true }, _count: { id: true } }),
       db.restaurantOrder.aggregate({ where: { paidAt: { gte: from, lt: until } }, _sum: { totalAmount: true }, _count: { id: true } }),
@@ -281,6 +282,41 @@ export async function GET(request: Request) {
       receivablesAging[bucketIndex].amount = receivablesAging[bucketIndex].amount.add(balance);
     }
     const directRestaurantCollected = paidRestaurantTotals._sum.totalAmount ?? new Prisma.Decimal(0);
+    const inventoryMainValue = restaurantStock.reduce((total, item) => item.mainStockQuantity !== null && item.purchasePrice !== null
+      ? total.add(item.mainStockQuantity.mul(item.purchasePrice))
+      : total, new Prisma.Decimal(0));
+    const inventorySalesValue = restaurantStock.reduce((total, item) => item.stockQuantity !== null && item.purchasePrice !== null
+      ? total.add(item.stockQuantity.mul(item.purchasePrice))
+      : total, new Prisma.Decimal(0));
+    const inventoryLowStockCount = restaurantStock.filter((item) => item.deletedAt === null
+      && item.stockQuantity !== null
+      && (item.stockQuantity.lte(0) || (item.stockAlertAt !== null && item.stockQuantity.lte(item.stockAlertAt)))).length;
+    const inventoryUncountedCount = restaurantStock.filter((item) => item.deletedAt === null && item.stockCounts.length === 0).length;
+    const inventoryMovements = {
+      purchaseAmount: new Prisma.Decimal(0),
+      purchaseQuantity: new Prisma.Decimal(0),
+      salesQuantity: new Prisma.Decimal(0),
+      lossQuantity: new Prisma.Decimal(0),
+      internalUseQuantity: new Prisma.Decimal(0),
+      countCount: 0,
+      transferCount: 0,
+    };
+    for (const movement of restaurantStockMovements) {
+      if (movement.type === 'SUPPLY') {
+        inventoryMovements.purchaseQuantity = inventoryMovements.purchaseQuantity.add(movement.quantity);
+        inventoryMovements.purchaseAmount = inventoryMovements.purchaseAmount.add(movement.quantity.mul(movement.unitCost ?? 0));
+      } else if (movement.type === 'SALE') {
+        inventoryMovements.salesQuantity = inventoryMovements.salesQuantity.add(movement.quantity);
+      } else if (movement.type === 'LOSS') {
+        inventoryMovements.lossQuantity = inventoryMovements.lossQuantity.add(movement.quantity);
+      } else if (movement.type === 'INTERNAL_USE') {
+        inventoryMovements.internalUseQuantity = inventoryMovements.internalUseQuantity.add(movement.quantity);
+      } else if (movement.type === 'COUNT') {
+        inventoryMovements.countCount++;
+      } else if (movement.type === 'TRANSFER_IN' || movement.type === 'TRANSFER_OUT') {
+        inventoryMovements.transferCount++;
+      }
+    }
     const restaurantByServer = new Map<string, { served: number; sales: Prisma.Decimal; collected: Prisma.Decimal }>();
     for (const row of restaurantByServerRows) {
       const current = restaurantByServer.get(row.createdByName) ?? { served: 0, sales: new Prisma.Decimal(0), collected: new Prisma.Decimal(0) };
@@ -314,6 +350,20 @@ export async function GET(request: Request) {
         estimatedOperatingResult: invoices._count.id > 0 || expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount > 0
           ? (invoices._sum.totalAmount ?? new Prisma.Decimal(0)).sub(expenseAggregate._sum.amount ?? 0).sub(commissionTotal).sub(bonusSummary.paid).toFixed(2)
           : null,
+        inventory: {
+          mainValue: inventoryMainValue.toFixed(2),
+          salesValue: inventorySalesValue.toFixed(2),
+          totalValue: inventoryMainValue.add(inventorySalesValue).toFixed(2),
+          lowStockCount: inventoryLowStockCount,
+          uncountedCount: inventoryUncountedCount,
+          purchaseAmount: inventoryMovements.purchaseAmount.toFixed(2),
+          purchaseQuantity: inventoryMovements.purchaseQuantity.toFixed(2),
+          salesQuantity: inventoryMovements.salesQuantity.toFixed(2),
+          lossQuantity: inventoryMovements.lossQuantity.toFixed(2),
+          internalUseQuantity: inventoryMovements.internalUseQuantity.toFixed(2),
+          countCount: inventoryMovements.countCount,
+          transferCount: inventoryMovements.transferCount,
+        },
         expenseBreakdown: [
           { type: 'Dépenses de clôture', amount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), count: expenseAggregate._count.id },
           { type: 'Commissions apporteur déduites de caisse', amount: commissionTotal.toFixed(2), count: commissionPayments.length },
@@ -358,7 +408,7 @@ export async function GET(request: Request) {
         paidAmount: directRestaurantCollected.toFixed(2),
         salesByServer: [...restaurantByServer.entries()].map(([name, row]) => ({ name, orders: row.served, served: row.served, sales: row.sales.toFixed(2), collected: row.collected.toFixed(2) })),
         orders: restaurantOrders.map((order) => ({ ...order, totalAmount: order.totalAmount.toFixed(2), createdAt: order.createdAt.toISOString(), room: order.room?.number ?? null, lines: order.lines.map((line) => ({ ...line, lineTotal: line.lineTotal.toFixed(2) })) })),
-        stock: restaurantStock.map((item) => ({ id: item.id, name: item.name, deleted: item.deletedAt !== null, quantity: item.stockQuantity?.toFixed(2) ?? null, unit: item.stockUnit, alertAt: item.stockAlertAt?.toFixed(2) ?? null, counts: item.stockCounts.map((count) => ({ quantity: count.countedQuantity.toFixed(2), previousQuantity: count.previousQuantity?.toFixed(2) ?? null, by: count.countedByName, at: count.createdAt.toISOString(), note: count.note })) })),
+        stock: restaurantStock.map((item) => ({ id: item.id, name: item.name, deleted: item.deletedAt !== null, quantity: item.stockQuantity?.toFixed(2) ?? null, mainQuantity: item.mainStockQuantity?.toFixed(2) ?? null, purchasePrice: item.purchasePrice?.toFixed(2) ?? null, unit: item.stockUnit, alertAt: item.stockAlertAt?.toFixed(2) ?? null, counts: item.stockCounts.map((count) => ({ quantity: count.countedQuantity.toFixed(2), previousQuantity: count.previousQuantity?.toFixed(2) ?? null, by: count.countedByName, at: count.createdAt.toISOString(), note: count.note })) })),
       },
       cashSessions: cashSessions.map((session) => ({ ...session, openingAmount: session.openingAmount.toFixed(2), expectedCash: session.expectedCash?.toFixed(2) ?? null, countedAmount: session.countedAmount?.toFixed(2) ?? null, variance: session.variance?.toFixed(2) ?? null })),
       permissions: scope.permissions,
