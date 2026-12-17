@@ -1289,7 +1289,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       if (mode === 'extend') await loadNotifications();
       setEditingReservation(null);
     }, mode === 'extend'
-      ? 'Séjour prolongé et prestation ajoutée au folio.'
+      ? 'Date de départ modifiée ; le folio est à jour.'
       : mode === 'occupants'
         ? 'Liste des occupants mise à jour.'
         : mode === 'assign-room'
@@ -2388,7 +2388,7 @@ function PlanningSection({ data, currency, from, to, setPlanner, search, canRele
     if (can('folios.view') && stay.folio) options.push(['folio', 'Ouvrir le folio']);
     if (can('reservations.update')) options.push(['move', 'Changer de chambre']);
     if (can('stays.extend')) options.push(['occupants', 'Modifier les occupants']);
-    if (stay.stayType === 'OVERNIGHT' && can('stays.extend')) options.push(['extend', 'Prolonger le séjour']);
+    if (stay.stayType === 'OVERNIGHT' && can('stays.extend')) options.push(['extend', 'Prolonger ou raccourcir le séjour']);
     if (can('stays.checkout')) options.push(['check-out', 'Check-out']);
     return options;
   };
@@ -2456,7 +2456,7 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
   const { reservation, mode } = data;
   const titles = {
     update: 'Modifier la réservation',
-    extend: 'Prolonger le séjour',
+    extend: 'Prolonger ou raccourcir le séjour',
     occupants: 'Gérer les occupants',
     'assign-room': 'Attribuer une chambre',
   };
@@ -2539,8 +2539,8 @@ function ReservationEditDialog({ data, form, setForm, clients, rooms, currency, 
     </>}
     {(mode === 'update' || mode === 'assign-room') && stayType === 'OVERNIGHT' && <label><span>Justification du tarif spécial</span><input type="text" maxLength={500} value={form.rateReason} onChange={(event) => setForm({ ...form, rateReason: event.target.value })} required={outsideRateRange} placeholder="À renseigner si le tarif sort de la fourchette" /></label>}
     {mode !== 'extend' && <div className="reception-edit-dates"><label><span>Adultes</span><input type="number" min={1} value={form.adults} onChange={(event) => setForm({ ...form, adults: Number(event.target.value) })} required /></label><label><span>Enfants</span><input type="number" min={0} value={form.children} onChange={(event) => setForm({ ...form, children: Number(event.target.value) })} required /></label></div>}
-    {mode === 'extend' && <label><span>Nouvelle date de départ</span><DateInput min={reservation.checkOutDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>L’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.</small></label>}
-    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(billingLocked && !completed && (!form.includeCommission || !commissionActionable)) || (mode === 'assign-room' && (!form.roomId || Number(form.agreedRate) <= 0)) || (mode === 'update' && !billingLocked && !completed && Boolean(reservation.room) && !form.roomId)}>{completed ? 'Enregistrer la correction' : billingLocked ? 'Verser la commission' : mode === 'extend' ? 'Prolonger le séjour' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
+    {mode === 'extend' && <label><span>Nouvelle date de départ</span><DateInput min={reservation.checkInDate} value={form.checkOutDate} onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })} required /><small>{form.checkOutDate && form.checkOutDate < reservation.checkOutDate ? 'Date antérieure : le séjour est raccourci, le folio est recalculé et le trop-perçu éventuel sort de votre caisse.' : 'Date postérieure : l’hébergement supplémentaire sera ajouté au folio au tarif déjà appliqué.'}</small></label>}
+    <div className="reception-modal-actions"><button type="button" className="reception-button" onClick={close}>Annuler</button><button className="reception-button primary" disabled={(billingLocked && !completed && (!form.includeCommission || !commissionActionable)) || (mode === 'assign-room' && (!form.roomId || Number(form.agreedRate) <= 0)) || (mode === 'update' && !billingLocked && !completed && Boolean(reservation.room) && !form.roomId)}>{completed ? 'Enregistrer la correction' : billingLocked ? 'Verser la commission' : mode === 'extend' ? 'Enregistrer la date de départ' : mode === 'occupants' ? 'Enregistrer les occupants' : mode === 'assign-room' ? 'Attribuer la chambre' : 'Enregistrer les modifications'}</button></div>
   </form></div>;
 }
 

@@ -228,10 +228,41 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         const checkOutDate = parseDateOnly(changes.checkOutDate);
         const plannedCheckOutAt = parseHotelDateTime(`${changes.checkOutDate}T${configuration.checkOutTime}`, configuration.timezone);
         const previousCheckOut = before.checkOutDate;
-        if (checkOutDate <= previousCheckOut) throw new AppError(400, 'La nouvelle date de départ doit prolonger le séjour.');
+        if (checkOutDate.getTime() === previousCheckOut.getTime()) throw new AppError(400, 'La date de départ est inchangée.');
         const totalNights = countNights(before.checkInDate, checkOutDate);
-        if (totalNights > 365 || hotelDateKey(new Date(), configuration.timezone) >= checkOutDate.toISOString().slice(0, 10)) {
+        if (totalNights < 1 || totalNights > 365 || hotelDateKey(new Date(), configuration.timezone) >= checkOutDate.toISOString().slice(0, 10)) {
           throw new AppError(400, 'La nouvelle date de départ est invalide.');
+        }
+        if (checkOutDate < previousCheckOut) {
+          // Raccourcissement : le folio est recalculé au tarif en vigueur, le trop-perçu sort de la caisse.
+          const result = await applyFolioCorrection(tx, scope, {
+            folioId: folio.id,
+            lines: [],
+            stay: { nights: totalNights, nightlyRate: before.nightlyRate.toFixed(2) },
+            reason: `Séjour raccourci : départ ramené du ${previousCheckOut.toISOString().slice(0, 10)} au ${checkOutDate.toISOString().slice(0, 10)}`,
+          });
+          await tx.auditLog.create({
+            data: {
+              actorId: scope.userId,
+              action: 'RECEPTION_STAY_EXTEND',
+              result: 'SUCCESS',
+              targetId: id,
+              details: {
+                before: previousCheckOut.toISOString().slice(0, 10),
+                after: checkOutDate.toISOString().slice(0, 10),
+                shortened: true,
+                total: result.total,
+                takenFromCash: result.refunded,
+              },
+            },
+          });
+          return {
+            id: before.id,
+            reference: before.reference,
+            status: before.status,
+            checkOutDate: checkOutDate.toISOString().slice(0, 10),
+            totalAmount: result.total,
+          };
         }
         await lockAndCheckRoom(tx, before.roomId, previousCheckOut, checkOutDate, {
           excludeReservationId: id,
