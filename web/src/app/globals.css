@@ -35,6 +35,10 @@ button { cursor: pointer; }
     visibility: visible !important;
   }
 
+  body[data-print-cash-audit] > *:not([data-cash-audit-print-root]) {
+    display: none !important;
+  }
+
   body[data-print-owner-report] * {
     visibility: hidden !important;
   }

@@ -8,6 +8,7 @@ export const groups = {
   SENSITIVE: ['payments.refund', 'payments.reverse', 'invoices.correct', 'cash_sessions.reopen', 'approvals.view', 'approvals.decide', 'stays.checkin.correct'],
   ROOMS: ['rooms.view', 'rooms.manage', 'rooms.release', 'rooms.rates.view'],
   RESTAURANT: ['restaurant.menu.manage', 'restaurant.orders.manage', 'restaurant.folio.transfer', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.reports.view', 'restaurant.tables.manage'],
+  AUDIT: ['cash_audit.whatsapp'],
   PLATFORM: ['platform.manage'],
 } as const;
 export type PermissionCode = typeof groups[keyof typeof groups][number];
@@ -19,6 +20,7 @@ export const hotelAdminDelegablePermissions = [
   'clients.view',
   'stays.view', 'stays.checkin', 'stays.checkout', 'stays.extend',
   'reports.financial.view', 'reports.export',
+  'cash_audit.whatsapp',
 ] as const satisfies readonly PermissionCode[];
 
 export const platformFeatures = [
@@ -62,6 +64,7 @@ export const roleTemplates: { code: string; name: string; optional?: boolean; pe
       ...groups.SENSITIVE,
       ...groups.ROOMS,
       ...groups.RESTAURANT,
+      ...groups.AUDIT,
     ],
   },
   { code: 'GENERAL_MANAGER', name: 'Directeur Général', permissions: [...base, 'clients.view', 'rooms.view', 'reservations.view', 'stays.view', 'shift_reports.view', 'reports.financial.view', 'approvals.view', 'approvals.decide', 'audit.view'] },

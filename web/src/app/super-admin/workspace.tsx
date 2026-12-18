@@ -22,10 +22,11 @@ import HotelStatsPanel from '@/features/stats/hotel-stats';
 import UserAvatar from '@/components/user-avatar';
 import ReceptionHistory from '@/features/reception-history/reception-history';
 import RestaurantHistory from '@/features/restaurant/restaurant-history';
+import WhatsAppCashAuditWorkspace from '@/features/whatsapp-cash-audit/whatsapp-cash-audit-workspace';
 import { useRouter } from 'next/navigation';
 import './super-admin.css';
 
-type Section = 'overview' | 'stats' | 'clients' | 'users' | 'inventory' | 'room-assignments' | 'admin-permissions' | 'my-rooms' | 'roles' | 'settings' | 'audit' | 'reception-cancellations' | 'shift-reports' | 'diagnostics' | 'security' | 'danger' | 'historical-reservations' | 'reception-history' | 'restaurant-history';
+type Section = 'overview' | 'cash-audit' | 'stats' | 'clients' | 'users' | 'inventory' | 'room-assignments' | 'admin-permissions' | 'my-rooms' | 'roles' | 'settings' | 'audit' | 'reception-cancellations' | 'shift-reports' | 'diagnostics' | 'security' | 'danger' | 'historical-reservations' | 'reception-history' | 'restaurant-history';
 type Audience = 'platform' | 'owner' | 'hotel-admin';
 type User = { id: string; email: string; name: string; active: boolean; platformAdmin: boolean; lastLoginAt: string | null; createdAt: string; role: { code: string; name: string } | null };
 type StaffActivity = {
@@ -75,6 +76,7 @@ const platformMenu: MenuItem[] = [
   { id: 'security', label: 'Sécurité & sessions', icon: LockKeyhole, group: 'Sécurité' },
   { id: 'audit', label: 'Journal d’audit', icon: ClipboardList, group: 'Sécurité' },
   { id: 'historical-reservations', label: 'Saisie rétroactive des séjours', icon: Database, group: 'Données' },
+  { id: 'cash-audit', label: 'Audit caisse WhatsApp', icon: ClipboardList, group: 'Données' },
   { id: 'danger', label: 'Zone danger & archives', icon: ShieldAlert, group: 'Données' },
   { id: 'settings', label: 'Configuration système', icon: Settings2, group: 'Système' },
 ];
@@ -87,6 +89,7 @@ const ownerMenu: MenuItem[] = [
   { id: 'reception-history', label: 'Historique réception', icon: CreditCard, group: 'Activité' },
   { id: 'restaurant-history', label: 'Historique Bar-Restaurant', icon: CreditCard, group: 'Activité' },
   { id: 'shift-reports', label: 'Rapports de service', icon: FileText, group: 'Activité' },
+  { id: 'cash-audit', label: 'Audit caisse WhatsApp', icon: ClipboardList, group: 'Activité' },
   { id: 'reception-cancellations', label: 'Annulations Réception', icon: ClipboardList, group: 'Activité' },
   { id: 'historical-reservations', label: 'Saisie rétroactive des séjours', icon: Database, group: 'Activité' },
   { id: 'inventory', label: 'Chambres & tarifs', icon: BedDouble, group: 'Établissement' },
@@ -467,6 +470,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
           {show('clients') && (isOwnerWorkspace || audience === 'platform') && <OwnerClientRecords canDelete={audience === 'platform'} />}
           {show('historical-reservations') && (isOwnerWorkspace || audience === 'platform') && <HistoricalReservationForm />}
           {show('reception-history') && (isOwnerWorkspace || audience === 'platform') && <ReceptionHistory />}
+          {show('cash-audit') && (isOwnerWorkspace || audience === 'platform') && <WhatsAppCashAuditWorkspace />}
           {show('restaurant-history') && (isOwnerWorkspace || audience === 'platform') && <RestaurantHistory />}
           {show('users') && <UsersSection data={users} roles={roles} search={search} setSearch={setSearch} roleFilter={userRoleFilter} setRoleFilter={setUserRoleFilter} statusFilter={userStatusFilter} setStatusFilter={setUserStatusFilter} submit={(event) => { event.preventDefault(); void runAction(() => loadUsers(search)); }} change={changeUser} createReset={createResetLink} beginCreate={() => setShowNewUser(true)} beginEdit={(user) => beginUserEdit(user)} viewActivity={(user) => void viewStaffActivity(user)} viewProfile={openUserProfile} isOwnerWorkspace={isOwnerWorkspace} />}
           {show('inventory') && <InventorySection
@@ -539,7 +543,7 @@ const permissionLabels: Record<string, string> = {
   'invoices.correct': 'Corriger les factures', 'approvals.view': 'Consulter les validations', 'approvals.decide': 'Décider des validations', 'stays.checkin.correct': 'Corriger les arrivées',
   'rooms.view': 'Consulter les chambres', 'rooms.manage': 'Gérer les chambres', 'rooms.release': 'Rendre les chambres disponibles', 'rooms.rates.view': 'Consulter les tarifs des chambres',
   'restaurant.menu.manage': 'Gérer la carte, les produits et les prix', 'restaurant.orders.manage': 'Gérer les commandes du restaurant', 'restaurant.folio.transfer': 'Transférer les commandes vers un folio', 'restaurant.stock.view': 'Voir le stock du restaurant', 'restaurant.stock.count': 'Faire l’inventaire physique du stock', 'restaurant.stock.manage': 'Gérer les mouvements et les réglages de stock', 'restaurant.reports.view': 'Consulter les rapports du restaurant',
-  'platform.manage': 'Gérer la plateforme',
+  'cash_audit.whatsapp': 'Analyser l’export WhatsApp de la caisse', 'platform.manage': 'Gérer la plateforme',
 };
 
 function RolesSection({ roles, permissions, selected, select, toggle, save }: { roles: Role[]; permissions: Permission[]; selected?: Role; select: (id: string) => void; toggle: (code: string) => void; save: () => void }) {

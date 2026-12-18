@@ -22,6 +22,7 @@ const labels: Record<string, [string, string]> = {
   'stays.extend': ['Prolonger un séjour', 'Réservations et séjours'],
   'reports.financial.view': ['Consulter les indicateurs financiers de ses chambres', 'Rapports'],
   'reports.export': ['Exporter les rapports autorisés', 'Rapports'],
+  'cash_audit.whatsapp': ['Analyser l’export WhatsApp du groupe de caisse (audit de caisse)', 'Audit'],
 };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {

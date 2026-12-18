@@ -7,12 +7,13 @@ import { DashboardThemeToggle, useDashboardTheme } from '@/components/dashboard-
 import BusinessActivityExplorer from '@/components/business-activity-explorer';
 import { CockpitDonut } from '@/components/cockpit-charts';
 import OperationsCenter from '@/features/workspace/operations-center';
+import WhatsAppCashAuditWorkspace from '@/features/whatsapp-cash-audit/whatsapp-cash-audit-workspace';
 import { useRouter } from 'next/navigation';
 import './workspace.css';
 
 const styles = new Proxy({} as Record<string, string>, { get: (_target, key) => `ah-${String(key)}` });
 
-type Section = 'dashboard' | 'operations' | 'rooms' | 'reservations' | 'rates' | 'reports' | 'activity' | 'notifications' | 'profile';
+type Section = 'dashboard' | 'cash-audit' | 'operations' | 'rooms' | 'reservations' | 'rates' | 'reports' | 'activity' | 'notifications' | 'profile';
 type Overview = { period: string; from: string; to: string; currency: string; counts: Record<string, number>; financial: { collected: string | null } | null; upcoming: { id: string; reference: string; status: string; checkInDate: string; checkOutDate: string; roomNumber: string; client: string | null }[] };
 type Room = { id: string; number: string; floor: string | null; capacity: number | null; bedType: string | null; area: string | null; description: string | null; observations: string | null; equipment: unknown; photos: unknown; status: string; currentGuest: { name: string; expectedCheckOutAt: string | null } | null; housekeepingStatus: string; technicalStatus: string; category: string; categoryCapacity: number | null; nightlyRateMin: string | null; nightlyRateMax: string | null; reservations: { id: string; reference: string; status: string; stayType: string; checkInDate: string; checkOutDate: string; client: string | null }[]; housekeepingTasks: { id: string; title: string; status: string; createdAt: string; updatedAt: string; inspectionNote: string | null }[]; incidents: { id: string; title: string; description: string | null; status: string; createdAt: string; updatedAt: string; reportedBy: string }[]; history: { id: string; dimension: string; previousStatus: string | null; nextStatus: string; reason: string | null; source: string; actorId: string | null; createdAt: string }[] };
 type Reservation = { id: string; reference: string; status: string; stayType: string; client: { id: string; name: string; phone?: string | null; email?: string | null }; room: { id: string; number: string; category: string } | null; checkInDate: string; checkOutDate: string; createdAt: string; totalAmount: string; rateReason: string | null };
@@ -44,6 +45,7 @@ const oldestDashboardDate = () => { const date = new Date(); date.setFullYear(da
 const permissionNames: Record<string, string> = {
   'rooms.view': 'Consulter ses chambres', 'rooms.manage': 'Modifier les informations des chambres', 'rooms.rates.view': 'Consulter les tarifs',
   'reservations.view': 'Consulter les réservations', 'stays.view': 'Consulter les séjours', 'reports.financial.view': 'Consulter les montants encaissés',
+  'cash_audit.whatsapp': 'Audit de caisse WhatsApp',
 };
 
 export default function AdminHotelWorkspace({ name, permissions }: { name: string; permissions: string[] }) {
@@ -73,6 +75,7 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
     { id: 'reservations' as const, title: 'Réservations et séjours', icon: CalendarDays, show: can('reservations.view') || can('stays.view') },
     { id: 'rates' as const, title: 'Tarifs de mes chambres', icon: FileText, show: can('rooms.rates.view') },
     { id: 'reports' as const, title: 'Rapports et statistiques', icon: Activity, show: can('dashboard.view') },
+    { id: 'cash-audit' as const, title: 'Audit caisse WhatsApp', icon: FileText, show: can('cash_audit.whatsapp') },
     { id: 'activity' as const, title: 'Historique de mes opérations', icon: ShieldCheck, show: true },
     { id: 'notifications' as const, title: 'Notifications', icon: Bell, show: can('dashboard.view') },
     { id: 'profile' as const, title: 'Mon profil', icon: ShieldCheck, show: true },
@@ -158,6 +161,7 @@ export default function AdminHotelWorkspace({ name, permissions }: { name: strin
         {section === 'rooms' && <RoomsSection rooms={rooms} canEdit={can('rooms.manage')} canRates={can('rooms.rates.view')} selectRoom={setSelectedRoom} />}
         {section === 'reservations' && <ReservationsSection reservations={reservations} canSeeClients={can('clients.view')} />}
         {section === 'rates' && <RatesSection rates={rates} />}
+        {section === 'cash-audit' && can('cash_audit.whatsapp') && <WhatsAppCashAuditWorkspace />}
         {section === 'activity' && <ActivitySection events={activity} />}
         {section === 'notifications' && <NotificationsSection items={notifications} mark={markNotification} />}
         {section === 'profile' && <ProfileSection name={name} permissions={permissions} form={passwordForm} setForm={setPasswordForm} submit={changePassword} />}
