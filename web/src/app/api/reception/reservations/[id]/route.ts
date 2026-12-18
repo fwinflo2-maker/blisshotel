@@ -221,9 +221,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (before.stayType === 'SIESTA') {
           throw new AppError(409, 'La prolongation d’une sieste nécessite un tarif dédié configuré par l’administration.');
         }
-        const departureAt = before.stay?.expectedCheckOutAt ?? before.plannedCheckOutAt;
-        const overdue = Boolean(departureAt && new Date() > departureAt);
-        if (folio.invoice && !overdue) throw new AppError(409, 'La facture est émise. Une correction autorisée est requise.');
         if (!configuration.checkOutTime) throw new AppError(409, 'L’heure conventionnelle de départ doit être configurée.');
         const checkOutDate = parseDateOnly(changes.checkOutDate);
         const plannedCheckOutAt = parseHotelDateTime(`${changes.checkOutDate}T${configuration.checkOutTime}`, configuration.timezone);
