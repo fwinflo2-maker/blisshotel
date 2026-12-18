@@ -705,6 +705,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         await Promise.all([loadRooms(planner.from, planner.to), loadOverview(), loadStays()]);
       }
       if (section === 'cash') await Promise.all([loadCashSessions(), loadOverview(), loadShiftReports(), loadClients()]);
+      // Le solde de caisse (commissions déduites) s'affiche aussi sur le profil.
+      if (section === 'profile') await loadCashSessions();
       if (section === 'folios') await Promise.all([loadFolioList(folioFilter, folioPeriod), loadOverview()]);
       if (section === 'restaurantOrders') await loadRestaurantOrders();
       if (section === 'activity') await loadActivity(activityFilters);
@@ -824,6 +826,8 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
       await action();
       setNotice(success);
       await loadSection();
+      // Une réservation (commission versée), un règlement ou une dépense modifie le solde de caisse.
+      await loadCashSessions().catch(() => undefined);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'L’opération a échoué.');
     } finally {
