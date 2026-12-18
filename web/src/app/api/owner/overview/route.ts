@@ -12,6 +12,7 @@ import { serializeShiftReport, shiftReportInclude } from '@/server/shift-reports
 import { receptionistBonusSummary } from '@/server/receptionist-bonuses';
 import { receptionCommissionRecipients } from '@/server/reception-commission-recipients';
 import { prefixEquals } from '@/server/sql-compat';
+import { unpaidCheckouts } from '@/server/unpaid-checkouts';
 
 export const instant = false;
 
@@ -244,6 +245,7 @@ export async function GET(request: Request) {
         note: 'Les commandes non logées sont encaissées immédiatement, tandis que les commandes des clients hébergés sont portées aux folios après validation en réception.',
       },
       cash: { closedSessions: cashAggregate._count.id, variance: variance.toFixed(2), discrepancies: cashDiscrepancies.map((item) => ({ id: item.id, amount: item.variance?.toFixed(2) ?? '0.00', closedAt: item.closedAt, operator: item.user.name })) },
+      unpaidCheckouts: await unpaidCheckouts(),
       debts: balances.sort((a, b) => b.balance.comparedTo(a.balance)).slice(0, 10).map(({ folio, billed, paid, balance }) => ({ reference: folio.reservation?.reference ?? 'Séjour', client: folio.reservation?.client.name ?? 'Client', room: folio.reservation?.room?.number ?? null, billed: billed.toFixed(2), paid: paid.toFixed(2), balance: balance.toFixed(2) })),
       staff: { activeAccounts: activeUsers, recentAccounts: recentUsers.map((user) => ({ id: user.id, name: user.name, role: user.role?.name ?? 'Sans rôle', active: user.active, lastLoginAt: user.lastLoginAt })) },
       audit: recentEvents.map((event) => ({ ...event, actor: event.actorId ? actorNames.get(event.actorId) ?? 'Compte indisponible' : 'Système' })),

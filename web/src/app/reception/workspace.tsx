@@ -1055,13 +1055,19 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     let requiresPayment = false;
     let requiresInvoice = false;
     await runAction(async () => {
-      const result = await api<{ requiresPayment?: boolean; requiresInvoice?: boolean }>(`/api/reception/reservations/${reservation.id}/actions`, {
+      const send = (unpaidJustification?: string) => api<{ requiresPayment?: boolean; requiresInvoice?: boolean; requiresJustification?: boolean; balance?: string }>(`/api/reception/reservations/${reservation.id}/actions`, {
         method: 'POST',
-        body: JSON.stringify({ action, ...(lateCheckout ? { lateCheckout } : {}), ...(presenceVerified ? { presenceVerified } : {}) }),
+        body: JSON.stringify({ action, ...(lateCheckout ? { lateCheckout } : {}), ...(presenceVerified ? { presenceVerified } : {}), ...(unpaidJustification ? { unpaidJustification } : {}) }),
       });
+      let result = await send();
+      if (result.requiresJustification) {
+        const reason = window.prompt(`Il reste ${formatMoney(result.balance ?? '0', configuration.currency)} à encaisser. Le départ est possible, mais indiquez le justificatif (visible par l’administrateur et le propriétaire) :`)?.trim();
+        if (!reason || reason.length < 5) throw new Error('Départ non enregistré : un justificatif (5 caractères minimum) est obligatoire quand le solde n’est pas soldé.');
+        result = await send(reason);
+      }
       requiresPayment = Boolean(result.requiresPayment);
       requiresInvoice = Boolean(result.requiresInvoice);
-    }, action === 'check-out' ? 'Départ enregistré ; la chambre est de nouveau disponible.' : 'Statut de la réservation mis à jour.');
+    },action === 'check-out' ? 'Départ enregistré ; la chambre est de nouveau disponible.' : 'Statut de la réservation mis à jour.');
     if (requiresPayment) {
       setNotice(requiresInvoice
         ? 'Décision enregistrée. Émettez la facture puis encaissez le solde avant de terminer le check-out.'
@@ -2565,8 +2571,9 @@ function CheckoutDialog({ reservation, currency, timezone, allowBalance, close, 
   const minutesLeft = end ? Math.ceil((Date.parse(end) - openedAt) / 60_000) : 0;
   const isEarly = minutesLeft > 0;
   const balance = Number(reservation.folio?.balance ?? 0);
-  // Sans visibilité sur le folio, le serveur reste seul juge.
-  const blocker = reservation.folio && !allowBalance && balance > 0 ? `Il reste ${formatMoney(reservation.folio.balance, currency)} à encaisser avant le départ.` : null;
+  // Le départ avec solde est autorisé : un justificatif est demandé à la validation.
+  void allowBalance;
+  const blocker = null as string | null;
   const duration = minutesLeft >= 60 ? `${Math.floor(minutesLeft / 60)} h ${String(minutesLeft % 60).padStart(2, '0')}` : `${minutesLeft} min`;
   return <div className="reception-modal-backdrop" role="presentation">
     <div className="reception-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
@@ -2580,6 +2587,7 @@ function CheckoutDialog({ reservation, currency, timezone, allowBalance, close, 
         ? <p>{blocker}</p>
         : <>
           {!reservation.folio?.invoiceNumber && <p>La facture sera émise à la validation du départ.</p>}
+          {balance > 0 && <div className="reception-alert is-info"><ShieldAlert size={17} />Solde restant : {formatMoney(reservation.folio?.balance ?? 0, currency)}. Le départ est possible ; un justificatif vous sera demandé et sera signalé à l’administrateur et au propriétaire.</div>}
           <PresenceCheck room={reservation.room?.number} checked={left} onChange={setLeft} />
           {isEarly && <label className="reception-checkout-check"><input type="checkbox" checked={early} onChange={(event) => setEarly(event.target.checked)} /><span>Le client confirme qu’il libère la chambre <strong>avant la fin prévue</strong>.</span></label>}
         </>}

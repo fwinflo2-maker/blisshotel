@@ -29,6 +29,7 @@ type Overview = {
   restaurant: { orderAmount: string; paidAmount: string; breakfastAssociations: { count: number; amount: string }; lodged: { orders: number; amount: string; paidAmount: string }; nonLodged: { orders: number; amount: string; paidAmount: string }; salesByServer: { name: string; orders: number; served: number; sales: string; collected: string }[]; pending: number; confirmed: number; preparing: number; ready: number; served: number; rejected: number; orders: number; note: string; recentOrders: { id: string; number: string; status: string; totalAmount: string; createdAt: string; guestName: string; createdByName: string; paidAt: string | null; paidByName: string | null; paymentMethod: { name: string } | null; room: { number: string } | null }[] };
   cash: { closedSessions: number; variance: string; discrepancies: { id: string; amount: string; closedAt: string | null; operator: string }[] };
   debts: { reference: string; client: string; room: string | null; billed: string; paid: string; balance: string }[];
+  unpaidCheckouts: { id: string; reference: string; client: string; room: string | null; checkedOutAt: string; receptionist: string; justification: string; balance: string }[];
   staff: { activeAccounts: number; recentAccounts: { id: string; name: string; role: string; active: boolean; lastLoginAt: string | null }[] };
   audit: { id: string; actor: string; action: string; result: string; targetId: string | null; createdAt: string }[];
   alerts: { type: string; label: string }[];
@@ -376,6 +377,9 @@ export default function OwnerOverview({ name, theme, mode = 'owner', platformOve
           </section>
           <Panel kicker="Créances" title={`Soldes à suivre · ${fmt(data.finance.outstanding)}`} icon={AlertTriangle}>
             {data.debts.length ? <div className={styles.tableWrap}><table><thead><tr><th>Client / séjour</th><th>Chambre</th><th>Facturé</th><th>Payé</th><th>Solde</th></tr></thead><tbody>{data.debts.map((debt) => <tr key={debt.reference}><td>{debt.client}<small>{debt.reference}</small></td><td>{debt.room ?? '—'}</td><td>{fmt(debt.billed)}</td><td>{fmt(debt.paid)}</td><td><b>{fmt(debt.balance)}</b></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucune créance ouverte à signaler.</p>}
+          </Panel>
+          <Panel kicker="Départs avec solde" title={`Check-out sans solde complet · ${data.unpaidCheckouts.length}`} icon={AlertTriangle}>
+            {data.unpaidCheckouts.length ? <div className={styles.tableWrap}><table><thead><tr><th>Client / séjour</th><th>Chambre</th><th>Départ</th><th>Réceptionniste</th><th>Justificatif</th><th>Reste dû</th></tr></thead><tbody>{data.unpaidCheckouts.map((item) => <tr key={item.id}><td>{item.client}<small>{item.reference}</small></td><td>{item.room ?? '—'}</td><td>{new Date(item.checkedOutAt).toLocaleString('fr-FR')}</td><td>{item.receptionist}</td><td>{item.justification}</td><td><b>{fmt(item.balance)}</b></td></tr>)}</tbody></table></div> : <p className={styles.note}>Aucun départ avec solde impayé.</p>}
           </Panel>
           <OwnerRoomRates currency={data.hotel.currency} onApplied={() => void load()} />
         </>}

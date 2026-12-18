@@ -5,6 +5,7 @@ import { hotelConfiguration } from '@/server/hotel';
 import { hotelAdminScope } from '@/server/hotel-admin';
 import { hotelDateKey, parseDateOnly, parseHotelDateTime } from '@/server/reception';
 import { AppError } from '@/server/policy';
+import { unpaidCheckouts } from '@/server/unpaid-checkouts';
 
 export const instant = false;
 
@@ -93,6 +94,9 @@ export async function GET(request: Request) {
         incidents,
       },
       financial: scope.permissions.includes('reports.financial.view') ? { collected: financial } : null,
+      unpaidCheckouts: scope.permissions.includes('reports.financial.view')
+        ? await unpaidCheckouts({ room: { is: { assignedHotelAdminId: scope.userId, active: true } } })
+        : [],
       upcoming: (upcoming as { id: string; reference: string; status: string; checkInDate: Date; checkOutDate: Date; client: { name: string }; room: { number: string } | null }[]).map((item) => ({
         id: item.id, reference: item.reference, status: item.status,
         checkInDate: item.checkInDate.toISOString().slice(0, 10), checkOutDate: item.checkOutDate.toISOString().slice(0, 10),

@@ -6,7 +6,6 @@ import { AppError } from '@/server/policy';
 import { db } from '@/server/db';
 import { hotelConfiguration } from '@/server/hotel';
 import { folioTotals, hotelDateKey, lockAndCheckRoom, notifyReceptionStaff } from '@/server/reception';
-import { canCheckout } from '@/features/reception/domain';
 import { issueStayInvoice } from '@/server/stay-checkout';
 import { siestaEndAt } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
@@ -19,6 +18,7 @@ const actionSchema = z.object({
   actualCheckInAt: z.string().datetime({ offset: true }).optional(),
   correctionReason: z.string().trim().min(8).max(500).optional(),
   presenceVerified: z.literal(true).optional(),
+  unpaidJustification: z.string().trim().min(5).max(500).optional(),
   lateCheckout: z.discriminatedUnion('decision', [
     z.object({ decision: z.literal('next_night') }),
     z.object({
@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const parsed = actionSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Action de réservation invalide.' }, { status: 400 });
-    const { action, actualCheckInAt: correctedArrival, correctionReason, lateCheckout, presenceVerified } = parsed.data;
+    const { action, actualCheckInAt: correctedArrival, correctionReason, lateCheckout, presenceVerified, unpaidJustification } = parsed.data;
     const scope = await authorizedScope(requiredPermission[action]);
     if (correctedArrival) await authorizedScope('stays.checkin.correct');
     const configuration = await hotelConfiguration();
@@ -323,11 +323,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             totalsBeforeLateFee.billed.add(lateFee).sub(totalsBeforeLateFee.paid),
             0,
           );
-          if (!folio.invoice || balanceAfterLateFee.gt(0)) {
+          if (!folio.invoice) {
             return {
               status: before,
               requiresPayment: true,
-              requiresInvoice: !folio.invoice,
+              requiresInvoice: true,
               balance: balanceAfterLateFee.toFixed(2),
             };
           }
@@ -354,16 +354,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         throw new AppError(409, 'Émettez la facture avant le check-out.');
       }
       const totals = folioTotals(folio);
-      if (lateCheckoutRecorded && totals.balance.gt(0)) {
-        return {
-          status: before,
-          requiresPayment: true,
-          requiresInvoice: false,
-          balance: totals.balance.toFixed(2),
-        };
-      }
-      if (!canCheckout(totals.balance.mul(100).toNumber(), configuration.allowCheckoutWithBalance)) {
-        throw new AppError(409, `Le solde de ${totals.balance.toFixed(2)} reste à encaisser avant le check-out.`);
+      // Départ possible avec un solde : le réceptionniste doit alors justifier, et la mention reste visible en direction.
+      if (totals.balance.gt(0) && !unpaidJustification) {
+        return { status: before, requiresJustification: true, balance: totals.balance.toFixed(2) };
       }
 
       await tx.$queryRaw<Array<{ id: string }>>`
@@ -385,7 +378,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           action: 'RECEPTION_STAY_CHECK_OUT',
           result: 'SUCCESS',
           targetId: id,
-          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2), presenceVerified: Boolean(presenceVerified) },
+          details: { before, after: 'CHECKED_OUT', balance: totals.balance.toFixed(2), presenceVerified: Boolean(presenceVerified),
+            ...(totals.balance.gt(0) ? { unpaidJustification, unpaidBalance: totals.balance.toFixed(2), receptionist: scope.name } : {}) },
         },
       });
       return { status: 'CHECKED_OUT' };
