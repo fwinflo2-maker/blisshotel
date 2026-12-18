@@ -489,9 +489,11 @@ export async function POST(request: Request) {
           ]);
           if (!cashMethod) throw new AppError(409, 'Le moyen de paiement Espèces n’est pas configuré.');
           if (selfService && !openCashSession) throw new AppError(409, 'Ouvrez votre caisse avant d’enregistrer l’encaissement.');
+          // Saisie par la direction : l'encaissement revient au réceptionniste choisi (sa caisse historique, jamais sa caisse ouverte).
+          const cashOwnerId = selfService ? actor.id : receptionist.id;
           const historicalCashSession = openCashSession ?? await tx.cashSession.create({
             data: {
-              userId: actor.id,
+              userId: cashOwnerId,
               status: 'CLOSED',
               openingAmount: new Prisma.Decimal(0),
               countedAmount: new Prisma.Decimal(0),
@@ -508,7 +510,7 @@ export async function POST(request: Request) {
             await tx.payment.create({ data: {
               cashSessionId: cashSession.id,
               paymentMethodId: cashMethod.id,
-              receivedBy: actor.id,
+              receivedBy: cashOwnerId,
               idempotencyKey: `HIST-COMMISSION-${reservation.id}`,
               amount: commissionAmount.neg(),
               description: `Commission réservation ${reservation.reference} · Bénéficiaire: ${input.commissionRecipientName} · Tél: ${input.commissionRecipientPhone}`,
@@ -521,7 +523,7 @@ export async function POST(request: Request) {
               folioId: reservation.folio.id,
               cashSessionId: cashSession.id,
               paymentMethodId: cashMethod.id,
-              receivedBy: actor.id,
+              receivedBy: cashOwnerId,
               idempotencyKey: `HIST-PAYMENT-${reservation.id}`,
               amount: totalAmount,
               description: `Règlement du séjour ${reservation.reference} (saisie historique)`,
