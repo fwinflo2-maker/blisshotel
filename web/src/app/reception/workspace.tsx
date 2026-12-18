@@ -341,7 +341,8 @@ function daysBetween(from: string, to: string) {
 }
 
 function reservationBillingLocked(reservation: Reservation) {
-  return Boolean(reservation.folio?.invoiceNumber || (reservation.status !== 'CHECKED_IN' && Number(reservation.folio?.paid ?? 0) > 0));
+  void reservation; // Plus de verrou : une facture ou un paiement n’empêche plus la modification.
+  return false;
 }
 
 function statusLabel(status: string) {

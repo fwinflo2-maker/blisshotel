@@ -488,10 +488,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
       const inHouse = before.status === 'CHECKED_IN';
       if (!inHouse && !['PENDING', 'CONFIRMED'].includes(before.status)) throw new AppError(409, 'Une réservation terminée ou annulée ne peut plus être modifiée.');
-      // Un client présent a souvent déjà payé : la modification reste permise tant que la facture n’est pas émise.
-      if (folio?.invoice || (!inHouse && folio?.payments.length)) {
-        throw new AppError(409, 'Une facture ou un paiement existe. Utilisez la procédure de correction autorisée.');
-      }
       if (inHouse && !(changes.roomId ?? before.roomId)) throw new AppError(400, 'Un client présent doit garder une chambre.');
 
       const stayType = changes.stayType ?? before.stayType;
@@ -707,13 +703,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           });
         }
       }
+      if (folio) {
+        const lines = await tx.folioLine.findMany({ where: { folioId: folio.id }, select: { amount: true } });
+        const billed = lines.reduce((sum, line) => sum.add(line.amount), new Prisma.Decimal(0));
+        const paid = folio.payments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
+        if (billed.lt(paid)) throw new AppError(409, `Le nouveau total (${billed.toFixed(0)} XAF) est inférieur à ce qui est déjà encaissé (${paid.toFixed(0)} XAF).`);
+        // La facture déjà émise suit le nouveau total du folio.
+        if (folio.invoice) await tx.invoice.update({ where: { id: folio.invoice.id }, data: { totalAmount: billed } });
+      }
       if (inHouse) {
-        if (folio) {
-          const lines = await tx.folioLine.findMany({ where: { folioId: folio.id }, select: { amount: true } });
-          const billed = lines.reduce((sum, line) => sum.add(line.amount), new Prisma.Decimal(0));
-          const paid = folio.payments.reduce((sum, payment) => sum.add(payment.amount), new Prisma.Decimal(0));
-          if (billed.lt(paid)) throw new AppError(409, `Le nouveau total (${billed.toFixed(0)} XAF) est inférieur à ce qui est déjà encaissé (${paid.toFixed(0)} XAF).`);
-        }
         if (before.roomId && roomId && roomId !== before.roomId) {
           await tx.room.update({ where: { id: before.roomId }, data: { status: 'AVAILABLE', housekeepingStatus: 'CLEAN' } });
           await tx.room.update({ where: { id: roomId }, data: { status: 'OCCUPIED' } });
