@@ -1,5 +1,8 @@
 export type ShiftMoneyMovement = { amount: string; paymentMethodCode: string };
 
+/** Préfixe des sorties de caisse « dépense » : relu à la clôture pour alimenter le rapport de service. */
+export const cashExpensePrefix = 'Dépense de caisse';
+
 function toCents(value: string) {
   const negative = value.startsWith('-');
   const unsigned = negative ? value.slice(1) : value;

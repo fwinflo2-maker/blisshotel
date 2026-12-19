@@ -10,7 +10,7 @@ import { isReceivable } from '@/server/receivables';
 import { hotelDateKey, notifyReceptionStaff, parseDateOnly, folioTotals } from '@/server/reception';
 import { attachSalesAgents } from '@/server/sales-agents';
 import { shiftReportInclude, summarizeReservedClients } from '@/server/shift-reports';
-import { calculateCashDrawer } from '@/features/shift-reports/domain';
+import { calculateCashDrawer, cashExpensePrefix } from '@/features/shift-reports/domain';
 import { nightlyRatePolicy } from '@/features/reception/domain';
 import { convertToXaf } from '@/server/currency';
 import { receptionAuditActions } from '@/server/reception-audit';
@@ -345,7 +345,16 @@ export async function PATCH(request: Request) {
         method.amount = method.amount.add(payment.amount);
         paymentsByMethod.set(payment.paymentMethod.code, method);
       }
-      const totalExpenses = expenses.reduce((sum, expense) => sum.add(expense.amountDecimal), new Prisma.Decimal(0)).add(commissionsTotal);
+      // Dépenses saisies pendant la session : déjà débitées de la caisse (sorties négatives),
+      // elles rejoignent seulement le rapport de service et la comptabilité, sans second débit.
+      const liveExpenses = current.payments
+        .filter((payment) => payment.amount.lt(0) && payment.description?.startsWith(cashExpensePrefix))
+        .map((payment) => ({
+          description: (payment.description ?? '').slice(cashExpensePrefix.length).replace(/^\s*·\s*/, '').trim().slice(0, 200) || cashExpensePrefix,
+          amountDecimal: payment.amount.abs(),
+          paymentMethodId: payment.paymentMethodId,
+        }));
+      const totalExpenses = [...expenses, ...liveExpenses].reduce((sum, expense) => sum.add(expense.amountDecimal), new Prisma.Decimal(0)).add(commissionsTotal);
       const restaurantOrders = await tx.restaurantOrder.findMany({
         where: { confirmedAt: { gte: current.openedAt, lte: closedAt }, status: { not: 'REJECTED' } },
         include: { lines: { select: { category: true, lineTotal: true } } },
@@ -554,7 +563,7 @@ export async function PATCH(request: Request) {
           incidentNotes: parsed.data.incidentNotes || null,
           handoverNotes: parsed.data.handoverNotes || null,
           expenses: {
-            create: expenses.map((expense) => ({
+            create: [...expenses, ...liveExpenses].map((expense) => ({
               description: expense.description,
               amount: expense.amountDecimal,
               paymentMethodId: expense.paymentMethodId,
@@ -593,7 +602,7 @@ export async function PATCH(request: Request) {
           details: {
             cashSessionId: current.id,
             shiftType: parsed.data.shiftType,
-            expenses: expenses.length,
+            expenses: expenses.length + liveExpenses.length,
             expenseTotal: totalExpenses.toFixed(2),
           },
         },

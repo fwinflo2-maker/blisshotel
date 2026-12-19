@@ -22,7 +22,8 @@ import { useRouter } from 'next/navigation';
 import { dateKeyInTimeZone, dateRangesOverlap, isRateOutsideRange, localDateTimeToUtc, nightsBetween, receptionistBonusEntitlement, REFERRAL_COMMISSION_XAF, siestaEndAt, timeRangesOverlap } from '@/features/reception/domain';
 import { guardSessionUser } from '@/features/access/session-guard';
 import ShiftReportPrintDialog from '@/features/shift-reports/shift-report-print-dialog';
-import type { ShiftExpenseDraft, ShiftReport, ShiftReportCloseInput } from '@/features/shift-reports/types';
+import type { ShiftReport, ShiftReportCloseInput } from '@/features/shift-reports/types';
+import { cashExpensePrefix } from '@/features/shift-reports/domain';
 import './reception.css';
 import './past-reservation.css';
 import HistoricalReservationForm from '@/features/super-admin/historical-reservation-form';
@@ -428,7 +429,6 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
   const [shiftReports, setShiftReports] = useState<ShiftReport[]>([]);
   const [selectedShiftReport, setSelectedShiftReport] = useState<ShiftReport | null>(null);
   const [shiftType, setShiftType] = useState<ShiftReport['shiftType']>('DAY');
-  const [shiftExpenses, setShiftExpenses] = useState<ShiftExpenseDraft[]>([]);
   const [incidentNotes, setIncidentNotes] = useState('');
   const [handoverNotes, setHandoverNotes] = useState('');
   const [invoicePrintOpen, setInvoicePrintOpen] = useState(false);
@@ -1449,6 +1449,16 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
     return saved;
   }
 
+  async function recordCashExpense(input: { description: string; amount: string; paymentMethodId: string }) {
+    let saved = false;
+    await runAction(async () => {
+      await api('/api/reception/expenses', { method: 'POST', body: JSON.stringify(input) });
+      saved = true;
+      await loadCashSessions();
+    }, 'Dépense enregistrée et déduite de votre caisse.');
+    return saved;
+  }
+
   async function collectPriorPayment(input: PriorPaymentInput) {
     if (!window.confirm(`Encaisser ${formatInputMoney(input.amount, configuration.currency)} de ${input.clientName} pour une réservation antérieure ?`)) return false;
     let saved = false;
@@ -1495,7 +1505,6 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
         body: JSON.stringify({ sessionId: session.id, countedAmount, ...reportInput }),
       });
       setCountedAmount('');
-      setShiftExpenses([]);
       setIncidentNotes('');
       setHandoverNotes('');
       setShiftReports((items) => [data.report, ...items.filter((report) => report.id !== data.report.id)]);
@@ -1786,8 +1795,7 @@ export default function ReceptionWorkspace({ name, configuration, account }: { n
             setCountedAmount={setCountedAmount}
             shiftType={shiftType}
             setShiftType={setShiftType}
-            expenses={shiftExpenses}
-            setExpenses={setShiftExpenses}
+            recordExpense={recordCashExpense}
             incidentNotes={incidentNotes}
             setIncidentNotes={setIncidentNotes}
             handoverNotes={handoverNotes}
@@ -2658,8 +2666,7 @@ function CashSection({
   setCountedAmount,
   shiftType,
   setShiftType,
-  expenses,
-  setExpenses,
+  recordExpense,
   incidentNotes,
   setIncidentNotes,
   handoverNotes,
@@ -2682,8 +2689,7 @@ function CashSection({
   setCountedAmount: (value: string) => void;
   shiftType: ShiftReport['shiftType'];
   setShiftType: (value: ShiftReport['shiftType']) => void;
-  expenses: ShiftExpenseDraft[];
-  setExpenses: (value: ShiftExpenseDraft[]) => void;
+  recordExpense: (input: { description: string; amount: string; paymentMethodId: string }) => Promise<boolean>;
   incidentNotes: string;
   setIncidentNotes: (value: string) => void;
   handoverNotes: string;
@@ -2701,18 +2707,8 @@ function CashSection({
   const cashMethod = paymentMethods.find((method) => method.code === 'CASH');
   const cashReceived = currentSession?.paymentsByMethod.find((method) => method.code === 'CASH')?.amount ?? '0.00';
   const currentExpectedCash = currentSession ? Number(currentSession.expectedCash) : 0;
-  function addExpense() {
-    if (!paymentMethods.length) return;
-    setExpenses([...expenses, {
-      id: crypto.randomUUID(),
-      description: '',
-      amount: '',
-      paymentMethodId: cashMethod?.id ?? paymentMethods[0].id,
-    }]);
-  }
-  function updateExpense(id: string, patch: Partial<ShiftExpenseDraft>) {
-    setExpenses(expenses.map((expense) => expense.id === id ? { ...expense, ...patch } : expense));
-  }
+  // Les plus récentes d'abord : la session range déjà ses transactions de la plus récente à la plus ancienne.
+  const sessionExpenses = currentSession?.transactions.filter((payment) => payment.description?.startsWith(cashExpensePrefix) && Number(payment.amount) < 0) ?? [];
 
   return <div className="reception-cash-page">
     {!current ? <form className="reception-cash-open reception-panel" onSubmit={open}><div><p>Session personnelle</p><h2>Ouvrir ma caisse</h2><small>Une seule session ouverte par réceptionniste et établissement.</small>{collectPrior && <small>Ouvrez la caisse pour encaisser une réservation antérieure.</small>}</div><label><span>Fonds initial ({currency})</span><input type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required /></label><button className="reception-button primary">Ouvrir la session</button></form> : <section className="reception-panel reception-cash-current">
@@ -2721,33 +2717,24 @@ function CashSection({
       <div className="reception-cash-methods">{currentSession?.paymentsByMethod.map((method) => <div key={method.code}><span>{method.name}</span><strong>{formatMoney(method.amount, currency)}</strong></div>)}</div>
       {collectPrior && <PriorPaymentForm methods={paymentMethods} currency={currency} submit={collectPrior} />}
       {payCommission && <GroupedCommissionForm currency={currency} submit={payCommission} />}
+      <CashExpensePanel methods={paymentMethods} defaultMethodId={cashMethod?.id ?? paymentMethods[0]?.id ?? ''} expenses={sessionExpenses} currency={currency} timezone={timezone} submit={recordExpense} />
       <form className="reception-close-form reception-shift-close-form" onSubmit={(event) => {
         event.preventDefault();
         if (currentSession) close(currentSession, {
           shiftType,
           incidentNotes,
           handoverNotes,
-          expenses: expenses.map(({ description, amount, paymentMethodId }) => ({ description, amount, paymentMethodId })),
+          expenses: [],
         });
       }}>
         <div className="reception-shift-report-intro">
           <div><p>Rapport obligatoire de fin de service</p><h3>Clôture et passation</h3></div>
-          <small>Le rapport inclura automatiquement vos opérations, les encaissements, l’état des chambres et les folios ouverts. Les dépenses en espèces réduisent le théorique de caisse.</small>
+          <small>Le rapport inclura automatiquement vos opérations, les encaissements, l’état des chambres et les folios ouverts. Les dépenses déjà enregistrées sont reprises dans le rapport et ont déjà réduit le théorique de caisse.</small>
         </div>
         <div className="reception-shift-close-fields">
           <label><span>Service</span><select value={shiftType} onChange={(event) => setShiftType(event.target.value === 'NIGHT' ? 'NIGHT' : 'DAY')} required><option value="DAY">Jour · 08 h–18 h</option><option value="NIGHT">Nuit · 18 h–08 h</option></select></label>
           <label><span>Espèces comptées ({currency})</span><input type="number" min="0" step="0.01" value={countedAmount} onChange={(event) => setCountedAmount(event.target.value)} required /></label>
-          <div className="reception-shift-cash-preview"><span>Théorique actuel (XAF)</span><strong>{formatMoney(currentExpectedCash, currency)}</strong>{currency !== 'XAF' && <small>Les dépenses saisies seront converties automatiquement en XAF à la clôture.</small>}</div>
-        </div>
-        <div className="reception-shift-expenses">
-          <div className="reception-shift-subheading"><div><strong>Dépenses du service</strong><small>Chaque ligne sera intégrée au rapport comptable.</small></div><button type="button" className="reception-button" onClick={addExpense} disabled={!paymentMethods.length}><Plus size={14} /> Ajouter une dépense</button></div>
-          {expenses.map((expense) => <div className="reception-shift-expense-row" key={expense.id}>
-            <label><span>Désignation</span><input value={expense.description} onChange={(event) => updateExpense(expense.id, { description: event.target.value })} minLength={2} maxLength={200} required /></label>
-            <label><span>Montant ({currency})</span><input type="number" value={expense.amount} onChange={(event) => updateExpense(expense.id, { amount: event.target.value })} min="0.01" step="0.01" max="99999999.99" required /></label>
-            <label><span>Payée par</span><select value={expense.paymentMethodId} onChange={(event) => updateExpense(expense.id, { paymentMethodId: event.target.value })} required><option value="">Choisir…</option>{paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
-            <button type="button" className="reception-button danger" onClick={() => setExpenses(expenses.filter((item) => item.id !== expense.id))}>Retirer</button>
-          </div>)}
-          {!paymentMethods.length && <p className="reception-note">Aucun moyen de paiement actif : configurez-en un avant de saisir des dépenses.</p>}
+          <div className="reception-shift-cash-preview"><span>Théorique actuel (XAF)</span><strong>{formatMoney(currentExpectedCash, currency)}</strong>{currency !== 'XAF' && <small>Les montants saisis sont convertis automatiquement en XAF.</small>}</div>
         </div>
         <label className="reception-shift-notes"><span>Incidents et observations</span><textarea value={incidentNotes} onChange={(event) => setIncidentNotes(event.target.value)} maxLength={2000} rows={3} /></label>
         <label className="reception-shift-notes"><span>Consignes à la relève</span><textarea value={handoverNotes} onChange={(event) => setHandoverNotes(event.target.value)} maxLength={2000} rows={3} /></label>
@@ -2757,6 +2744,44 @@ function CashSection({
     <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Session ouverte</p><h2>Transactions de ma caisse</h2></div><CreditCard size={18} /></div>{currentSession && currentSession.transactions.length ? <CardTable><table className="reception-table"><thead><tr><th>Date</th><th>Réservation</th><th>Client</th><th>Moyen</th><th>Libellé / réf.</th><th>Montant</th></tr></thead><tbody>{currentSession.transactions.map((payment) => <tr key={payment.id}><td>{formatDateTime(payment.createdAt, timezone)}</td><td>{payment.reservationReference ?? (payment.description?.startsWith(priorPaymentPrefix) ? 'Réservation antérieure' : 'Paiement direct')}</td><td>{payment.commissionRecipientName ?? payment.clientName ?? '—'}{payment.description?.startsWith('Commission') && payment.commissionRecipientPhone && <small>{payment.commissionRecipientPhone}</small>}</td><td>{payment.method}</td><td>{payment.description || payment.reference || '—'}</td><td><strong>{formatMoney(payment.amount, currency)}</strong></td></tr>)}</tbody></table></CardTable> : <EmptyState text={currentSession ? 'Aucune transaction sur cette session.' : 'Aucune session ouverte.'} />}<p className="reception-note">Aucune transaction validée ne peut être modifiée ni supprimée ; les corrections passent par une opération autorisée et journalisée.</p></div>
     <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Historique personnel</p><h2>Rapports de service</h2></div></div>{reports.length ? <CardTable><table className="reception-table"><thead><tr><th>Service</th><th>Période</th><th>Réceptionniste</th><th>Clients réservés</th><th>Factures soldées</th><th>Écart de caisse</th><th></th></tr></thead><tbody>{reports.map((report) => { const rooms = [...new Set(report.summary.reservations?.clients.flatMap((client) => client.rooms ?? []) ?? [])]; return <tr key={report.id}><td>{report.shiftType === 'DAY' ? 'Jour' : 'Nuit'}</td><td>{formatDateTime(report.startedAt, timezone)} – {formatDateTime(report.endedAt, timezone)}</td><td>{report.user.name}</td><td>{report.summary.reservations?.clientsCount ?? '—'}<small>{report.summary.reservations ? `${report.summary.reservations.paidClients} payés · ${report.summary.reservations.unpaidClients} non payés` : 'Ancien rapport'}</small>{rooms.length > 0 && <small>Chambres : {rooms.join(', ')}</small>}</td><td>{report.summary.invoicesSettled?.count ?? '—'}</td><td>{formatMoney(report.summary.cash.variance, currency)}</td><td><button className="reception-button" type="button" onClick={() => viewReport(report)}>Voir / PDF</button></td></tr>; })}</tbody></table></CardTable> : <EmptyState text="Aucun rapport de service enregistré." />}</div>
     <div className="reception-panel reception-table-panel"><div className="reception-panel-heading"><div><p>Historique personnel</p><h2>Sessions précédentes</h2></div></div>{sessions.filter((session) => session.status === 'CLOSED').length ? <CardTable><table className="reception-table"><thead><tr><th>Ouverture · date et heure</th><th>Fonds initial</th><th>Espèces théoriques</th><th>Comptées</th><th>Écart</th></tr></thead><tbody>{sessions.filter((session) => session.status === 'CLOSED').map((session) => <tr key={session.id}><td>{formatDateTime(session.openedAt, timezone)}</td><td>{formatMoney(session.openingAmount, currency)}</td><td>{formatMoney(session.expectedCash, currency)}</td><td>{session.countedAmount ? formatMoney(session.countedAmount, currency) : '—'}</td><td className={session.variance && session.variance !== '0.00' ? 'is-variance' : ''}>{session.variance ? formatMoney(session.variance, currency) : formatMoney(0, currency)}</td></tr>)}</tbody></table></CardTable> : <EmptyState text="Aucune session clôturée." />}</div>
+  </div>;
+}
+
+/** Saisie d'une dépense de la session : débitée de la caisse aussitôt, la plus récente en tête de liste. */
+function CashExpensePanel({ methods, defaultMethodId, expenses, currency, timezone, submit }: {
+  methods: PaymentMethod[];
+  defaultMethodId: string;
+  expenses: { id: string; amount: string; method: string; description: string | null; createdAt: string }[];
+  currency: string;
+  timezone: string;
+  submit: (input: { description: string; amount: string; paymentMethodId: string }) => Promise<boolean>;
+}) {
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [methodId, setMethodId] = useState('');
+  const [sending, setSending] = useState(false);
+  const selectedMethod = methodId || defaultMethodId;
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedMethod) return;
+    if (!window.confirm(`Enregistrer la dépense « ${description.trim()} » de ${formatInputMoney(amount, currency)} ? Elle sera déduite de votre caisse.`)) return;
+    setSending(true);
+    const saved = await submit({ description: description.trim(), amount, paymentMethodId: selectedMethod });
+    setSending(false);
+    if (saved) { setDescription(''); setAmount(''); }
+  }
+
+  return <div className="reception-shift-expenses">
+    <div className="reception-shift-subheading"><div><strong>Dépenses de la session</strong><small>Chaque dépense est déduite de la caisse dès son enregistrement et reprise dans le rapport de service.</small></div></div>
+    <form className="reception-shift-expense-row" onSubmit={(event) => void send(event)}>
+      <label><span>Désignation</span><input value={description} onChange={(event) => setDescription(event.target.value)} minLength={2} maxLength={150} required /></label>
+      <label><span>Montant ({currency})</span><input type="number" value={amount} onChange={(event) => setAmount(event.target.value)} min="0.01" step="0.01" max="99999999.99" required /></label>
+      <label><span>Payée par</span><select value={selectedMethod} onChange={(event) => setMethodId(event.target.value)} required><option value="">Choisir…</option>{methods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
+      <button className="reception-button primary" disabled={sending || !methods.length}><Plus size={14} /> Ajouter la dépense</button>
+    </form>
+    {!methods.length && <p className="reception-note">Aucun moyen de paiement actif : configurez-en un avant de saisir des dépenses.</p>}
+    {expenses.length > 0 && <div className="reception-cash-methods">{expenses.map((expense) => <div key={expense.id}><span>{expense.description?.replace(/^Dépense de caisse\s*·\s*/, '') ?? 'Dépense'} · {expense.method} · {formatDateTime(expense.createdAt, timezone)}</span><strong>{formatMoney(expense.amount, currency)}</strong></div>)}</div>}
   </div>;
 }
 
