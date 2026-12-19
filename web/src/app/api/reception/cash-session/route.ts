@@ -30,6 +30,7 @@ function sessionSummary(session: {
   closedAt: Date | null;
   payments: {
     id: string;
+    paymentMethodId: string;
     amount: Prisma.Decimal;
     reference: string | null;
     description: string | null;
@@ -62,6 +63,7 @@ function sessionSummary(session: {
       id: payment.id,
       amount: payment.amount.toFixed(2),
       method: payment.paymentMethod.name,
+      methodId: payment.paymentMethodId,
       methodCode: payment.paymentMethod.code,
       reference: payment.reference,
       description: payment.description,
