@@ -9,8 +9,8 @@
  * 🟢 You can import this file directly.
  */
 import type * as runtime from "@prisma/client/runtime/client"
-import type * as $Enums from "../enums"
-import type * as Prisma from "../internal/prismaNamespace"
+import type * as $Enums from "../enums.ts"
+import type * as Prisma from "../internal/prismaNamespace.ts"
 
 /**
  * Model PaymentMethod
@@ -178,6 +178,7 @@ export type PaymentMethodWhereInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseListRelationFilter
   restaurantOrders?: Prisma.RestaurantOrderListRelationFilter
   restaurantPayments?: Prisma.RestaurantPaymentListRelationFilter
+  salaryPayments?: Prisma.SalaryPaymentListRelationFilter
 }
 
 export type PaymentMethodOrderByWithRelationInput = {
@@ -189,6 +190,7 @@ export type PaymentMethodOrderByWithRelationInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseOrderByRelationAggregateInput
   restaurantOrders?: Prisma.RestaurantOrderOrderByRelationAggregateInput
   restaurantPayments?: Prisma.RestaurantPaymentOrderByRelationAggregateInput
+  salaryPayments?: Prisma.SalaryPaymentOrderByRelationAggregateInput
 }
 
 export type PaymentMethodWhereUniqueInput = Prisma.AtLeast<{
@@ -203,6 +205,7 @@ export type PaymentMethodWhereUniqueInput = Prisma.AtLeast<{
   shiftExpenses?: Prisma.ReceptionShiftExpenseListRelationFilter
   restaurantOrders?: Prisma.RestaurantOrderListRelationFilter
   restaurantPayments?: Prisma.RestaurantPaymentListRelationFilter
+  salaryPayments?: Prisma.SalaryPaymentListRelationFilter
 }, "id" | "code">
 
 export type PaymentMethodOrderByWithAggregationInput = {
@@ -234,6 +237,7 @@ export type PaymentMethodCreateInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodUncheckedCreateInput = {
@@ -245,6 +249,7 @@ export type PaymentMethodUncheckedCreateInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodUpdateInput = {
@@ -256,6 +261,7 @@ export type PaymentMethodUpdateInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodUncheckedUpdateInput = {
@@ -267,6 +273,7 @@ export type PaymentMethodUncheckedUpdateInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodCreateManyInput = {
@@ -379,6 +386,22 @@ export type PaymentMethodUpdateOneRequiredWithoutPaymentsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.PaymentMethodUpdateToOneWithWhereWithoutPaymentsInput, Prisma.PaymentMethodUpdateWithoutPaymentsInput>, Prisma.PaymentMethodUncheckedUpdateWithoutPaymentsInput>
 }
 
+export type PaymentMethodCreateNestedOneWithoutSalaryPaymentsInput = {
+  create?: Prisma.XOR<Prisma.PaymentMethodCreateWithoutSalaryPaymentsInput, Prisma.PaymentMethodUncheckedCreateWithoutSalaryPaymentsInput>
+  connectOrCreate?: Prisma.PaymentMethodCreateOrConnectWithoutSalaryPaymentsInput
+  connect?: Prisma.PaymentMethodWhereUniqueInput
+}
+
+export type PaymentMethodUpdateOneWithoutSalaryPaymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.PaymentMethodCreateWithoutSalaryPaymentsInput, Prisma.PaymentMethodUncheckedCreateWithoutSalaryPaymentsInput>
+  connectOrCreate?: Prisma.PaymentMethodCreateOrConnectWithoutSalaryPaymentsInput
+  upsert?: Prisma.PaymentMethodUpsertWithoutSalaryPaymentsInput
+  disconnect?: Prisma.PaymentMethodWhereInput | boolean
+  delete?: Prisma.PaymentMethodWhereInput | boolean
+  connect?: Prisma.PaymentMethodWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PaymentMethodUpdateToOneWithWhereWithoutSalaryPaymentsInput, Prisma.PaymentMethodUpdateWithoutSalaryPaymentsInput>, Prisma.PaymentMethodUncheckedUpdateWithoutSalaryPaymentsInput>
+}
+
 export type PaymentMethodCreateWithoutRestaurantOrdersInput = {
   id?: string
   code: string
@@ -387,6 +410,7 @@ export type PaymentMethodCreateWithoutRestaurantOrdersInput = {
   payments?: Prisma.PaymentCreateNestedManyWithoutPaymentMethodInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodUncheckedCreateWithoutRestaurantOrdersInput = {
@@ -397,6 +421,7 @@ export type PaymentMethodUncheckedCreateWithoutRestaurantOrdersInput = {
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodCreateOrConnectWithoutRestaurantOrdersInput = {
@@ -423,6 +448,7 @@ export type PaymentMethodUpdateWithoutRestaurantOrdersInput = {
   payments?: Prisma.PaymentUpdateManyWithoutPaymentMethodNestedInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodUncheckedUpdateWithoutRestaurantOrdersInput = {
@@ -433,6 +459,7 @@ export type PaymentMethodUncheckedUpdateWithoutRestaurantOrdersInput = {
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodCreateWithoutRestaurantPaymentsInput = {
@@ -443,6 +470,7 @@ export type PaymentMethodCreateWithoutRestaurantPaymentsInput = {
   payments?: Prisma.PaymentCreateNestedManyWithoutPaymentMethodInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodUncheckedCreateWithoutRestaurantPaymentsInput = {
@@ -453,6 +481,7 @@ export type PaymentMethodUncheckedCreateWithoutRestaurantPaymentsInput = {
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodCreateOrConnectWithoutRestaurantPaymentsInput = {
@@ -479,6 +508,7 @@ export type PaymentMethodUpdateWithoutRestaurantPaymentsInput = {
   payments?: Prisma.PaymentUpdateManyWithoutPaymentMethodNestedInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodUncheckedUpdateWithoutRestaurantPaymentsInput = {
@@ -489,6 +519,7 @@ export type PaymentMethodUncheckedUpdateWithoutRestaurantPaymentsInput = {
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodCreateWithoutShiftExpensesInput = {
@@ -499,6 +530,7 @@ export type PaymentMethodCreateWithoutShiftExpensesInput = {
   payments?: Prisma.PaymentCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodUncheckedCreateWithoutShiftExpensesInput = {
@@ -509,6 +541,7 @@ export type PaymentMethodUncheckedCreateWithoutShiftExpensesInput = {
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodCreateOrConnectWithoutShiftExpensesInput = {
@@ -535,6 +568,7 @@ export type PaymentMethodUpdateWithoutShiftExpensesInput = {
   payments?: Prisma.PaymentUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodUncheckedUpdateWithoutShiftExpensesInput = {
@@ -545,6 +579,7 @@ export type PaymentMethodUncheckedUpdateWithoutShiftExpensesInput = {
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodCreateWithoutPaymentsInput = {
@@ -555,6 +590,7 @@ export type PaymentMethodCreateWithoutPaymentsInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodUncheckedCreateWithoutPaymentsInput = {
@@ -565,6 +601,7 @@ export type PaymentMethodUncheckedCreateWithoutPaymentsInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedCreateNestedManyWithoutPaymentMethodInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
 }
 
 export type PaymentMethodCreateOrConnectWithoutPaymentsInput = {
@@ -591,6 +628,7 @@ export type PaymentMethodUpdateWithoutPaymentsInput = {
   shiftExpenses?: Prisma.ReceptionShiftExpenseUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutPaymentMethodNestedInput
 }
 
 export type PaymentMethodUncheckedUpdateWithoutPaymentsInput = {
@@ -598,6 +636,67 @@ export type PaymentMethodUncheckedUpdateWithoutPaymentsInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  restaurantOrders?: Prisma.RestaurantOrderUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  restaurantPayments?: Prisma.RestaurantPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
+}
+
+export type PaymentMethodCreateWithoutSalaryPaymentsInput = {
+  id?: string
+  code: string
+  name: string
+  active?: boolean
+  payments?: Prisma.PaymentCreateNestedManyWithoutPaymentMethodInput
+  shiftExpenses?: Prisma.ReceptionShiftExpenseCreateNestedManyWithoutPaymentMethodInput
+  restaurantOrders?: Prisma.RestaurantOrderCreateNestedManyWithoutPaymentMethodInput
+  restaurantPayments?: Prisma.RestaurantPaymentCreateNestedManyWithoutPaymentMethodInput
+}
+
+export type PaymentMethodUncheckedCreateWithoutSalaryPaymentsInput = {
+  id?: string
+  code: string
+  name: string
+  active?: boolean
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
+  shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedCreateNestedManyWithoutPaymentMethodInput
+  restaurantOrders?: Prisma.RestaurantOrderUncheckedCreateNestedManyWithoutPaymentMethodInput
+  restaurantPayments?: Prisma.RestaurantPaymentUncheckedCreateNestedManyWithoutPaymentMethodInput
+}
+
+export type PaymentMethodCreateOrConnectWithoutSalaryPaymentsInput = {
+  where: Prisma.PaymentMethodWhereUniqueInput
+  create: Prisma.XOR<Prisma.PaymentMethodCreateWithoutSalaryPaymentsInput, Prisma.PaymentMethodUncheckedCreateWithoutSalaryPaymentsInput>
+}
+
+export type PaymentMethodUpsertWithoutSalaryPaymentsInput = {
+  update: Prisma.XOR<Prisma.PaymentMethodUpdateWithoutSalaryPaymentsInput, Prisma.PaymentMethodUncheckedUpdateWithoutSalaryPaymentsInput>
+  create: Prisma.XOR<Prisma.PaymentMethodCreateWithoutSalaryPaymentsInput, Prisma.PaymentMethodUncheckedCreateWithoutSalaryPaymentsInput>
+  where?: Prisma.PaymentMethodWhereInput
+}
+
+export type PaymentMethodUpdateToOneWithWhereWithoutSalaryPaymentsInput = {
+  where?: Prisma.PaymentMethodWhereInput
+  data: Prisma.XOR<Prisma.PaymentMethodUpdateWithoutSalaryPaymentsInput, Prisma.PaymentMethodUncheckedUpdateWithoutSalaryPaymentsInput>
+}
+
+export type PaymentMethodUpdateWithoutSalaryPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  payments?: Prisma.PaymentUpdateManyWithoutPaymentMethodNestedInput
+  shiftExpenses?: Prisma.ReceptionShiftExpenseUpdateManyWithoutPaymentMethodNestedInput
+  restaurantOrders?: Prisma.RestaurantOrderUpdateManyWithoutPaymentMethodNestedInput
+  restaurantPayments?: Prisma.RestaurantPaymentUpdateManyWithoutPaymentMethodNestedInput
+}
+
+export type PaymentMethodUncheckedUpdateWithoutSalaryPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
   shiftExpenses?: Prisma.ReceptionShiftExpenseUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantOrders?: Prisma.RestaurantOrderUncheckedUpdateManyWithoutPaymentMethodNestedInput
   restaurantPayments?: Prisma.RestaurantPaymentUncheckedUpdateManyWithoutPaymentMethodNestedInput
@@ -613,6 +712,7 @@ export type PaymentMethodCountOutputType = {
   shiftExpenses: number
   restaurantOrders: number
   restaurantPayments: number
+  salaryPayments: number
 }
 
 export type PaymentMethodCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -620,6 +720,7 @@ export type PaymentMethodCountOutputTypeSelect<ExtArgs extends runtime.Types.Ext
   shiftExpenses?: boolean | PaymentMethodCountOutputTypeCountShiftExpensesArgs
   restaurantOrders?: boolean | PaymentMethodCountOutputTypeCountRestaurantOrdersArgs
   restaurantPayments?: boolean | PaymentMethodCountOutputTypeCountRestaurantPaymentsArgs
+  salaryPayments?: boolean | PaymentMethodCountOutputTypeCountSalaryPaymentsArgs
 }
 
 /**
@@ -660,6 +761,13 @@ export type PaymentMethodCountOutputTypeCountRestaurantPaymentsArgs<ExtArgs exte
   where?: Prisma.RestaurantPaymentWhereInput
 }
 
+/**
+ * PaymentMethodCountOutputType without action
+ */
+export type PaymentMethodCountOutputTypeCountSalaryPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SalaryPaymentWhereInput
+}
+
 
 export type PaymentMethodSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -670,6 +778,7 @@ export type PaymentMethodSelect<ExtArgs extends runtime.Types.Extensions.Interna
   shiftExpenses?: boolean | Prisma.PaymentMethod$shiftExpensesArgs<ExtArgs>
   restaurantOrders?: boolean | Prisma.PaymentMethod$restaurantOrdersArgs<ExtArgs>
   restaurantPayments?: boolean | Prisma.PaymentMethod$restaurantPaymentsArgs<ExtArgs>
+  salaryPayments?: boolean | Prisma.PaymentMethod$salaryPaymentsArgs<ExtArgs>
   _count?: boolean | Prisma.PaymentMethodCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["paymentMethod"]>
 
@@ -700,6 +809,7 @@ export type PaymentMethodInclude<ExtArgs extends runtime.Types.Extensions.Intern
   shiftExpenses?: boolean | Prisma.PaymentMethod$shiftExpensesArgs<ExtArgs>
   restaurantOrders?: boolean | Prisma.PaymentMethod$restaurantOrdersArgs<ExtArgs>
   restaurantPayments?: boolean | Prisma.PaymentMethod$restaurantPaymentsArgs<ExtArgs>
+  salaryPayments?: boolean | Prisma.PaymentMethod$salaryPaymentsArgs<ExtArgs>
   _count?: boolean | Prisma.PaymentMethodCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type PaymentMethodIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -712,6 +822,7 @@ export type $PaymentMethodPayload<ExtArgs extends runtime.Types.Extensions.Inter
     shiftExpenses: Prisma.$ReceptionShiftExpensePayload<ExtArgs>[]
     restaurantOrders: Prisma.$RestaurantOrderPayload<ExtArgs>[]
     restaurantPayments: Prisma.$RestaurantPaymentPayload<ExtArgs>[]
+    salaryPayments: Prisma.$SalaryPaymentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1116,6 +1227,7 @@ export interface Prisma__PaymentMethodClient<T, Null = never, ExtArgs extends ru
   shiftExpenses<T extends Prisma.PaymentMethod$shiftExpensesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PaymentMethod$shiftExpensesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReceptionShiftExpensePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   restaurantOrders<T extends Prisma.PaymentMethod$restaurantOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PaymentMethod$restaurantOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RestaurantOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   restaurantPayments<T extends Prisma.PaymentMethod$restaurantPaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PaymentMethod$restaurantPaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RestaurantPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  salaryPayments<T extends Prisma.PaymentMethod$salaryPaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PaymentMethod$salaryPaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalaryPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1633,6 +1745,30 @@ export type PaymentMethod$restaurantPaymentsArgs<ExtArgs extends runtime.Types.E
   take?: number
   skip?: number
   distinct?: Prisma.RestaurantPaymentScalarFieldEnum | Prisma.RestaurantPaymentScalarFieldEnum[]
+}
+
+/**
+ * PaymentMethod.salaryPayments
+ */
+export type PaymentMethod$salaryPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SalaryPayment
+   */
+  select?: Prisma.SalaryPaymentSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SalaryPayment
+   */
+  omit?: Prisma.SalaryPaymentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SalaryPaymentInclude<ExtArgs> | null
+  where?: Prisma.SalaryPaymentWhereInput
+  orderBy?: Prisma.SalaryPaymentOrderByWithRelationInput | Prisma.SalaryPaymentOrderByWithRelationInput[]
+  cursor?: Prisma.SalaryPaymentWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SalaryPaymentScalarFieldEnum | Prisma.SalaryPaymentScalarFieldEnum[]
 }
 
 /**

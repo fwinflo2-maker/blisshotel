@@ -4,6 +4,7 @@ import { DateInput } from '@/components/date-input';
 import { useCallback, useEffect, useState } from 'react';
 import { ProfileLauncher } from '@/components/profile-settings';
 import { Activity, AlertTriangle, BedDouble, Building2, CalendarDays, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, RefreshCw, Utensils, Users, Wallet } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CockpitBars, CockpitDonut } from '@/components/cockpit-charts';
 import { RevenueTrendChart, type TrendPoint } from '@/components/dashboard-charts';
@@ -99,6 +100,7 @@ export default function DirectionWorkspace({ name }: { name: string }) {
       <nav className="direction-nav" aria-label="Navigation direction">
         <p>Espaces de pilotage</p>
         {views.map(({ id, label, icon: Icon }) => <button key={id} className={`direction-nav-item${view === id ? ' is-active' : ''}`} onClick={() => { setView(id); setMobileMenu(false); }}><Icon size={16} />{label}</button>)}
+        <Link className="direction-nav-item" href="/salaires"><Wallet size={16} />Salaires</Link>
       </nav>
       <div className="direction-sidebar-foot">
         <DashboardThemeToggle theme={theme} onToggle={toggleTheme} />

@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ProfileLauncher } from '@/components/profile-settings';
 import OwnerOverview from '../proprietaire/owner-overview';
 import OwnerClientRecords from '../proprietaire/owner-client-records';
-import {
+import { Wallet,
   Activity, BedDouble, Building2, CircleHelp, ClipboardList, CreditCard, Database, Eye, FileText,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Plus, Search, Settings2, Shield,
   ShieldAlert, TrendingUp, Users, X,
@@ -23,6 +23,7 @@ import UserAvatar from '@/components/user-avatar';
 import ReceptionHistory from '@/features/reception-history/reception-history';
 import RestaurantHistory from '@/features/restaurant/restaurant-history';
 import WhatsAppCashAuditWorkspace from '@/features/whatsapp-cash-audit/whatsapp-cash-audit-workspace';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import './super-admin.css';
 
@@ -441,6 +442,7 @@ export default function SuperAdminWorkspace({ name, audience = 'platform' }: { n
               ))}
             </div>
           ))}
+          {isOwnerWorkspace && <div className="sa-nav-group"><p>Personnel</p><Link className="sa-nav-item" href="/salaires"><Wallet size={17} strokeWidth={1.8} /><span>Salaires</span></Link></div>}
         </nav>
         <div className="sa-sidebar-foot">
           <div className="sa-profile"><UserAvatar userId="me" name={name} size={34} /><span><strong>{name}</strong><small>{isOwnerWorkspace ? 'Propriétaire' : isHotelAdminWorkspace ? 'Administrateur Hôtel' : 'Super Administrateur'}</small></span></div>

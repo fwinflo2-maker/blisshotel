@@ -702,6 +702,7 @@ model PaymentMethod {
   shiftExpenses ReceptionShiftExpense[]
   restaurantOrders RestaurantOrder[]
   restaurantPayments RestaurantPayment[]
+  salaryPayments SalaryPayment[]
 
   @@unique([code])
   @@index([active])
@@ -884,4 +885,54 @@ model RoomIncident {
 
   @@index([roomId, status, createdAt])
   @@index([status, createdAt])
+}
+
+model Employee {
+  id            String        @id @default(cuid())
+  name          String       
+  position      String?      
+  monthlySalary Decimal?     
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  entries       SalaryEntry[]
+
+  @@unique([name])
+  @@index([active])
+}
+
+// Salaire d'un employé pour un mois : aucun versement tant qu'il n'est pas validé.
+model SalaryEntry {
+  id              String          @id @default(cuid())
+  employeeId      String
+  month           String         
+  amount          Decimal        
+  note            String?        
+  validatedAt     DateTime?
+  validatedById   String?        
+  validatedByName String?        
+  createdAt       DateTime        @default(now())
+  employee        Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  payments        SalaryPayment[]
+
+  @@unique([employeeId, month])
+  @@index([month])
+}
+
+// Avance ou solde versé ; déduit des recettes de la période de paidOn.
+model SalaryPayment {
+  id              String         @id @default(cuid())
+  entryId         String
+  amount          Decimal       
+  paidOn          DateTime      
+  paymentMethodId String?
+  note            String?       
+  idempotencyKey  String         @unique
+  createdById     String        
+  createdByName   String        
+  createdAt       DateTime       @default(now())
+  entry           SalaryEntry    @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  paymentMethod   PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+
+  @@index([entryId])
+  @@index([paidOn])
 }

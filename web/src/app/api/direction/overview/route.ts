@@ -157,6 +157,8 @@ export async function GET(request: Request) {
     const bonusBalances = await receptionistBonusSummary();
     const commissionRecipients = await receptionCommissionRecipients(from, until);
     const receptionExpenses = await db.receptionShiftExpense.aggregate({ where: { report: { is: { shiftDate: { gte: fromDate, lt: endDate } } } }, _count: { id: true }, _sum: { amount: true } });
+    const salaryPaid = await db.salaryPayment.aggregate({ where: { paidOn: { gte: fromDate, lt: endDate } }, _sum: { amount: true }, _count: { id: true } });
+    const salaryTotal = salaryPaid._sum.amount ?? new Prisma.Decimal(0);
     return NextResponse.json({
       period: { from: fromText, to: toText },
       timezone: configuration.timezone,
@@ -187,8 +189,8 @@ export async function GET(request: Request) {
         outstandingBalance: openBalance.toFixed(2),
         cashVariance: cashVariance.toFixed(2),
         closedCashSessions: closedCashSessions.length,
-        expensesCount: receptionExpenses._count.id + commissionPayments.length + bonusSummary.paidCount,
-        expensesAmount: (receptionExpenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0))).add(bonusSummary.paid).toFixed(2),
+        expensesCount: receptionExpenses._count.id + commissionPayments.length + bonusSummary.paidCount + salaryPaid._count.id,
+        expensesAmount: (receptionExpenses._sum.amount ?? new Prisma.Decimal(0)).add(commissionPayments.reduce((sum, payment) => sum.add(payment.amount.abs()), new Prisma.Decimal(0))).add(bonusSummary.paid).add(salaryTotal).toFixed(2),
       },
       alerts: [
         ...(rooms.outOfService ? [`${rooms.outOfService} chambre(s) hors service`] : []),

@@ -281,6 +281,8 @@ export async function GET(request: Request) {
       receivablesAging[bucketIndex].count++;
       receivablesAging[bucketIndex].amount = receivablesAging[bucketIndex].amount.add(balance);
     }
+    const salaryPaid = await db.salaryPayment.aggregate({ where: { paidOn: { gte: fromDate, lt: endDate } }, _sum: { amount: true }, _count: { id: true } });
+    const salaryTotal = salaryPaid._sum.amount ?? new Prisma.Decimal(0);
     const directRestaurantCollected = paidRestaurantTotals._sum.totalAmount ?? new Prisma.Decimal(0);
     const inventoryMainValue = restaurantStock.reduce((total, item) => item.mainStockQuantity !== null && item.purchasePrice !== null
       ? total.add(item.mainStockQuantity.mul(item.purchasePrice))
@@ -338,8 +340,8 @@ export async function GET(request: Request) {
         invoicedAmount: invoices._sum.totalAmount?.toFixed(2) ?? '0.00',
         paymentsCount: payments._count.id + paidRestaurantTotals._count.id,
         collectedAmount: (payments._sum.amount ?? new Prisma.Decimal(0)).add(directRestaurantCollected).toFixed(2),
-        expensesCount: expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount,
-        expensesAmount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).add(bonusSummary.paid).toFixed(2),
+        expensesCount: expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount + salaryPaid._count.id,
+        expensesAmount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).add(commissionTotal).add(bonusSummary.paid).add(salaryTotal).toFixed(2),
         openFoliosCount: openFolios.length,
         outstandingBalance: openBalances.toFixed(2),
         receivablesAging: receivablesAging.map((bucket) => ({ count: bucket.count, amount: bucket.amount.toFixed(2) })),
@@ -347,8 +349,8 @@ export async function GET(request: Request) {
         cashVariance: cashSessions.reduce((total, session) => total.add(session.variance ?? 0), new Prisma.Decimal(0)).toFixed(2),
         previousInvoiced: previousInvoices._sum.totalAmount?.toFixed(2) ?? '0.00',
         previousCollected: (previousPayments._sum.amount ?? new Prisma.Decimal(0)).add(previousRestaurantPaid._sum.totalAmount ?? 0).toFixed(2),
-        estimatedOperatingResult: invoices._count.id > 0 || expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount > 0
-          ? (invoices._sum.totalAmount ?? new Prisma.Decimal(0)).sub(expenseAggregate._sum.amount ?? 0).sub(commissionTotal).sub(bonusSummary.paid).toFixed(2)
+        estimatedOperatingResult: invoices._count.id > 0 || expenseAggregate._count.id + commissionPayments.length + bonusSummary.paidCount + salaryPaid._count.id > 0
+          ? (invoices._sum.totalAmount ?? new Prisma.Decimal(0)).sub(expenseAggregate._sum.amount ?? 0).sub(commissionTotal).sub(bonusSummary.paid).sub(salaryTotal).toFixed(2)
           : null,
         inventory: {
           mainValue: inventoryMainValue.toFixed(2),
@@ -365,6 +367,7 @@ export async function GET(request: Request) {
           transferCount: inventoryMovements.transferCount,
         },
         expenseBreakdown: [
+          { type: 'Salaires versés', amount: salaryTotal.toFixed(2), count: salaryPaid._count.id },
           { type: 'Dépenses de clôture', amount: (expenseAggregate._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), count: expenseAggregate._count.id },
           { type: 'Commissions apporteur déduites de caisse', amount: commissionTotal.toFixed(2), count: commissionPayments.length },
           { type: 'Bonus de réception versés', amount: bonusSummary.paid, count: bonusSummary.paidCount },

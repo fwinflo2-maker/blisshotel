@@ -16,10 +16,10 @@
  */
 
 import * as runtime from "@prisma/client/runtime/client"
-import type * as Prisma from "../models"
-import { type PrismaClient } from "./class"
+import type * as Prisma from "../models.ts"
+import { type PrismaClient } from "./class.ts"
 
-export type * from '../models'
+export type * from '../models.ts'
 
 export type DMMF = typeof runtime.DMMF
 
@@ -438,7 +438,10 @@ export const ModelName = {
   HousekeepingTask: 'HousekeepingTask',
   HousekeepingTaskAssignment: 'HousekeepingTaskAssignment',
   RoomStatusHistory: 'RoomStatusHistory',
-  RoomIncident: 'RoomIncident'
+  RoomIncident: 'RoomIncident',
+  Employee: 'Employee',
+  SalaryEntry: 'SalaryEntry',
+  SalaryPayment: 'SalaryPayment'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -454,7 +457,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "hotelConfiguration" | "currencyRate" | "role" | "permission" | "rolePermission" | "userPermission" | "session" | "resetToken" | "auditLog" | "notification" | "chatConversation" | "chatParticipant" | "chatMessage" | "rateLimit" | "platformSetting" | "platformFeature" | "roomCategory" | "room" | "client" | "reservation" | "stay" | "folio" | "folioLine" | "restaurantMenuItem" | "restaurantStockCount" | "restaurantStockMovement" | "restaurantRecipeLine" | "restaurantTable" | "restaurantOrder" | "restaurantOrderLine" | "invoice" | "paymentMethod" | "restaurantPayment" | "cashSession" | "receptionShiftReport" | "receptionShiftExpense" | "payment" | "housekeepingTask" | "housekeepingTaskAssignment" | "roomStatusHistory" | "roomIncident"
+    modelProps: "user" | "hotelConfiguration" | "currencyRate" | "role" | "permission" | "rolePermission" | "userPermission" | "session" | "resetToken" | "auditLog" | "notification" | "chatConversation" | "chatParticipant" | "chatMessage" | "rateLimit" | "platformSetting" | "platformFeature" | "roomCategory" | "room" | "client" | "reservation" | "stay" | "folio" | "folioLine" | "restaurantMenuItem" | "restaurantStockCount" | "restaurantStockMovement" | "restaurantRecipeLine" | "restaurantTable" | "restaurantOrder" | "restaurantOrderLine" | "invoice" | "paymentMethod" | "restaurantPayment" | "cashSession" | "receptionShiftReport" | "receptionShiftExpense" | "payment" | "housekeepingTask" | "housekeepingTaskAssignment" | "roomStatusHistory" | "roomIncident" | "employee" | "salaryEntry" | "salaryPayment"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3566,6 +3569,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Employee: {
+      payload: Prisma.$EmployeePayload<ExtArgs>
+      fields: Prisma.EmployeeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EmployeeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EmployeeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>
+        }
+        findFirst: {
+          args: Prisma.EmployeeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EmployeeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>
+        }
+        findMany: {
+          args: Prisma.EmployeeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>[]
+        }
+        create: {
+          args: Prisma.EmployeeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>
+        }
+        createMany: {
+          args: Prisma.EmployeeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EmployeeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>[]
+        }
+        delete: {
+          args: Prisma.EmployeeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>
+        }
+        update: {
+          args: Prisma.EmployeeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>
+        }
+        deleteMany: {
+          args: Prisma.EmployeeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EmployeeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EmployeeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>[]
+        }
+        upsert: {
+          args: Prisma.EmployeeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeePayload>
+        }
+        aggregate: {
+          args: Prisma.EmployeeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEmployee>
+        }
+        groupBy: {
+          args: Prisma.EmployeeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EmployeeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeCountAggregateOutputType> | number
+        }
+      }
+    }
+    SalaryEntry: {
+      payload: Prisma.$SalaryEntryPayload<ExtArgs>
+      fields: Prisma.SalaryEntryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SalaryEntryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SalaryEntryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>
+        }
+        findFirst: {
+          args: Prisma.SalaryEntryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SalaryEntryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>
+        }
+        findMany: {
+          args: Prisma.SalaryEntryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>[]
+        }
+        create: {
+          args: Prisma.SalaryEntryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>
+        }
+        createMany: {
+          args: Prisma.SalaryEntryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SalaryEntryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>[]
+        }
+        delete: {
+          args: Prisma.SalaryEntryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>
+        }
+        update: {
+          args: Prisma.SalaryEntryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>
+        }
+        deleteMany: {
+          args: Prisma.SalaryEntryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SalaryEntryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SalaryEntryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>[]
+        }
+        upsert: {
+          args: Prisma.SalaryEntryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryEntryPayload>
+        }
+        aggregate: {
+          args: Prisma.SalaryEntryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSalaryEntry>
+        }
+        groupBy: {
+          args: Prisma.SalaryEntryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SalaryEntryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SalaryEntryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SalaryEntryCountAggregateOutputType> | number
+        }
+      }
+    }
+    SalaryPayment: {
+      payload: Prisma.$SalaryPaymentPayload<ExtArgs>
+      fields: Prisma.SalaryPaymentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SalaryPaymentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SalaryPaymentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>
+        }
+        findFirst: {
+          args: Prisma.SalaryPaymentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SalaryPaymentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>
+        }
+        findMany: {
+          args: Prisma.SalaryPaymentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>[]
+        }
+        create: {
+          args: Prisma.SalaryPaymentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>
+        }
+        createMany: {
+          args: Prisma.SalaryPaymentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SalaryPaymentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>[]
+        }
+        delete: {
+          args: Prisma.SalaryPaymentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>
+        }
+        update: {
+          args: Prisma.SalaryPaymentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>
+        }
+        deleteMany: {
+          args: Prisma.SalaryPaymentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SalaryPaymentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SalaryPaymentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>[]
+        }
+        upsert: {
+          args: Prisma.SalaryPaymentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalaryPaymentPayload>
+        }
+        aggregate: {
+          args: Prisma.SalaryPaymentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSalaryPayment>
+        }
+        groupBy: {
+          args: Prisma.SalaryPaymentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SalaryPaymentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SalaryPaymentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SalaryPaymentCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -4230,6 +4455,49 @@ export const RoomIncidentScalarFieldEnum = {
 export type RoomIncidentScalarFieldEnum = (typeof RoomIncidentScalarFieldEnum)[keyof typeof RoomIncidentScalarFieldEnum]
 
 
+export const EmployeeScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  position: 'position',
+  monthlySalary: 'monthlySalary',
+  active: 'active',
+  createdAt: 'createdAt'
+} as const
+
+export type EmployeeScalarFieldEnum = (typeof EmployeeScalarFieldEnum)[keyof typeof EmployeeScalarFieldEnum]
+
+
+export const SalaryEntryScalarFieldEnum = {
+  id: 'id',
+  employeeId: 'employeeId',
+  month: 'month',
+  amount: 'amount',
+  note: 'note',
+  validatedAt: 'validatedAt',
+  validatedById: 'validatedById',
+  validatedByName: 'validatedByName',
+  createdAt: 'createdAt'
+} as const
+
+export type SalaryEntryScalarFieldEnum = (typeof SalaryEntryScalarFieldEnum)[keyof typeof SalaryEntryScalarFieldEnum]
+
+
+export const SalaryPaymentScalarFieldEnum = {
+  id: 'id',
+  entryId: 'entryId',
+  amount: 'amount',
+  paidOn: 'paidOn',
+  paymentMethodId: 'paymentMethodId',
+  note: 'note',
+  idempotencyKey: 'idempotencyKey',
+  createdById: 'createdById',
+  createdByName: 'createdByName',
+  createdAt: 'createdAt'
+} as const
+
+export type SalaryPaymentScalarFieldEnum = (typeof SalaryPaymentScalarFieldEnum)[keyof typeof SalaryPaymentScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -4686,6 +4954,9 @@ export type GlobalOmitConfig = {
   housekeepingTaskAssignment?: Prisma.HousekeepingTaskAssignmentOmit
   roomStatusHistory?: Prisma.RoomStatusHistoryOmit
   roomIncident?: Prisma.RoomIncidentOmit
+  employee?: Prisma.EmployeeOmit
+  salaryEntry?: Prisma.SalaryEntryOmit
+  salaryPayment?: Prisma.SalaryPaymentOmit
 }
 
 /* Types for Logging */

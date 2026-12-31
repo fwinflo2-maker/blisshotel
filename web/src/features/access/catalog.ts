@@ -9,6 +9,7 @@ export const groups = {
   ROOMS: ['rooms.view', 'rooms.manage', 'rooms.release', 'rooms.rates.view'],
   RESTAURANT: ['restaurant.menu.manage', 'restaurant.orders.manage', 'restaurant.folio.transfer', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.reports.view', 'restaurant.tables.manage'],
   AUDIT: ['cash_audit.whatsapp'],
+  PAYROLL: ['payroll.view', 'payroll.manage', 'payroll.validate'],
   PLATFORM: ['platform.manage'],
 } as const;
 export type PermissionCode = typeof groups[keyof typeof groups][number];
@@ -50,7 +51,7 @@ export function permissionsWithEnabledFeatures(
 
 const base: PermissionCode[] = ['dashboard.view'];
 export const roleTemplates: { code: string; name: string; optional?: boolean; permissions: PermissionCode[] }[] = [
-  { code: 'SUPER_ADMIN', name: 'Super Administrateur', permissions: ['platform.manage', 'accounting.view', 'restaurant.reports.view'] },
+  { code: 'SUPER_ADMIN', name: 'Super Administrateur', permissions: ['platform.manage', 'accounting.view', 'restaurant.reports.view', 'payroll.view'] },
   {
     code: 'OWNER',
     name: 'Propriétaire',
@@ -65,11 +66,12 @@ export const roleTemplates: { code: string; name: string; optional?: boolean; pe
       ...groups.ROOMS,
       ...groups.RESTAURANT,
       ...groups.AUDIT,
+      ...groups.PAYROLL,
     ],
   },
-  { code: 'GENERAL_MANAGER', name: 'Directeur Général', permissions: [...base, 'clients.view', 'rooms.view', 'reservations.view', 'stays.view', 'shift_reports.view', 'reports.financial.view', 'approvals.view', 'approvals.decide', 'audit.view'] },
+  { code: 'GENERAL_MANAGER', name: 'Directeur Général', permissions: [...base, 'clients.view', 'rooms.view', 'reservations.view', 'stays.view', 'shift_reports.view', 'reports.financial.view', 'approvals.view', 'approvals.decide', 'audit.view', 'payroll.view'] },
   { code: 'HOTEL_ADMIN', name: 'Administrateur Hôtel', permissions: ['dashboard.view', 'rooms.view'] },
   { code: 'RECEPTIONIST', name: 'Réceptionniste', permissions: [...base, ...groups.RESERVATIONS, 'rooms.view', 'rooms.release', ...groups.FRONT_DESK, ...groups.CASHIER_OPERATIONS, ...groups.SHIFT_REPORTS, 'restaurant.folio.transfer'] },
-  { code: 'ACCOUNTANT', name: 'Comptable', permissions: [...base, 'clients.view', ...groups.ACCOUNTING, 'invoices.view', 'payments.view', 'restaurant.reports.view', 'restaurant.menu.manage', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.tables.manage'] },
+  { code: 'ACCOUNTANT', name: 'Comptable', permissions: [...base, 'clients.view', ...groups.ACCOUNTING, 'invoices.view', 'payments.view', 'restaurant.reports.view', 'restaurant.menu.manage', 'restaurant.stock.view', 'restaurant.stock.count', 'restaurant.stock.manage', 'restaurant.tables.manage', 'payroll.view', 'payroll.manage'] },
   { code: 'BAR_SERVER', name: 'Caissier(ère) Bar-Restaurant', permissions: [...base, 'restaurant.orders.manage', 'restaurant.stock.view', 'restaurant.stock.count'] },
 ];

@@ -17,8 +17,8 @@
 
 import * as runtime from "@prisma/client/runtime/index-browser"
 
-export type * from '../models'
-export type * from './prismaNamespace'
+export type * from '../models.ts'
+export type * from './prismaNamespace.ts'
 
 export const Decimal = runtime.Decimal
 
@@ -92,7 +92,10 @@ export const ModelName = {
   HousekeepingTask: 'HousekeepingTask',
   HousekeepingTaskAssignment: 'HousekeepingTaskAssignment',
   RoomStatusHistory: 'RoomStatusHistory',
-  RoomIncident: 'RoomIncident'
+  RoomIncident: 'RoomIncident',
+  Employee: 'Employee',
+  SalaryEntry: 'SalaryEntry',
+  SalaryPayment: 'SalaryPayment'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -734,6 +737,49 @@ export const RoomIncidentScalarFieldEnum = {
 } as const
 
 export type RoomIncidentScalarFieldEnum = (typeof RoomIncidentScalarFieldEnum)[keyof typeof RoomIncidentScalarFieldEnum]
+
+
+export const EmployeeScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  position: 'position',
+  monthlySalary: 'monthlySalary',
+  active: 'active',
+  createdAt: 'createdAt'
+} as const
+
+export type EmployeeScalarFieldEnum = (typeof EmployeeScalarFieldEnum)[keyof typeof EmployeeScalarFieldEnum]
+
+
+export const SalaryEntryScalarFieldEnum = {
+  id: 'id',
+  employeeId: 'employeeId',
+  month: 'month',
+  amount: 'amount',
+  note: 'note',
+  validatedAt: 'validatedAt',
+  validatedById: 'validatedById',
+  validatedByName: 'validatedByName',
+  createdAt: 'createdAt'
+} as const
+
+export type SalaryEntryScalarFieldEnum = (typeof SalaryEntryScalarFieldEnum)[keyof typeof SalaryEntryScalarFieldEnum]
+
+
+export const SalaryPaymentScalarFieldEnum = {
+  id: 'id',
+  entryId: 'entryId',
+  amount: 'amount',
+  paidOn: 'paidOn',
+  paymentMethodId: 'paymentMethodId',
+  note: 'note',
+  idempotencyKey: 'idempotencyKey',
+  createdById: 'createdById',
+  createdByName: 'createdByName',
+  createdAt: 'createdAt'
+} as const
+
+export type SalaryPaymentScalarFieldEnum = (typeof SalaryPaymentScalarFieldEnum)[keyof typeof SalaryPaymentScalarFieldEnum]
 
 
 export const SortOrder = {

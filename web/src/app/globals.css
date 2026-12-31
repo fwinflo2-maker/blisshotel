@@ -642,3 +642,5 @@ button { cursor: pointer; }
   .reset-icon { width: 40px; height: 40px; margin-bottom: 16px; }
   .reset-content h2 { font-size: 27px; }
 }
+
+a.sa-nav-item, a.direction-nav-item { text-decoration: none; }

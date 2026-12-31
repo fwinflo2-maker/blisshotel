@@ -149,25 +149,27 @@ function columnIndex(reference: string) {
   return index - 1;
 }
 
-export async function parseXlsx(buffer: Buffer): Promise<string[][]> {
+async function openWorkbook(buffer: Buffer) {
   let zip: JSZip;
   try { zip = await JSZip.loadAsync(buffer); } catch { throw new Error('Fichier Excel illisible : enregistrez-le au format .xlsx.'); }
   const sharedXml = await zip.file('xl/sharedStrings.xml')?.async('string');
   const shared = sharedXml ? [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((match) => textOf(match[1])) : [];
 
-  // Première feuille du classeur, d'après workbook.xml et ses relations.
-  let sheetPath: string | null = null;
-  const workbook = await zip.file('xl/workbook.xml')?.async('string');
-  const rels = await zip.file('xl/_rels/workbook.xml.rels')?.async('string');
-  const firstSheetRel = workbook?.match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1];
-  if (firstSheetRel && rels) {
-    const target = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((match) => match[0]).find((tag) => tag.includes(`Id="${firstSheetRel}"`))?.match(/Target="([^"]+)"/)?.[1];
-    if (target) sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
-  }
-  if (!sheetPath || !zip.file(sheetPath)) sheetPath = Object.keys(zip.files).filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort()[0] ?? null;
-  if (!sheetPath) throw new Error('Aucune feuille trouvée dans le fichier Excel.');
-  const sheet = await zip.file(sheetPath)!.async('string');
+  // Feuilles dans l'ordre du classeur, d'après workbook.xml et ses relations.
+  const workbook = await zip.file('xl/workbook.xml')?.async('string') ?? '';
+  const rels = await zip.file('xl/_rels/workbook.xml.rels')?.async('string') ?? '';
+  const relations = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((match) => match[0]);
+  const sheets = [...workbook.matchAll(/<sheet\b[^>]*>/g)].flatMap((match) => {
+    const relation = match[0].match(/\br:id="([^"]+)"/)?.[1];
+    const target = relations.find((tag) => tag.includes(`Id="${relation}"`))?.match(/Target="([^"]+)"/)?.[1];
+    if (!target) return [];
+    const path = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
+    return zip.file(path) ? [{ name: decodeXml(match[0].match(/\bname="([^"]*)"/)?.[1] ?? ''), path }] : [];
+  });
+  return { zip, shared, sheets };
+}
 
+function sheetRows(sheet: string, shared: string[]) {
   const rows: string[][] = [];
   for (const rowMatch of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
     const cells: string[] = [];
@@ -188,6 +190,18 @@ export async function parseXlsx(buffer: Buffer): Promise<string[][]> {
     if (cells.some((value) => value !== '')) rows.push(cells);
   }
   return rows;
+}
+
+export async function parseXlsx(buffer: Buffer): Promise<string[][]> {
+  const { zip, shared, sheets } = await openWorkbook(buffer);
+  const path = sheets[0]?.path ?? Object.keys(zip.files).filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort()[0];
+  if (!path) throw new Error('Aucune feuille trouvée dans le fichier Excel.');
+  return sheetRows(await zip.file(path)!.async('string'), shared);
+}
+
+export async function parseXlsxSheets(buffer: Buffer) {
+  const { zip, shared, sheets } = await openWorkbook(buffer);
+  return Promise.all(sheets.map(async (sheet) => ({ name: sheet.name, rows: sheetRows(await zip.file(sheet.path)!.async('string'), shared) })));
 }
 
 function mapHeader(cells: string[]) {
