@@ -24,4 +24,5 @@ export const hotelPositions = [
   'Service de buanderie',
   'Commercial',
   'Caissier(ère) Bar-Restaurant',
+  'Serveuse',
 ];
